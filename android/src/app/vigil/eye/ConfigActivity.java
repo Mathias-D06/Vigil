@@ -1,0 +1,36 @@
+package app.vigil.eye;
+
+import android.app.*;
+import android.content.*;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.view.*;
+import android.webkit.*;
+import android.widget.Toast;
+
+/** The configurator: the same page as the web version, saving straight into the wallpaper. */
+public final class ConfigActivity extends Activity {
+    private WebView web;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b); web = new WebView(this); web.setBackgroundColor(Color.BLACK); web.setFitsSystemWindows(true);
+        WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowContentAccess(false); s.setBlockNetworkLoads(true);
+        web.addJavascriptInterface(new Bridge(), "VigilApp"); setContentView(web); web.loadUrl("file:///android_asset/index.html");
+    }
+    @Override protected void onResume() { super.onResume(); web.onResume(); }
+    @Override protected void onPause() { web.onPause(); super.onPause(); }
+    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+
+    final class Bridge {
+        @JavascriptInterface public String load() { return Settings.load(ConfigActivity.this); }
+        @JavascriptInterface public void save(String json) { getSharedPreferences(Settings.FILE, 0).edit().putString(Settings.KEY, json).apply(); }
+        @JavascriptInterface public void copy(String t) { ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Vigil", t)); }
+        @JavascriptInterface public void apply() { runOnUiThread(new Runnable() { public void run() {
+            try { startActivity(new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, new ComponentName(ConfigActivity.this, VigilWallpaper.class))); }
+            catch (ActivityNotFoundException e) {
+                try { startActivity(new Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)); }
+                catch (ActivityNotFoundException e2) { Toast.makeText(ConfigActivity.this, "Open your phone's wallpaper settings and pick Vigil under Live wallpapers", Toast.LENGTH_LONG).show(); }
+            }
+        }}); }
+    }
+}

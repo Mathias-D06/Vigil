@@ -1,0 +1,1354 @@
+{
+  "file": "index.html",
+  "general": {
+    "properties": {
+      "g0": {
+        "type": "group",
+        "text": "General",
+        "value": "",
+        "order": 100,
+        "index": 0
+      },
+      "form": {
+        "type": "combo",
+        "text": "Eye form",
+        "value": "0",
+        "options": [
+          {
+            "label": "Changes on click",
+            "value": "0"
+          },
+          {
+            "label": "Iris",
+            "value": "1"
+          },
+          {
+            "label": "Dial",
+            "value": "2"
+          },
+          {
+            "label": "Circuit",
+            "value": "3"
+          },
+          {
+            "label": "Galaxy",
+            "value": "4"
+          },
+          {
+            "label": "Event horizon",
+            "value": "5"
+          }
+        ],
+        "order": 101,
+        "index": 1
+      },
+      "click": {
+        "type": "combo",
+        "text": "What a click does",
+        "value": "0",
+        "options": [
+          {
+            "label": "Next form",
+            "value": "0"
+          },
+          {
+            "label": "Next style of this form",
+            "value": "1"
+          },
+          {
+            "label": "Next form, random style",
+            "value": "2"
+          },
+          {
+            "label": "Just blink",
+            "value": "3"
+          }
+        ],
+        "order": 102,
+        "index": 2
+      },
+      "theme": {
+        "type": "combo",
+        "text": "Colour theme",
+        "value": "0",
+        "options": [
+          {
+            "label": "Aurora",
+            "value": "0"
+          },
+          {
+            "label": "Solar",
+            "value": "1"
+          },
+          {
+            "label": "Violet",
+            "value": "2"
+          },
+          {
+            "label": "Ice",
+            "value": "3"
+          },
+          {
+            "label": "Rose",
+            "value": "4"
+          },
+          {
+            "label": "Mono",
+            "value": "5"
+          },
+          {
+            "label": "Custom",
+            "value": "6"
+          }
+        ],
+        "order": 103,
+        "index": 3
+      },
+      "cust_a": {
+        "type": "color",
+        "text": "Custom: main colour",
+        "value": "0.102 0.859 0.659",
+        "order": 104,
+        "index": 4
+      },
+      "cust_b": {
+        "type": "color",
+        "text": "Custom: accent colour",
+        "value": "0.800 1.000 0.722",
+        "order": 105,
+        "index": 5
+      },
+      "cust_w": {
+        "type": "color",
+        "text": "Custom: white of the eye",
+        "value": "0.800 0.922 0.902",
+        "order": 106,
+        "index": 6
+      },
+      "e0": {
+        "type": "groupend",
+        "text": "",
+        "value": "",
+        "order": 107,
+        "index": 7
+      },
+      "g1": {
+        "type": "group",
+        "text": "Graphics",
+        "value": "",
+        "order": 108,
+        "index": 8
+      },
+      "gfx": {
+        "type": "combo",
+        "text": "Quality preset",
+        "value": "0",
+        "options": [
+          {
+            "label": "Auto",
+            "value": "0"
+          },
+          {
+            "label": "Low",
+            "value": "1"
+          },
+          {
+            "label": "Medium",
+            "value": "2"
+          },
+          {
+            "label": "High",
+            "value": "3"
+          },
+          {
+            "label": "Ultra",
+            "value": "4"
+          },
+          {
+            "label": "Custom (use the settings below)",
+            "value": "5"
+          }
+        ],
+        "order": 109,
+        "index": 9
+      },
+      "fps": {
+        "type": "combo",
+        "text": "Frame rate limit",
+        "value": "7",
+        "options": [
+          {
+            "label": "30 fps",
+            "value": "0"
+          },
+          {
+            "label": "60 fps",
+            "value": "1"
+          },
+          {
+            "label": "90 fps",
+            "value": "2"
+          },
+          {
+            "label": "120 fps",
+            "value": "3"
+          },
+          {
+            "label": "144 fps",
+            "value": "4"
+          },
+          {
+            "label": "165 fps",
+            "value": "5"
+          },
+          {
+            "label": "240 fps",
+            "value": "6"
+          },
+          {
+            "label": "Match display",
+            "value": "7"
+          }
+        ],
+        "order": 110,
+        "index": 10
+      },
+      "gfx_idle": {
+        "type": "bool",
+        "text": "Drop to 30 fps when left alone",
+        "value": true,
+        "order": 111,
+        "index": 11
+      },
+      "gfx_scale": {
+        "type": "slider",
+        "text": "Render resolution (%)",
+        "value": 100,
+        "min": 40,
+        "max": 100,
+        "step": 5,
+        "fraction": false,
+        "order": 112,
+        "index": 12
+      },
+      "gfx_samp": {
+        "type": "combo",
+        "text": "Scene detail",
+        "value": "2",
+        "options": [
+          {
+            "label": "Low",
+            "value": "0"
+          },
+          {
+            "label": "Medium",
+            "value": "1"
+          },
+          {
+            "label": "High",
+            "value": "2"
+          }
+        ],
+        "order": 113,
+        "index": 13
+      },
+      "gfx_cols": {
+        "type": "slider",
+        "text": "Most characters across",
+        "value": 480,
+        "min": 120,
+        "max": 480,
+        "step": 20,
+        "fraction": false,
+        "order": 114,
+        "index": 14
+      },
+      "gfx_shape": {
+        "type": "bool",
+        "text": "Shape-matched characters",
+        "value": true,
+        "order": 115,
+        "index": 15
+      },
+      "gfx_fx": {
+        "type": "bool",
+        "text": "Glow and backdrop effects",
+        "value": true,
+        "order": 116,
+        "index": 16
+      },
+      "gfx_stats": {
+        "type": "bool",
+        "text": "Show FPS counter",
+        "value": false,
+        "order": 117,
+        "index": 17
+      },
+      "e1": {
+        "type": "groupend",
+        "text": "",
+        "value": "",
+        "order": 118,
+        "index": 18
+      },
+      "g2": {
+        "type": "group",
+        "text": "Look",
+        "value": "",
+        "order": 119,
+        "index": 19
+      },
+      "look": {
+        "type": "combo",
+        "text": "Ready-made look (overrides this section)",
+        "value": "0",
+        "options": [
+          {
+            "label": "Use the settings below",
+            "value": "0"
+          },
+          {
+            "label": "Terminal",
+            "value": "1"
+          },
+          {
+            "label": "Falling glyphs",
+            "value": "2"
+          },
+          {
+            "label": "Fine braille",
+            "value": "3"
+          },
+          {
+            "label": "LED wall",
+            "value": "4"
+          },
+          {
+            "label": "Print dots",
+            "value": "5"
+          },
+          {
+            "label": "Engraving",
+            "value": "6"
+          },
+          {
+            "label": "Fluted glass",
+            "value": "7"
+          },
+          {
+            "label": "Thermal camera",
+            "value": "8"
+          },
+          {
+            "label": "Oil film",
+            "value": "9"
+          },
+          {
+            "label": "Blueprint",
+            "value": "10"
+          }
+        ],
+        "order": 120,
+        "index": 20
+      },
+      "chars": {
+        "type": "combo",
+        "text": "Characters",
+        "value": "0",
+        "options": [
+          {
+            "label": "Classic",
+            "value": "0"
+          },
+          {
+            "label": "Minimal",
+            "value": "1"
+          },
+          {
+            "label": "Maths",
+            "value": "2"
+          },
+          {
+            "label": "Binary",
+            "value": "3"
+          },
+          {
+            "label": "Katakana",
+            "value": "4"
+          },
+          {
+            "label": "Your own words",
+            "value": "5"
+          },
+          {
+            "label": "Fine braille",
+            "value": "6"
+          },
+          {
+            "label": "Dots",
+            "value": "7"
+          },
+          {
+            "label": "Squares",
+            "value": "8"
+          },
+          {
+            "label": "Diamonds",
+            "value": "9"
+          },
+          {
+            "label": "Crosses",
+            "value": "10"
+          },
+          {
+            "label": "Lines",
+            "value": "11"
+          }
+        ],
+        "order": 121,
+        "index": 21
+      },
+      "own_chars": {
+        "type": "textinput",
+        "text": "Your own words",
+        "value": "VIGIL ",
+        "order": 122,
+        "index": 22
+      },
+      "finish": {
+        "type": "combo",
+        "text": "Finish",
+        "value": "0",
+        "options": [
+          {
+            "label": "None",
+            "value": "0"
+          },
+          {
+            "label": "CRT screen",
+            "value": "1"
+          },
+          {
+            "label": "Colour fringe",
+            "value": "2"
+          },
+          {
+            "label": "Fluted glass",
+            "value": "3"
+          },
+          {
+            "label": "Thermal",
+            "value": "4"
+          },
+          {
+            "label": "Oil film",
+            "value": "5"
+          },
+          {
+            "label": "Blueprint",
+            "value": "6"
+          }
+        ],
+        "order": 123,
+        "index": 23
+      },
+      "finish_amt": {
+        "type": "slider",
+        "text": "Finish strength (%)",
+        "value": 70,
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "fraction": false,
+        "order": 124,
+        "index": 24
+      },
+      "density": {
+        "type": "slider",
+        "text": "Character density (columns)",
+        "value": 240,
+        "min": 120,
+        "max": 480,
+        "step": 10,
+        "fraction": false,
+        "order": 125,
+        "index": 25
+      },
+      "contrast": {
+        "type": "slider",
+        "text": "Contrast (%)",
+        "value": 100,
+        "min": 50,
+        "max": 200,
+        "step": 5,
+        "fraction": false,
+        "order": 126,
+        "index": 26
+      },
+      "bright": {
+        "type": "slider",
+        "text": "Brightness",
+        "value": 0,
+        "min": -40,
+        "max": 40,
+        "step": 5,
+        "fraction": false,
+        "order": 127,
+        "index": 27
+      },
+      "shadows": {
+        "type": "slider",
+        "text": "Hide shadows (%)",
+        "value": 0,
+        "min": 0,
+        "max": 60,
+        "step": 5,
+        "fraction": false,
+        "order": 128,
+        "index": 28
+      },
+      "coverage": {
+        "type": "slider",
+        "text": "Coverage (%)",
+        "value": 100,
+        "min": 40,
+        "max": 100,
+        "step": 5,
+        "fraction": false,
+        "order": 129,
+        "index": 29
+      },
+      "backdrop": {
+        "type": "slider",
+        "text": "Soft picture behind characters (%)",
+        "value": 0,
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "fraction": false,
+        "order": 130,
+        "index": 30
+      },
+      "glow": {
+        "type": "slider",
+        "text": "Glow (%)",
+        "value": 60,
+        "min": 0,
+        "max": 120,
+        "step": 5,
+        "fraction": false,
+        "order": 131,
+        "index": 31
+      },
+      "flicker": {
+        "type": "slider",
+        "text": "Character shimmer (%)",
+        "value": 15,
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "fraction": false,
+        "order": 132,
+        "index": 32
+      },
+      "light": {
+        "type": "slider",
+        "text": "Cursor light (%)",
+        "value": 50,
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "fraction": false,
+        "order": 133,
+        "index": 33
+      },
+      "e2": {
+        "type": "groupend",
+        "text": "",
+        "value": "",
+        "order": 134,
+        "index": 34
+      },
+      "g3": {
+        "type": "group",
+        "text": "Iris",
+        "value": "",
+        "order": 135,
+        "index": 35
+      },
+      "iris_style": {
+        "type": "combo",
+        "text": "Style",
+        "value": "0",
+        "options": [
+          {
+            "label": "Natural",
+            "value": "0"
+          },
+          {
+            "label": "Crystal",
+            "value": "1"
+          },
+          {
+            "label": "Ripples",
+            "value": "2"
+          },
+          {
+            "label": "Sunburst",
+            "value": "3"
+          }
+        ],
+        "order": 136,
+        "index": 36
+      },
+      "iris_pupil": {
+        "type": "combo",
+        "text": "Pupil shape",
+        "value": "0",
+        "options": [
+          {
+            "label": "Round, slit on hover",
+            "value": "0"
+          },
+          {
+            "label": "Cat",
+            "value": "1"
+          },
+          {
+            "label": "Goat",
+            "value": "2"
+          },
+          {
+            "label": "Star",
+            "value": "3"
+          },
+          {
+            "label": "Heart",
+            "value": "4"
+          }
+        ],
+        "order": 137,
+        "index": 37
+      },
+      "iris_size": {
+        "type": "slider",
+        "text": "Pupil size (%)",
+        "value": 100,
+        "min": 60,
+        "max": 150,
+        "step": 5,
+        "fraction": false,
+        "order": 138,
+        "index": 38
+      },
+      "iris_detail": {
+        "type": "slider",
+        "text": "Pattern detail (%)",
+        "value": 100,
+        "min": 50,
+        "max": 200,
+        "step": 10,
+        "fraction": false,
+        "order": 139,
+        "index": 39
+      },
+      "iris_tone": {
+        "type": "slider",
+        "text": "Accent colour (%)",
+        "value": 50,
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "fraction": false,
+        "order": 140,
+        "index": 40
+      },
+      "iris_color": {
+        "type": "combo",
+        "text": "Colours",
+        "value": "0",
+        "options": [
+          {
+            "label": "Same as main theme",
+            "value": "0"
+          },
+          {
+            "label": "Aurora",
+            "value": "1"
+          },
+          {
+            "label": "Solar",
+            "value": "2"
+          },
+          {
+            "label": "Violet",
+            "value": "3"
+          },
+          {
+            "label": "Ice",
+            "value": "4"
+          },
+          {
+            "label": "Rose",
+            "value": "5"
+          },
+          {
+            "label": "Mono",
+            "value": "6"
+          },
+          {
+            "label": "Custom",
+            "value": "7"
+          }
+        ],
+        "order": 141,
+        "index": 41
+      },
+      "iris_on": {
+        "type": "bool",
+        "text": "Include when clicking through",
+        "value": true,
+        "order": 142,
+        "index": 42
+      },
+      "e3": {
+        "type": "groupend",
+        "text": "",
+        "value": "",
+        "order": 143,
+        "index": 43
+      },
+      "g4": {
+        "type": "group",
+        "text": "Dial",
+        "value": "",
+        "order": 144,
+        "index": 44
+      },
+      "dial_style": {
+        "type": "combo",
+        "text": "Style",
+        "value": "0",
+        "options": [
+          {
+            "label": "Classic",
+            "value": "0"
+          },
+          {
+            "label": "Minimal",
+            "value": "1"
+          },
+          {
+            "label": "Rings",
+            "value": "2"
+          },
+          {
+            "label": "Digital",
+            "value": "3"
+          }
+        ],
+        "order": 145,
+        "index": 45
+      },
+      "dial_sec": {
+        "type": "combo",
+        "text": "Seconds",
+        "value": "0",
+        "options": [
+          {
+            "label": "Smooth",
+            "value": "0"
+          },
+          {
+            "label": "Ticking",
+            "value": "1"
+          },
+          {
+            "label": "Hidden",
+            "value": "2"
+          }
+        ],
+        "order": 146,
+        "index": 46
+      },
+      "dial_24": {
+        "type": "bool",
+        "text": "24-hour time (Digital)",
+        "value": true,
+        "order": 147,
+        "index": 47
+      },
+      "dial_width": {
+        "type": "slider",
+        "text": "Hand and ring thickness (%)",
+        "value": 100,
+        "min": 60,
+        "max": 160,
+        "step": 10,
+        "fraction": false,
+        "order": 148,
+        "index": 48
+      },
+      "dial_glow": {
+        "type": "slider",
+        "text": "Sweep glow (%)",
+        "value": 100,
+        "min": 0,
+        "max": 150,
+        "step": 10,
+        "fraction": false,
+        "order": 149,
+        "index": 49
+      },
+      "dial_color": {
+        "type": "combo",
+        "text": "Colours",
+        "value": "0",
+        "options": [
+          {
+            "label": "Same as main theme",
+            "value": "0"
+          },
+          {
+            "label": "Aurora",
+            "value": "1"
+          },
+          {
+            "label": "Solar",
+            "value": "2"
+          },
+          {
+            "label": "Violet",
+            "value": "3"
+          },
+          {
+            "label": "Ice",
+            "value": "4"
+          },
+          {
+            "label": "Rose",
+            "value": "5"
+          },
+          {
+            "label": "Mono",
+            "value": "6"
+          },
+          {
+            "label": "Custom",
+            "value": "7"
+          }
+        ],
+        "order": 150,
+        "index": 50
+      },
+      "dial_on": {
+        "type": "bool",
+        "text": "Include when clicking through",
+        "value": true,
+        "order": 151,
+        "index": 51
+      },
+      "e4": {
+        "type": "groupend",
+        "text": "",
+        "value": "",
+        "order": 152,
+        "index": 52
+      },
+      "g5": {
+        "type": "group",
+        "text": "Circuit",
+        "value": "",
+        "order": 153,
+        "index": 53
+      },
+      "chip_style": {
+        "type": "combo",
+        "text": "Style",
+        "value": "0",
+        "options": [
+          {
+            "label": "Chip",
+            "value": "0"
+          },
+          {
+            "label": "Honeycomb",
+            "value": "1"
+          },
+          {
+            "label": "Radar",
+            "value": "2"
+          },
+          {
+            "label": "Cipher wheels",
+            "value": "3"
+          }
+        ],
+        "order": 154,
+        "index": 54
+      },
+      "chip_detail": {
+        "type": "slider",
+        "text": "Density (%)",
+        "value": 100,
+        "min": 60,
+        "max": 180,
+        "step": 10,
+        "fraction": false,
+        "order": 155,
+        "index": 55
+      },
+      "chip_core": {
+        "type": "slider",
+        "text": "Core size (%)",
+        "value": 100,
+        "min": 50,
+        "max": 150,
+        "step": 5,
+        "fraction": false,
+        "order": 156,
+        "index": 56
+      },
+      "chip_speed": {
+        "type": "slider",
+        "text": "Speed (%)",
+        "value": 100,
+        "min": 0,
+        "max": 300,
+        "step": 10,
+        "fraction": false,
+        "order": 157,
+        "index": 57
+      },
+      "chip_color": {
+        "type": "combo",
+        "text": "Colours",
+        "value": "0",
+        "options": [
+          {
+            "label": "Same as main theme",
+            "value": "0"
+          },
+          {
+            "label": "Aurora",
+            "value": "1"
+          },
+          {
+            "label": "Solar",
+            "value": "2"
+          },
+          {
+            "label": "Violet",
+            "value": "3"
+          },
+          {
+            "label": "Ice",
+            "value": "4"
+          },
+          {
+            "label": "Rose",
+            "value": "5"
+          },
+          {
+            "label": "Mono",
+            "value": "6"
+          },
+          {
+            "label": "Custom",
+            "value": "7"
+          }
+        ],
+        "order": 158,
+        "index": 58
+      },
+      "chip_on": {
+        "type": "bool",
+        "text": "Include when clicking through",
+        "value": true,
+        "order": 159,
+        "index": 59
+      },
+      "e5": {
+        "type": "groupend",
+        "text": "",
+        "value": "",
+        "order": 160,
+        "index": 60
+      },
+      "g6": {
+        "type": "group",
+        "text": "Galaxy",
+        "value": "",
+        "order": 161,
+        "index": 61
+      },
+      "gal_style": {
+        "type": "combo",
+        "text": "Style",
+        "value": "0",
+        "options": [
+          {
+            "label": "Spiral",
+            "value": "0"
+          },
+          {
+            "label": "Barred spiral",
+            "value": "1"
+          },
+          {
+            "label": "Ring",
+            "value": "2"
+          },
+          {
+            "label": "Nebula",
+            "value": "3"
+          }
+        ],
+        "order": 162,
+        "index": 62
+      },
+      "gal_arms": {
+        "type": "slider",
+        "text": "Spiral arms",
+        "value": 2,
+        "min": 2,
+        "max": 6,
+        "step": 1,
+        "fraction": false,
+        "order": 163,
+        "index": 63
+      },
+      "gal_twist": {
+        "type": "slider",
+        "text": "Twist (%)",
+        "value": 100,
+        "min": 30,
+        "max": 200,
+        "step": 10,
+        "fraction": false,
+        "order": 164,
+        "index": 64
+      },
+      "gal_tilt": {
+        "type": "slider",
+        "text": "Tilt (%)",
+        "value": 45,
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "fraction": false,
+        "order": 165,
+        "index": 65
+      },
+      "gal_speed": {
+        "type": "slider",
+        "text": "Speed (%)",
+        "value": 100,
+        "min": 0,
+        "max": 300,
+        "step": 10,
+        "fraction": false,
+        "order": 166,
+        "index": 66
+      },
+      "gal_color": {
+        "type": "combo",
+        "text": "Colours",
+        "value": "0",
+        "options": [
+          {
+            "label": "Same as main theme",
+            "value": "0"
+          },
+          {
+            "label": "Aurora",
+            "value": "1"
+          },
+          {
+            "label": "Solar",
+            "value": "2"
+          },
+          {
+            "label": "Violet",
+            "value": "3"
+          },
+          {
+            "label": "Ice",
+            "value": "4"
+          },
+          {
+            "label": "Rose",
+            "value": "5"
+          },
+          {
+            "label": "Mono",
+            "value": "6"
+          },
+          {
+            "label": "Custom",
+            "value": "7"
+          }
+        ],
+        "order": 167,
+        "index": 67
+      },
+      "gal_on": {
+        "type": "bool",
+        "text": "Include when clicking through",
+        "value": true,
+        "order": 168,
+        "index": 68
+      },
+      "e6": {
+        "type": "groupend",
+        "text": "",
+        "value": "",
+        "order": 169,
+        "index": 69
+      },
+      "g7": {
+        "type": "group",
+        "text": "Event horizon",
+        "value": "",
+        "order": 170,
+        "index": 70
+      },
+      "hole_style": {
+        "type": "combo",
+        "text": "Style",
+        "value": "0",
+        "options": [
+          {
+            "label": "Black hole",
+            "value": "0"
+          },
+          {
+            "label": "Eclipse",
+            "value": "1"
+          },
+          {
+            "label": "Wormhole",
+            "value": "2"
+          },
+          {
+            "label": "Pulsar",
+            "value": "3"
+          }
+        ],
+        "order": 171,
+        "index": 71
+      },
+      "hole_size": {
+        "type": "slider",
+        "text": "Size (%)",
+        "value": 100,
+        "min": 60,
+        "max": 150,
+        "step": 5,
+        "fraction": false,
+        "order": 172,
+        "index": 72
+      },
+      "hole_angle": {
+        "type": "slider",
+        "text": "Angle (degrees)",
+        "value": 0,
+        "min": -90,
+        "max": 90,
+        "step": 5,
+        "fraction": false,
+        "order": 173,
+        "index": 73
+      },
+      "hole_speed": {
+        "type": "slider",
+        "text": "Speed (%)",
+        "value": 100,
+        "min": 0,
+        "max": 300,
+        "step": 10,
+        "fraction": false,
+        "order": 174,
+        "index": 74
+      },
+      "hole_color": {
+        "type": "combo",
+        "text": "Colours",
+        "value": "0",
+        "options": [
+          {
+            "label": "Same as main theme",
+            "value": "0"
+          },
+          {
+            "label": "Aurora",
+            "value": "1"
+          },
+          {
+            "label": "Solar",
+            "value": "2"
+          },
+          {
+            "label": "Violet",
+            "value": "3"
+          },
+          {
+            "label": "Ice",
+            "value": "4"
+          },
+          {
+            "label": "Rose",
+            "value": "5"
+          },
+          {
+            "label": "Mono",
+            "value": "6"
+          },
+          {
+            "label": "Custom",
+            "value": "7"
+          }
+        ],
+        "order": 175,
+        "index": 75
+      },
+      "hole_on": {
+        "type": "bool",
+        "text": "Include when clicking through",
+        "value": true,
+        "order": 176,
+        "index": 76
+      },
+      "e7": {
+        "type": "groupend",
+        "text": "",
+        "value": "",
+        "order": 177,
+        "index": 77
+      },
+      "g8": {
+        "type": "group",
+        "text": "Eye and background",
+        "value": "",
+        "order": 178,
+        "index": 78
+      },
+      "scale": {
+        "type": "slider",
+        "text": "Eye size (%)",
+        "value": 100,
+        "min": 50,
+        "max": 200,
+        "step": 5,
+        "fraction": false,
+        "order": 179,
+        "index": 79
+      },
+      "pos": {
+        "type": "slider",
+        "text": "Height on screen (%)",
+        "value": 0,
+        "min": -40,
+        "max": 40,
+        "step": 2,
+        "fraction": false,
+        "order": 180,
+        "index": 80
+      },
+      "tracking": {
+        "type": "slider",
+        "text": "Tracking speed (%)",
+        "value": 100,
+        "min": 20,
+        "max": 200,
+        "step": 5,
+        "fraction": false,
+        "order": 181,
+        "index": 81
+      },
+      "glitch": {
+        "type": "slider",
+        "text": "Glitch power (%)",
+        "value": 100,
+        "min": 0,
+        "max": 150,
+        "step": 5,
+        "fraction": false,
+        "order": 182,
+        "index": 82
+      },
+      "dust": {
+        "type": "slider",
+        "text": "Falling star dust (%)",
+        "value": 50,
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "fraction": false,
+        "order": 183,
+        "index": 83
+      },
+      "noise": {
+        "type": "slider",
+        "text": "Background characters (%)",
+        "value": 40,
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "fraction": false,
+        "order": 184,
+        "index": 84
+      },
+      "lashes": {
+        "type": "bool",
+        "text": "Eyelashes",
+        "value": true,
+        "order": 185,
+        "index": 85
+      },
+      "squint": {
+        "type": "bool",
+        "text": "Squint when hovered",
+        "value": true,
+        "order": 186,
+        "index": 86
+      },
+      "e8": {
+        "type": "groupend",
+        "text": "",
+        "value": "",
+        "order": 187,
+        "index": 87
+      },
+      "g9": {
+        "type": "group",
+        "text": "Settings code",
+        "value": "",
+        "order": 188,
+        "index": 88
+      },
+      "code": {
+        "type": "textinput",
+        "text": "Paste a code from Vigil's Copy code button",
+        "value": "",
+        "order": 189,
+        "index": 89
+      },
+      "e9": {
+        "type": "groupend",
+        "text": "",
+        "value": "",
+        "order": 190,
+        "index": 90
+      }
+    }
+  },
+  "preview": "preview.jpg",
+  "tags": [
+    "Abstract"
+  ],
+  "title": "Vigil",
+  "type": "web",
+  "visibility": "private",
+  "description": "An interactive ASCII eye with five forms, 20 styles, 10 looks and full customisation."
+}

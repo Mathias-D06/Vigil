@@ -1,0 +1,16 @@
+VIGIL FOR WINDOWS
+
+1. Move Vigil.exe somewhere permanent, such as Documents\Vigil.
+2. Run it. Windows may say "Windows protected your PC", because the app isn't signed.
+   Choose More info, then Run anyway.
+3. The eye appears behind your icons and the settings window opens.
+   Turn on "Start with Windows" on the Desktop page if you like it.
+
+Closing the window leaves the eye running. Find Vigil in the tray, near the clock.
+Left-click opens settings. Right-click has Next eye, Surprise me, Pause and Quit.
+
+If you use Lively or Wallpaper Engine, close it first so they don't fight over the desktop.
+To remove Vigil: turn off "Start with Windows", quit it from the tray, then delete Vigil.exe
+and the folders %APPDATA%\Vigil and %LOCALAPPDATA%\Vigil.
+
+Something wrong? The log is %LOCALAPPDATA%\Vigil\vigil.log

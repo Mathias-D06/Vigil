@@ -1,0 +1,10 @@
+out/
+dist/
+__pycache__/
+*.keystore
+*.jks
+windows/inc/
+windows/neon/results/
+windows/neon/neon-report.md
+wallpaper/Vigil Configurator.html
+.venv/

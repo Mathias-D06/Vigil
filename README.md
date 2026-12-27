@@ -1,0 +1,77 @@
+# Vigil
+
+An eye drawn entirely in text characters that lives behind your desktop icons and watches your cursor.
+
+![Vigil's iris eye with a slit pupil, drawn in green text characters](docs/hero.jpg)
+
+Click the desktop and it blinks into something else: an iris, a working clock, a circuit, a galaxy or a black hole.
+It squints when you hover over it, its pupil tightens as you get close, and three quick clicks set off a glitch storm.
+
+![Clock, radar, galaxy, black hole, thermal and blueprint versions of the eye](docs/forms.jpg)
+
+## Versions
+
+| Folder | What it is |
+|---|---|
+| [`windows/`](windows) | Standalone app for Windows 10 and 11. One exe, with its own settings window. C++17 and OpenGL 3.3 |
+| [`android/`](android) | Live wallpaper for Android 8 and later. Reacts to taps and tilt. Java and OpenGL ES 3 |
+| [`wallpaper/`](wallpaper) | For Lively Wallpaper, Wallpaper Engine and OBS. WebGL 2 |
+| [`web/`](web) | The same eye in a browser, with a panel for designing your own |
+
+A design made in one version can be copied to the others as a short code.
+
+## What you can change
+
+- 5 eyes with 4 styles each, and 5 pupil shapes
+- 12 character sets, including braille, katakana and your own words
+- 10 ready-made looks, such as an old terminal, print dots, a thermal camera and a blueprint
+- 6 colour themes, plus your own, and a separate theme for each eye if you like
+- Quality from Low to Ultra, or Auto, which adjusts to your graphics card
+- Frame rate limits from 30 to 240, or matched to your display
+
+![The Windows settings window, on the Look page](docs/settings.jpg)
+
+*The settings window. The frame rate shown is sample data.*
+
+## Try it
+
+Open `web/index.html` in a browser and press Customise. Nothing needs installing.
+
+## Build it
+
+| Version | Command | Needs |
+|---|---|---|
+| Windows | `windows/build.sh` on Linux or WSL | `mingw-w64`, `nlohmann-json3-dev` |
+| Android | `android/build.sh` | See [`android/README.md`](android/README.md) |
+| Lively, Wallpaper Engine and web | `python3 build.py` | Python 3 |
+
+`build.py` writes `out/Vigil.zip`, which you drag straight into Lively. [`wallpaper/README.txt`](wallpaper/README.txt) has the steps for each program.
+
+## How it works
+
+Each frame takes four passes on the graphics card:
+
+1. **Scene:** the eye is drawn at low resolution, with a few samples for each character.
+2. **Characters:** each cell picks the character whose shape and brightness fit best, and avoids switching when two are close, so the picture doesn't flicker.
+3. **Glow:** bright areas are blurred in steps and added back.
+4. **Finish:** characters are drawn at full resolution, then the screen effects go on top.
+
+The Windows app sits behind the icons, and it stops drawing when a window covers it, the PC is locked or the display is off.
+The Android version uses an earlier two-pass renderer.
+
+## Tests
+
+| Command | What it checks |
+|---|---|
+| `python3 tests/test_wallpaper.py`, `test_graphics.py`, `test_fixes.py` | The engine, the web page and the wallpaper settings, in Chromium |
+| `python3 windows/tests/ui_test.py` | The Windows settings window |
+| `windows/tests/eye_test.cpp` | Days of running, odd settings, switched-off eyes |
+| `windows/tests/*.sh` | The real exe under Wine |
+
+The Python tests need Playwright with Chromium. [`windows/tests/ui-scenarios.md`](windows/tests/ui-scenarios.md) lists every layer.
+
+So far the apps have been tested under Wine and in simulators, not yet on a wide range of real PCs and phones. If something looks wrong, please open an issue and attach `%LOCALAPPDATA%\Vigil\vigil.log`.
+
+## Licence
+
+[MIT](LICENSE). Fonts and libraries by other people are listed in [`THIRD-PARTY.md`](THIRD-PARTY.md). Built with Claude.

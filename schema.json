@@ -1,0 +1,823 @@
+[
+ [
+  "General",
+  [
+   [
+    "form",
+    "Eye form",
+    "dd",
+    [
+     "Changes on click",
+     "Iris",
+     "Dial",
+     "Circuit",
+     "Galaxy",
+     "Event horizon"
+    ],
+    0
+   ],
+   [
+    "click",
+    "What a click does",
+    "dd",
+    [
+     "Next form",
+     "Next style of this form",
+     "Next form, random style",
+     "Just blink"
+    ],
+    0
+   ],
+   [
+    "theme",
+    "Colour theme",
+    "dd",
+    [
+     "Aurora",
+     "Solar",
+     "Violet",
+     "Ice",
+     "Rose",
+     "Mono",
+     "Custom"
+    ],
+    0
+   ],
+   [
+    "cust_a",
+    "Custom: main colour",
+    "col",
+    null,
+    "#1ADBA8"
+   ],
+   [
+    "cust_b",
+    "Custom: accent colour",
+    "col",
+    null,
+    "#CCFFB8"
+   ],
+   [
+    "cust_w",
+    "Custom: white of the eye",
+    "col",
+    null,
+    "#CCEBE6"
+   ]
+  ]
+ ],
+ [
+  "Graphics",
+  [
+   [
+    "gfx",
+    "Quality preset",
+    "dd",
+    [
+     "Auto",
+     "Low",
+     "Medium",
+     "High",
+     "Ultra",
+     "Custom (use the settings below)"
+    ],
+    0
+   ],
+   [
+    "fps",
+    "Frame rate limit",
+    "dd",
+    [
+     "30 fps",
+     "60 fps",
+     "90 fps",
+     "120 fps",
+     "144 fps",
+     "165 fps",
+     "240 fps",
+     "Match display"
+    ],
+    7
+   ],
+   [
+    "gfx_idle",
+    "Drop to 30 fps when left alone",
+    "cb",
+    null,
+    true
+   ],
+   [
+    "gfx_scale",
+    "Render resolution (%)",
+    "sl",
+    [
+     40,
+     100,
+     5
+    ],
+    100
+   ],
+   [
+    "gfx_samp",
+    "Scene detail",
+    "dd",
+    [
+     "Low",
+     "Medium",
+     "High"
+    ],
+    2
+   ],
+   [
+    "gfx_cols",
+    "Most characters across",
+    "sl",
+    [
+     120,
+     480,
+     20
+    ],
+    480
+   ],
+   [
+    "gfx_shape",
+    "Shape-matched characters",
+    "cb",
+    null,
+    true
+   ],
+   [
+    "gfx_fx",
+    "Glow and backdrop effects",
+    "cb",
+    null,
+    true
+   ],
+   [
+    "gfx_stats",
+    "Show FPS counter",
+    "cb",
+    null,
+    false
+   ]
+  ]
+ ],
+ [
+  "Look",
+  [
+   [
+    "look",
+    "Ready-made look (overrides this section)",
+    "dd",
+    [
+     "Use the settings below",
+     "Terminal",
+     "Falling glyphs",
+     "Fine braille",
+     "LED wall",
+     "Print dots",
+     "Engraving",
+     "Fluted glass",
+     "Thermal camera",
+     "Oil film",
+     "Blueprint"
+    ],
+    0
+   ],
+   [
+    "chars",
+    "Characters",
+    "dd",
+    [
+     "Classic",
+     "Minimal",
+     "Maths",
+     "Binary",
+     "Katakana",
+     "Your own words",
+     "Fine braille",
+     "Dots",
+     "Squares",
+     "Diamonds",
+     "Crosses",
+     "Lines"
+    ],
+    0
+   ],
+   [
+    "own_chars",
+    "Your own words",
+    "tx",
+    null,
+    "VIGIL "
+   ],
+   [
+    "finish",
+    "Finish",
+    "dd",
+    [
+     "None",
+     "CRT screen",
+     "Colour fringe",
+     "Fluted glass",
+     "Thermal",
+     "Oil film",
+     "Blueprint"
+    ],
+    0
+   ],
+   [
+    "finish_amt",
+    "Finish strength (%)",
+    "sl",
+    [
+     0,
+     100,
+     5
+    ],
+    70
+   ],
+   [
+    "density",
+    "Character density (columns)",
+    "sl",
+    [
+     120,
+     480,
+     10
+    ],
+    240
+   ],
+   [
+    "contrast",
+    "Contrast (%)",
+    "sl",
+    [
+     50,
+     200,
+     5
+    ],
+    100
+   ],
+   [
+    "bright",
+    "Brightness",
+    "sl",
+    [
+     -40,
+     40,
+     5
+    ],
+    0
+   ],
+   [
+    "shadows",
+    "Hide shadows (%)",
+    "sl",
+    [
+     0,
+     60,
+     5
+    ],
+    0
+   ],
+   [
+    "coverage",
+    "Coverage (%)",
+    "sl",
+    [
+     40,
+     100,
+     5
+    ],
+    100
+   ],
+   [
+    "backdrop",
+    "Soft picture behind characters (%)",
+    "sl",
+    [
+     0,
+     100,
+     5
+    ],
+    0
+   ],
+   [
+    "glow",
+    "Glow (%)",
+    "sl",
+    [
+     0,
+     120,
+     5
+    ],
+    60
+   ],
+   [
+    "flicker",
+    "Character shimmer (%)",
+    "sl",
+    [
+     0,
+     100,
+     5
+    ],
+    15
+   ],
+   [
+    "light",
+    "Cursor light (%)",
+    "sl",
+    [
+     0,
+     100,
+     5
+    ],
+    50
+   ]
+  ]
+ ],
+ [
+  "Iris",
+  [
+   [
+    "iris_style",
+    "Style",
+    "dd",
+    [
+     "Natural",
+     "Crystal",
+     "Ripples",
+     "Sunburst"
+    ],
+    0
+   ],
+   [
+    "iris_pupil",
+    "Pupil shape",
+    "dd",
+    [
+     "Round, slit on hover",
+     "Cat",
+     "Goat",
+     "Star",
+     "Heart"
+    ],
+    0
+   ],
+   [
+    "iris_size",
+    "Pupil size (%)",
+    "sl",
+    [
+     60,
+     150,
+     5
+    ],
+    100
+   ],
+   [
+    "iris_detail",
+    "Pattern detail (%)",
+    "sl",
+    [
+     50,
+     200,
+     10
+    ],
+    100
+   ],
+   [
+    "iris_tone",
+    "Accent colour (%)",
+    "sl",
+    [
+     0,
+     100,
+     5
+    ],
+    50
+   ],
+   [
+    "iris_color",
+    "Colours",
+    "theme",
+    null,
+    0
+   ],
+   [
+    "iris_on",
+    "Include when clicking through",
+    "cb",
+    null,
+    true
+   ]
+  ]
+ ],
+ [
+  "Dial",
+  [
+   [
+    "dial_style",
+    "Style",
+    "dd",
+    [
+     "Classic",
+     "Minimal",
+     "Rings",
+     "Digital"
+    ],
+    0
+   ],
+   [
+    "dial_sec",
+    "Seconds",
+    "dd",
+    [
+     "Smooth",
+     "Ticking",
+     "Hidden"
+    ],
+    0
+   ],
+   [
+    "dial_24",
+    "24-hour time (Digital)",
+    "cb",
+    null,
+    true
+   ],
+   [
+    "dial_width",
+    "Hand and ring thickness (%)",
+    "sl",
+    [
+     60,
+     160,
+     10
+    ],
+    100
+   ],
+   [
+    "dial_glow",
+    "Sweep glow (%)",
+    "sl",
+    [
+     0,
+     150,
+     10
+    ],
+    100
+   ],
+   [
+    "dial_color",
+    "Colours",
+    "theme",
+    null,
+    0
+   ],
+   [
+    "dial_on",
+    "Include when clicking through",
+    "cb",
+    null,
+    true
+   ]
+  ]
+ ],
+ [
+  "Circuit",
+  [
+   [
+    "chip_style",
+    "Style",
+    "dd",
+    [
+     "Chip",
+     "Honeycomb",
+     "Radar",
+     "Cipher wheels"
+    ],
+    0
+   ],
+   [
+    "chip_detail",
+    "Density (%)",
+    "sl",
+    [
+     60,
+     180,
+     10
+    ],
+    100
+   ],
+   [
+    "chip_core",
+    "Core size (%)",
+    "sl",
+    [
+     50,
+     150,
+     5
+    ],
+    100
+   ],
+   [
+    "chip_speed",
+    "Speed (%)",
+    "sl",
+    [
+     0,
+     300,
+     10
+    ],
+    100
+   ],
+   [
+    "chip_color",
+    "Colours",
+    "theme",
+    null,
+    0
+   ],
+   [
+    "chip_on",
+    "Include when clicking through",
+    "cb",
+    null,
+    true
+   ]
+  ]
+ ],
+ [
+  "Galaxy",
+  [
+   [
+    "gal_style",
+    "Style",
+    "dd",
+    [
+     "Spiral",
+     "Barred spiral",
+     "Ring",
+     "Nebula"
+    ],
+    0
+   ],
+   [
+    "gal_arms",
+    "Spiral arms",
+    "sl",
+    [
+     2,
+     6,
+     1
+    ],
+    2
+   ],
+   [
+    "gal_twist",
+    "Twist (%)",
+    "sl",
+    [
+     30,
+     200,
+     10
+    ],
+    100
+   ],
+   [
+    "gal_tilt",
+    "Tilt (%)",
+    "sl",
+    [
+     0,
+     100,
+     5
+    ],
+    45
+   ],
+   [
+    "gal_speed",
+    "Speed (%)",
+    "sl",
+    [
+     0,
+     300,
+     10
+    ],
+    100
+   ],
+   [
+    "gal_color",
+    "Colours",
+    "theme",
+    null,
+    0
+   ],
+   [
+    "gal_on",
+    "Include when clicking through",
+    "cb",
+    null,
+    true
+   ]
+  ]
+ ],
+ [
+  "Event horizon",
+  [
+   [
+    "hole_style",
+    "Style",
+    "dd",
+    [
+     "Black hole",
+     "Eclipse",
+     "Wormhole",
+     "Pulsar"
+    ],
+    0
+   ],
+   [
+    "hole_size",
+    "Size (%)",
+    "sl",
+    [
+     60,
+     150,
+     5
+    ],
+    100
+   ],
+   [
+    "hole_angle",
+    "Angle (degrees)",
+    "sl",
+    [
+     -90,
+     90,
+     5
+    ],
+    0
+   ],
+   [
+    "hole_speed",
+    "Speed (%)",
+    "sl",
+    [
+     0,
+     300,
+     10
+    ],
+    100
+   ],
+   [
+    "hole_color",
+    "Colours",
+    "theme",
+    null,
+    0
+   ],
+   [
+    "hole_on",
+    "Include when clicking through",
+    "cb",
+    null,
+    true
+   ]
+  ]
+ ],
+ [
+  "Eye and background",
+  [
+   [
+    "scale",
+    "Eye size (%)",
+    "sl",
+    [
+     50,
+     200,
+     5
+    ],
+    100
+   ],
+   [
+    "pos",
+    "Height on screen (%)",
+    "sl",
+    [
+     -40,
+     40,
+     2
+    ],
+    0
+   ],
+   [
+    "tracking",
+    "Tracking speed (%)",
+    "sl",
+    [
+     20,
+     200,
+     5
+    ],
+    100
+   ],
+   [
+    "glitch",
+    "Glitch power (%)",
+    "sl",
+    [
+     0,
+     150,
+     5
+    ],
+    100
+   ],
+   [
+    "dust",
+    "Falling star dust (%)",
+    "sl",
+    [
+     0,
+     100,
+     5
+    ],
+    50
+   ],
+   [
+    "noise",
+    "Background characters (%)",
+    "sl",
+    [
+     0,
+     100,
+     5
+    ],
+    40
+   ],
+   [
+    "lashes",
+    "Eyelashes",
+    "cb",
+    null,
+    true
+   ],
+   [
+    "squint",
+    "Squint when hovered",
+    "cb",
+    null,
+    true
+   ]
+  ]
+ ],
+ [
+  "Phone",
+  [
+   [
+    "ph_tap",
+    "Change the eye with",
+    "dd",
+    [
+     "A tap on empty space",
+     "A double tap",
+     "Nothing"
+    ],
+    0
+   ],
+   [
+    "ph_tilt",
+    "Follow phone tilt (%)",
+    "sl",
+    [
+     0,
+     200,
+     10
+    ],
+    100
+   ],
+   [
+    "ph_saver",
+    "30 fps in battery saver",
+    "cb",
+    null,
+    true
+   ]
+  ]
+ ],
+ [
+  "Settings code",
+  [
+   [
+    "code",
+    "Paste a code from Vigil's Copy code button",
+    "tx",
+    null,
+    ""
+   ]
+  ]
+ ]
+]

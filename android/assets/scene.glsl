@@ -1,0 +1,325 @@
+#version 300 es
+precision highp float;
+out vec4 o;
+uniform vec2 uRes;      // size of this buffer
+uniform vec2 uPx;       // screen size in device px
+uniform float uS;       // eye half-width in device px
+uniform float uCell;    // cell width in eye units
+uniform float uT, uOpen, uPupil, uSlit, uStorm, uPh, uDust, uNoise, uLash, uLift;
+uniform vec2 uSub, uMouse; // samples per cell, cursor position
+uniform float uPosY;
+uniform float uLight;   // strength of the light the cursor carries
+uniform int uForm, uVar, uPup; // form, its style, pupil shape
+uniform vec4 uK;        // the current form's own controls
+uniform ivec4 uDig;     // digits for the digital dial
+uniform vec2 uGaze;     // yaw, pitch
+uniform vec3 uClock;    // hour, minute, second hand angles
+uniform vec3 uA, uB, uW;// theme: main, accent, white of the eye
+uniform vec4 uShock[4]; // x, y, age, on
+
+const float PI=3.14159265, TAU=6.2831853;
+float h1(float n){return fract(sin(n*127.1)*43758.5453);}
+float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+  return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
+float seg(vec2 p,vec2 a,vec2 b){vec2 q=p-a,d=b-a;return length(q-d*clamp(dot(q,d)/dot(d,d),0.,1.));}
+
+// lids
+float upLid(float x){float k=max(0.,1.-x*x);return .53*pow(k,.74)*(1.-.10*x)+x*.045+uLift*k;}
+float loLid(float x){float k=max(0.,1.-x*x);return -.37*pow(k,.88)*(1.+.14*x)+x*.045+uLift*.35*k;}
+
+// ---- shared helpers for the forms
+float ringL(float r,float at,float w){return smoothstep(w,w*.35,abs(r-at));}
+vec2 vor(vec2 p){ // distance to nearest cell centre, distance to nearest border
+  vec2 g=floor(p),f=fract(p); float a=9.,b=9.;
+  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 o_=vec2(x,y),q=o_+vec2(h2(g+o_),h2(g+o_+31.))-f;float d=length(q);if(d<a){b=a;a=d;}else if(d<b)b=d;}
+  return vec2(a,b-a);
+}
+vec3 starField(vec2 s,float dens){vec2 g=s*17.;float k=h2(floor(g)+7.);
+  return uW*step(1.-dens,k)*(.42+.38*sin(uT*2.*k+k*90.))*smoothstep(.45,.1,length(fract(g)-.5));}
+
+// I. IRIS  uK: detail, two-tone amount, pupil size, -
+float pupilD(vec2 u){ // <1 inside the pupil
+  float s=uPupil*uK.z, r=length(u);
+  if(uPup==1)return length(u/vec2(mix(.36,.24,uSlit),1.75))/s;
+  if(uPup==2){vec2 b=abs(u)/vec2(1.6,.58);return pow(pow(b.x,4.)+pow(b.y,4.),.25)/s;}
+  if(uPup==3){vec2 b=abs(u)/1.75;return pow(pow(b.x,.62)+pow(b.y,.62),1.613)/s;}
+  if(uPup==4){vec2 h=u/(s*1.12);h.y=h.y*1.08+.12-abs(h.x)*.62;return length(h);}
+  return length(u/vec2(mix(1.,.30,uSlit),mix(1.,1.75,uSlit)))/s;
+}
+vec3 fIris(vec2 u,float r,float a){
+  vec2 d=vec2(cos(a),sin(a)); vec3 c; float k=uK.x;
+  float two=smoothstep(.75-.35*uK.y,.22,r)*uK.y;
+  if(uVar==1){                                         // crystal
+    vec2 v=vor(u*2.5*k+3.7); float fc=v.x;             // bright facets, dark cuts
+    c=mix(uA,uB,min(1.,two+.55*smoothstep(.35,.05,fc)))*(.20+.95*pow(1.-min(1.,fc),1.4)*(.75+.25*sin(uPh*.8+fc*9.)));
+    c*=smoothstep(.02,.17,v.y)*.92+.08;
+  }else if(uVar==2){                                   // ripples
+    float w=.5+.5*sin(r*26.*k-uPh*1.3+n3(vec3(d*2.,uT*.2))*2.2);
+    c=mix(uA,uB,two+.35*pow(w,4.))*(.16+1.0*pow(w,1.6));
+  }else if(uVar==3){                                   // sunburst
+    float n=floor(18.*k), ra=pow(.5+.5*cos(a*n),2.5), rb=pow(.5+.5*cos(a*n*.5+PI),5.);
+    float len=mix(.62,.96,h1(floor(a/TAU*n+.5+n)));
+    c=mix(uA*.65,uB,two)*(.18+1.1*ra*smoothstep(len,len-.18,r)+.6*rb*smoothstep(.98,.6,r));
+  }else{                                               // natural fibres
+    float f=n3(vec3(d*9.*k,r*1.6)), g=n3(vec3(d*24.*k,r*3.+4.));
+    float fib=pow(mix(f,g,.55),1.5)*1.9, col=exp(-pow((r-.52-.05*f)*9.,2.));
+    c=mix(uA*.75,uB,min(1.,col*1.7*uK.y+two))*(.32+fib);
+  }
+  c*=1.-.85*smoothstep(.84,1.,r);
+  return c*smoothstep(.94,1.10,pupilD(u));
+}
+
+// II. DIAL  uK: hand width, second hand on, sweep glow, -
+float hand(vec2 u,float a,float len,float w){vec2 d=vec2(sin(a),cos(a));return smoothstep(w,w*.35,seg(u,-d*.06,d*len));}
+float digit(vec2 p,int n){ // seven segments in a 1 x 2 box, centred
+  int m[10]=int[10](63,6,91,79,102,109,125,7,127,111); int b=m[clamp(n,0,9)]; float d=9.;
+  vec2 A=vec2(-.36,.82),B=vec2(.36,.82),C=vec2(-.5,.70),D=vec2(-.5,.12),E=vec2(.5,.70),F=vec2(.5,.12);
+  if((b&1)>0)d=min(d,seg(p,A,B)); if((b&2)>0)d=min(d,seg(p,E,F));
+  if((b&4)>0)d=min(d,seg(p,-D,-C)); if((b&8)>0)d=min(d,seg(p,-B,-A));
+  if((b&16)>0)d=min(d,seg(p,-F,-E)); if((b&32)>0)d=min(d,seg(p,C,D));
+  if((b&64)>0)d=min(d,seg(p,vec2(-.36,0),vec2(.36,0)));
+  return smoothstep(.25,.13,d);
+}
+float band(float th,float r,float at,float w,float ang){
+  float f=th/TAU; f=fract(f+1.); return smoothstep(w,w*.7,abs(r-at))*(step(f,ang/TAU)+.13);
+}
+vec3 fDial(vec2 u,float r,float a){
+  float th=atan(u.x,u.y), sweep=fract((uClock.z-th)/TAU), w=uK.x; vec3 c;
+  vec3 face=uA*(.08+.12*n3(vec3(u*7.,uT*.15))), rim=uA*ringL(r,.955,.03)*.95;
+  if(uVar==3){                                         // digital
+    c=face*.8; vec2 h=vec2(.27,.235);
+    float d=digit((u-vec2(-.265,.31))/h,uDig.x)+digit((u-vec2(.265,.31))/h,uDig.y)
+           +digit((u-vec2(-.265,-.31))/h,uDig.z)+digit((u-vec2(.265,-.31))/h,uDig.w);
+    c=mix(c,uB*1.1,min(1.,d));
+    float m=abs(fract(th/TAU*60.+.5)-.5)/60.*TAU*r, on=step(fract(th/TAU+1.),uClock.z/TAU+.004);
+    c+=mix(uA*.4,uB,on*uK.y)*smoothstep(.04,.018,m)*step(.86,r)*step(r,.97);
+    return c;
+  }
+  if(uVar==2){                                         // rings that fill up
+    c=face*.6+mix(uA,uB,.75)*band(th,r,.42,.085*w,uClock.x)*1.05+mix(uA,uB,.3)*band(th,r,.66,.075*w,uClock.y);
+    c+=uA*band(th,r,.88,.045*w,uClock.z)*uK.y;
+    return c+uB*smoothstep(.12,.08,r)*.9;
+  }
+  c=face+rim;
+  float m=abs(fract(th/TAU*60.+.5)-.5)/60.*TAU*r, M=abs(fract(th/TAU*12.+.5)-.5)/12.*TAU*r;
+  if(uVar==0){
+    c+=uA*smoothstep(.022,.008,m)*step(.80,r)*step(r,.90)*.55;
+    c=mix(c,uB,smoothstep(.045,.02,M)*step(.68,r)*step(r,.90));
+  }else{                                               // minimal: dots at 12, 3, 6, 9
+    float Q=abs(fract(th/TAU*4.+.5)-.5)/4.*TAU*r; c+=uB*smoothstep(.06,.035,length(vec2(Q,r-.80)));
+  }
+  c+=uA*.65*uK.z*pow(1.-sweep,5.)*step(r,.64)*uK.y;
+  c=mix(c,uB*1.15,hand(u,uClock.x,.40,.085*w));
+  c=mix(c,uB*1.15,hand(u,uClock.y,.64,.06*w));
+  c=mix(c,uA*1.3,hand(u,uClock.z,.72,.03*w)*uK.y);
+  return mix(c,vec3(0),smoothstep(.13,.10,r)*.98)+uB*ringL(r,.135,.03);
+}
+
+// III. CIRCUIT  uK: density, -, core size, -
+vec3 fChip(vec2 u,float r,float a){
+  vec3 c=uA*.07, rim=uA*.9*ringL(r,.965,.03); float w=uPupil*.92*uK.z;
+  if(uVar==1){                                         // honeycomb
+    vec2 s=vec2(1.,1.7320508),q=u*5.2*uK.x; vec4 hc=floor(vec4(q,q-vec2(.5,.866))/s.xyxy)+.5;
+    vec4 h=vec4(q-hc.xy*s,q-(hc.zw+.5)*s); vec2 g=dot(h.xy,h.xy)<dot(h.zw,h.zw)?h.xy:h.zw, id=q-g;
+    vec2 b=abs(g); float e=.5-max(dot(b,s*.5),b.x), k=h2(floor(id*3.1+.5)), dc=length(id)/(5.2*uK.x);
+    float wave=pow(.5+.5*sin(dc*9.-uPh*2.2),6.), fl=step(.72,fract(k*7.+uPh*.12));
+    c+=uA*smoothstep(.10,.03,e)*.75+mix(uA,uB,wave)*smoothstep(.06,.14,e)*(.10+.45*fl*k+.85*wave*step(dc,.95));
+    float core=smoothstep(w*1.02,w*.94,dc); c=mix(c,uB*smoothstep(.10,.03,e)*.9,core);
+    return c+rim;
+  }
+  if(uVar==2){                                         // radar
+    float sw=fract((uPh*1.1-a)/TAU+0.), tail=pow(1.-sw,4.);
+    float nr=floor(4.*uK.x), rg=abs(fract(r*nr+.5)-.5)/nr;
+    c+=uA*(.42*smoothstep(.02,.007,rg)+.38*smoothstep(.022,.008,min(abs(u.x),abs(u.y))));
+    c+=uA*tail*.85+uB*smoothstep(.985,1.,1.-sw)*step(r,.95);
+    for(float i=0.;i<7.;i++){float ba=h1(i+2.)*TAU,br=.28+.6*h1(i+11.);vec2 bp=br*vec2(cos(ba),sin(ba));
+      float age=fract((uPh*1.1-ba)/TAU); c+=uB*1.3*smoothstep(.075,.03,length(u-bp))*pow(1.-age,2.2);}
+    return c*step(w*.35,r)+uB*ringL(r,w*.35,.03)+rim;
+  }
+  if(uVar==3){                                         // cipher wheels
+    float nr=floor(6.*uK.x), R=r*nr, id=floor(R), f=fract(R);
+    float sp=(mod(id,2.)*2.-1.)*(.12+.25*h1(id+4.)), n=floor(8.+id*5.), t=fract(a/TAU+uPh*sp*.25+h1(id))*n;
+    float on=step(.45,h2(vec2(floor(t),id))), hot=step(.86,h2(vec2(floor(t)+9.,id)));
+    c+=mix(uA*.85,uB,hot)*on*smoothstep(.12,.24,f)*smoothstep(.95,.83,f)*smoothstep(.04,.14,fract(t))*smoothstep(1.,.88,fract(t));
+    c*=step(w,r); return c+uB*ringL(r,w,.035)+uB*.8*smoothstep(.09,.05,r)+rim;
+  }
+  float n=floor(28.*uK.x);                             // chip and traces
+  float jog=.10*smoothstep(.50,.60,r)-.10*smoothstep(.72,.80,r);
+  float t=(a/TAU+jog)*n, id=mod(floor(t),n), x=(fract(t)-.5)/n*TAU*r;
+  float e=mix(.62,.93,h1(id+3.)), line=smoothstep(.030,.012,abs(x))*step(.36,r)*step(r,e);
+  float pad=smoothstep(.055,.035,length(vec2(x,r-e)));
+  float pul=pow(fract(-r*.9+uPh*(.25+.45*h1(id))+h1(id+9.)),7.);
+  c+=line*(uA*.62+uB*pul*1.5)+pad*uB*(.45+.75*step(.5,fract(uPh*.6+h1(id+5.))))+rim;
+  vec2 b=abs(u); float sq=max(b.x,b.y);
+  float pin=step(w,sq)*step(sq,w+.075)*step(.5,fract((b.x>b.y?u.y:u.x)*11.+.25))*step(min(b.x,b.y),w);
+  c=mix(c,uA*.06,step(sq,w+.075)); c+=uB*pin*.9+uB*ringL(sq,w,.035);
+  float bit_=step(.62,h2(floor(u*26.)+floor(uPh*3.)));
+  return mix(c,uA*.7*bit_*step(sq,w*.55),step(sq,w*.80));
+}
+
+// IV. GALAXY  uK: arms, twist, tilt, -
+vec3 fGalaxy(vec2 u,float r,float a,vec2 par){
+  vec3 c=starField(u+par*.5,.10); float edge=1.-.6*smoothstep(.88,1.,r);
+  if(uVar==3){                                         // nebula
+    vec2 q=u*1.5+par*.25; float t=uPh*.10;
+    float w1=n3(vec3(q*2.+t,1.)), w2=n3(vec3(q*2.-t,5.));
+    float n=n3(vec3(q*2.6+vec2(w1,w2)*(1.+uK.y*.22),t))*.6+n3(vec3(q*6.+vec2(w2,w1)*2.,t+3.))*.4;
+    float cl=smoothstep(.30,.72,n)*smoothstep(1.08,.45,r), hot=smoothstep(.56,.76,n)*smoothstep(1.,.3,r);
+    c=c*(1.-cl)+mix(uA,uB,smoothstep(.45,.75,w2)*.8)*cl*(.35+.75*n)+uB*hot*.75;
+    for(float i=0.;i<5.;i++){vec2 sp=vec2(h1(i+1.)-.5,h1(i+8.)-.5)*1.2;vec2 b=abs(u+par*.3-sp);
+      c+=vec3(1)*(smoothstep(.05,.0,length(b))+.5*smoothstep(.016,.0,min(b.x,b.y))*smoothstep(.15,.0,max(b.x,b.y)));}
+    return c*edge+uA*.55*ringL(r,.965,.03);
+  }
+  vec2 q=rot(-.5)*(u+par*.18)*.80; q.y*=uK.z; float l=length(q), th=atan(q.y,q.x);
+  float cl=n3(vec3(rot(uPh*.12)*q*6.,3.)), dens;
+  if(uVar==2){                                         // ring galaxy
+    dens=exp(-pow((l-.58)*8.,2.))*(.5+1.0*cl)*1.15+exp(-pow((l-.58)*3.,2.))*.12;
+  }else{
+    float bar=uVar==1?smoothstep(.28,.42,l):1.;
+    float arm=.5+.5*cos(uK.x*th+uK.y*log(l+.06)*bar+uPh*.55);
+    dens=pow(arm,2.2)*(.35+1.1*cl)*exp(-l*1.9)*1.9*smoothstep(1.05,.55,l);
+    if(uVar==1){vec2 bq=rot(uPh*.55/uK.x)*q;dens*=smoothstep(.22,.42,l);c+=mix(uB,vec3(1),.25)*smoothstep(.10,.03,abs(bq.y))*smoothstep(.44,.30,abs(bq.x))*(.7+.4*cl);}
+  }
+  c+=mix(uB,uA,smoothstep(.12,.55,l))*dens;
+  c+=mix(uB,vec3(1),.45)*exp(-l*l*42.)*1.3;
+  return c*edge+uA*.55*ringL(r,.965,.03);
+}
+
+// V. EVENT HORIZON  uK: disc angle, size, -, -
+vec3 fHole(vec2 u,float r,float a,vec2 par){
+  vec3 rim=uA*.4*ringL(r,.965,.03);
+  if(uVar==1){                                         // eclipse
+    float R=.40*uK.y, d=max(0.,r-R); vec2 e=vec2(cos(a+uK.x),sin(a+uK.x));
+    float st=n3(vec3(e*3.2,uPh*.12)), fi=n3(vec3(e*13.,r*2.-uPh*.35));
+    vec3 c=starField(u+par*.4,.07); float reach=mix(3.,7.5,st);
+    c+=mix(uB,uA,smoothstep(.0,.26,d))*exp(-d*reach)*(.45+.95*fi)*1.25;
+    c+=uB*.9*exp(-d*30.); c*=smoothstep(R*.97,R*1.02,r);
+    vec2 bd=u-R*vec2(cos(.8+uK.x),sin(.8+uK.x)); float g=length(bd);
+    return c+vec3(1)*(smoothstep(.12,.03,g)+.35*exp(-g*9.))+rim;
+  }
+  if(uVar==2){                                         // wormhole
+    float z=.34*uK.y/max(r,.05), tw=a+uK.x+z*.9-uPh*.25;
+    float gz=abs(fract(z*3.4-uPh*.8)-.5), ga=abs(fract(tw/TAU*18.)-.5);
+    float fade=smoothstep(.10,.75,r);
+    vec3 c=mix(uB,uA,smoothstep(.2,.7,r))*(smoothstep(.36,.5,gz)*.95+smoothstep(.38,.5,ga)*.6)*(.25+.85*fade);
+    float R=.21*uK.y; vec3 far=uB*.16+starField(u*2.2+par,.22)*1.5;
+    c=mix(c,far,smoothstep(R*1.04,R*.92,r));
+    return c+mix(uB,vec3(1),.4)*ringL(r,R,.035)+rim;
+  }
+  if(uVar==3){                                         // pulsar
+    vec3 c=starField(u+par*.4,.08); float ang=uK.x+.75+.38*sin(uPh*.9); vec2 q=rot(ang)*u;
+    float beam=smoothstep(.05+abs(q.x)*.22,.0,abs(q.y))*(.55+.45*sin(abs(q.x)*24.-uPh*9.))*smoothstep(1.,.3,abs(q.x));
+    c+=mix(uB,uA,abs(q.x))*beam*1.25;
+    vec2 f=rot(uK.x+.75)*u; float fr=length(f), L=fr/max(.03,pow(abs(f.y)/max(fr,.001),2.));  // dipole field lines
+    c+=uA*.62*smoothstep(.13,.04,abs(fract(log(L+.02)*2.2)-.5))*step(.14,fr)*step(L,2.6);
+    float R=.13*uK.y; c=mix(c,vec3(1),smoothstep(R*1.1,R*.8,r)); return c+uB*exp(-max(0.,r-R)*9.)*.9+rim;
+  }
+  u=rot(uK.x+.20)*u; vec2 s=u*(1.+.10/(r*r+.05));      // black hole
+  vec3 c=starField(s+par*.4,.09); float R=.33*uK.y;
+  float th=atan(u.y,u.x), beam=1.-.24*u.x/max(r,.2);
+  float hw=.13+.09*max(0.,sin(th)), hr=(r-R-.05)/hw;
+  float halo=smoothstep(-.35,.05,hr)*exp(-max(hr,0.)*2.4)*(.62+.38*sin(th));
+  float st=n3(vec3(cos(th+uPh*.5)*3.,sin(th+uPh*.5)*3.,r*16.));
+  c+=mix(uB,uA,clamp(hr*.8,0.,1.))*halo*(.55+.8*st)*beam*1.25;
+  c*=smoothstep(R*.93,R*1.02,r);
+  c+=mix(uB,vec3(1),.5)*smoothstep(.03,.008,abs(r-R*1.06))*beam;
+  vec2 d=vec2(u.x,(u.y+.035)/.13); float l=length(d), dt=atan(d.y,d.x);
+  float disc=smoothstep(R*.95,R*1.15,l)*smoothstep(1.,.68,l), ro=dt-uPh*1.4;
+  float sw=n3(vec3(l*15.,cos(ro)*2.,sin(ro)*2.));
+  float vis=max(step(u.y,-.01),smoothstep(R*.96,R*1.06,r));
+  c=mix(c,mix(mix(uB,vec3(1),.35),uA,smoothstep(.4,.9,l))*(.92+.38*sw)*beam*1.1,disc*vis);
+  return c+rim;
+}
+
+void main(){
+  vec2 p=(gl_FragCoord.xy/uRes-.5)*uPx/uS+vec2(0,uPosY); // where the eye sits on screen
+  vec3 add=vec3(0);
+  for(int i=0;i<4;i++){ vec4 s=uShock[i]; if(s.w<.5)continue;
+    vec2 d=p-s.xy; float l=length(d), k=(l-s.z*2.3)*19., f=max(0.,1.-s.z/1.15), g=exp(-k*k)*f;
+    add+=mix(uA,uB,g)*g*.85; p-=d/max(l,.001)*g*.09*sign(k+.001);
+  }
+  float rad=length(p);
+  p=rot(uStorm*2.6*exp(-rad*1.7)*sin(uT*5.))*p;
+
+  vec3 c=vec3(0);
+  float x=p.x, in_=step(abs(x),1.), line=-.10*(1.-min(1.,x*x))+x*.045;
+  float U=mix(line,upLid(x),uOpen), L=mix(line,loLid(x),min(1.,uOpen*.75+.25*step(.02,uOpen)));
+  float cw=max(uCell,.0075);
+
+  // eyeball
+  if(in_>.5 && p.y<U && p.y>L){
+    float R=1.14; vec3 n=vec3(p,sqrt(max(0.,R*R-dot(p,p))))/R;
+    vec3 q=n; q.yz=rot(uGaze.y)*q.yz; q.xz=rot(uGaze.x)*q.xz;
+    float ir=.36; vec2 u=q.xy/ir; float r=length(u);
+    float shade=(.45+.55*max(0.,dot(n,normalize(mix(vec3(-.35,.45,.9),vec3((uMouse-p)*1.3,.62),uLight*.85)))));
+    // white of the eye with fine vessels toward the corners
+    float v1=abs(n3(q*vec3(7.,17.,7.)+n3(q*9.)*2.2)-.5), v2=abs(n3(q*vec3(13.,29.,9.)+7.)-.5);
+    float ves=(smoothstep(.060,.015,v1)*.85+smoothstep(.05,.0,v2)*.4)*smoothstep(.22,.8,abs(x));
+    float rr=length(p-vec2(sin(uGaze.x),sin(uGaze.y))*.9);
+    vec3 sc=uW*shade*mix(.30,.60,smoothstep(1.25,.35,rr))*(.80+.40*n3(q*vec3(5.,11.,5.)+30.));
+    sc=mix(sc,uA*.62,ves);
+    sc=mix(sc,uA*.5+uW*.12,smoothstep(.86,1.,abs(x))*.7);
+    c=sc;
+    if(q.z>0.&&r<1.06){
+      float a=atan(u.y,u.x); vec2 par=uGaze*vec2(-1.,-1.)*.9; vec3 i;
+      if(uForm==0)i=fIris(u,r,a); else if(uForm==1)i=fDial(u,r,a); else if(uForm==2)i=fChip(u,r,a);
+      else if(uForm==3)i=fGalaxy(u,r,a,par); else i=fHole(u,r,a,par);
+      i*=.70+.42*shade;
+      c=mix(i,c,smoothstep(.99,1.05,r)); c*=1.-.9*exp(-pow((r-1.02)*22.,2.));
+      // wet highlights stay put while the eye turns
+      vec2 hc=vec2(sin(uGaze.x),sin(uGaze.y))*.72;
+      float g=smoothstep(.085,.045,length((p-hc-vec2(-.15,.17))*vec2(1.,1.25)));
+      g+=.55*smoothstep(.04,.015,length(p-hc-vec2(.15,-.16)));
+      c=mix(c,vec3(1),g*(uForm==0?.92:.42));
+    }
+    float du=U-p.y, dl=p.y-L;
+    c*=.22+.78*smoothstep(0.,.17,du); c*=.55+.45*smoothstep(0.,.05,dl);
+    c+=uB*.30*smoothstep(.022,.0,dl)*in_;           // wet lower rim
+  } else {
+    float du=p.y-U, dl=L-p.y;
+    if(in_>.5&&du>0.){
+      float k=1.-x*x;
+      c+=uA*.62*smoothstep(cw*1.6,0.,du);             // lash line
+      float cr=.115*sqrt(k)+.02; c+=uA*.30*exp(-pow((du-cr)*30.,2.))*k; // crease
+      c+=uA*.09*smoothstep(.34,.0,du)*k*(.5+n3(vec3(p*9.,1.)));
+    }
+    // lashes: single curved strands, longer toward the outer corner
+    if(uLash>0.&&du>0.&&du<.34){
+      float lx=x-du*(x*1.05+.10)-du*du*x*.9, id0=floor(lx*15.);
+      for(float k=-1.;k<=1.;k++){
+        float id=id0+k, xc=(id+.5+.5*(h1(id+3.)-.5))/15.;
+        if(abs(xc)>.93)continue;
+        float ll=(.10+.11*smoothstep(-1.,.6,xc))*(.65+.6*h1(id+40.))*smoothstep(.0,.25,1.-abs(xc))*(.75+.25*uOpen);
+        float w=max(cw*.52,.016*(1.-du/ll));
+        c+=mix(uA,uB,.2)*(.95-.55*du/ll)*smoothstep(w,w*.45,abs(lx-xc))*step(du,ll);
+      }
+    }
+    if(in_>.5&&dl>0.) c+=uA*(.34*smoothstep(cw*1.4,0.,dl)+.14*exp(-pow((dl-.075)*26.,2.))*(1.-x*x));
+    // star dust shed from the lower lid
+    for(int i=0;i<14;i++){
+      float f=float(i); if(f>=uDust*14.)break;
+      float cyc=uT*(.10+.13*h1(f+1.))+h1(f+20.), n=floor(cyc), ph=fract(cyc);
+      float x0=(h1(f*3.1+n*7.7)-.5)*1.62, y0=mix(-.10*(1.-x0*x0)+x0*.045,loLid(x0),uOpen);
+      float hd=y0-ph*ph*1.15, wob=.018*sin(p.y*13.+f*4.);
+      float up=p.y-hd, tl=.10+.34*ph;
+      float in2=smoothstep(cw*1.05,cw*.35,abs(p.x-x0-wob))*step(p.y,y0);
+      float br=step(.35,h2(floor(vec2(f+n,p.y/uCell*.6))+floor(uT*4.)));
+      c+=in2*(1.-ph*.8)*(uB*1.2*smoothstep(cw*2.2,0.,abs(up))+uA*.75*br*step(0.,up)*exp(-up/tl*2.6));
+    }
+    // falling background characters
+    if(uNoise>0.){
+      vec2 g=floor(gl_FragCoord.xy/uSub); float cx=h1(g.x*.37+2.);
+      float fl=fract(g.y/60.*(.6+cx)+uT*(.03+.09*cx)+cx*13.);
+      c+=uA*uNoise*step(.60,h1(g.x*1.3))*pow(1.-fl,9.)*.36*(.5+.5*h2(g+floor(uT*5.)))*smoothstep(.5,1.5,length(p*vec2(.8,1.25)));
+    }
+  }
+  if(uLight>0.){ // characters surface around the cursor
+    vec2 g=floor(gl_FragCoord.xy/uSub); float d=length(p-uMouse), k=exp(-d*d*9.);
+    c+=uLight*k*(uA*.16*(.35+.65*h2(g+floor(uT*3.)))+c*.45);
+  }
+  o=vec4(clamp(c+add,0.,1.),1);
+}

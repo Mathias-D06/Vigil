@@ -1,0 +1,8 @@
+*.sh text eol=lf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.woff2 binary
+*.dll binary
+windows/assets/ui.html linguist-generated
+web/index.html linguist-generated
+android/assets/index.html linguist-generated

@@ -1,0 +1,22 @@
+#include <windows.h>
+1 ICON "assets/vigil.ico"
+1 RT_MANIFEST "app.manifest"
+10 RCDATA "assets/scene.glsl"
+11 RCDATA "assets/cells.glsl"
+12 RCDATA "assets/bloom.glsl"
+13 RCDATA "assets/compose.glsl"
+14 RCDATA "assets/tables.json"
+20 RCDATA "assets/ui.html"
+30 RCDATA "assets/WebView2Loader.dll"
+1 VERSIONINFO
+FILEVERSION 1,0,1,0
+PRODUCTVERSION 1,0,1,0
+BEGIN
+ BLOCK "StringFileInfo" BEGIN BLOCK "080904b0" BEGIN
+  VALUE "FileDescription", "Vigil live wallpaper"
+  VALUE "ProductName", "Vigil"
+  VALUE "FileVersion", "1.0.1"
+  VALUE "OriginalFilename", "Vigil.exe"
+ END END
+ BLOCK "VarFileInfo" BEGIN VALUE "Translation", 0x0809, 1200 END
+END
