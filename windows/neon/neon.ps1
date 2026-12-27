@@ -46,17 +46,25 @@ $table = "| Test | Expected | Exit | Picture | Last speed | Ran |`n|---|---|---|
 $card = [regex]::Match((Get-Content (Join-Path $out "iris-natural.log") -Raw), "graphics: (.+)").Groups[1].Value
 [IO.File]::WriteAllText((Join-Path $out "features.md"), "Graphics: $card`n`n$table`n"); $rows | Format-Table test, exit, speed, ok -AutoSize | Out-Host
 
-# ---- 2. Gemini 4 Neon: three code reviews and one look at the pictures. It only reads.
+# ---- 2. Gemini 4 Neon: three code reviews and one look at the pictures.
 $report = "# Vigil: Neon report`n`nModel: $Model`n`n## Feature runs on this PC`n`nGraphics: $card`n`n$table`n"
 if (-not $SkipReview) {
   if (-not (Get-Command $Agy -ErrorAction SilentlyContinue)) { Write-Host "The Antigravity CLI (agy) isn't installed or isn't on PATH. Feature results are in $out"; $report += "`nNeon did not run: agy not found.`n" }
   else {
     try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }
-    Push-Location $root
-    foreach ($job in @(@("Windows code", "1-windows.md"), @("Drawing engine and shaders", "2-engine.md"), @("Settings window and phone app", "3-ui-android.md"), @("Feature pictures", "4-features.md"))) {
-      Write-Host "Neon: $($job[0]) (a few minutes)"; $err = Join-Path $out "agy-errors.txt"
-      $ask = "Read the file neon/$($job[1]) in this folder and do exactly what it says. Only read files. Do not edit anything and do not run commands."
-      $answer = (& $Agy -p $ask --model $Model --mode plan --print-timeout 12m 2>$err | Out-String).Trim(); $code = $LASTEXITCODE
+    # Neon works in a throwaway copy, with every command kept in agy's sandbox, so it can't touch the real files.
+    # Not "--mode plan": without a person at the keyboard, that mode can't look for files.
+    $copy = Join-Path ([IO.Path]::GetTempPath()) ("vigil-neon-" + [guid]::NewGuid().ToString("N").Substring(0, 8)); New-Item -ItemType Directory $copy | Out-Null
+    foreach ($name in @("src", "assets", "tests", "gl", "android", "README.md", "ui.src.html", "ui_build.py")) { $from = Join-Path $root $name; if (Test-Path $from) { Copy-Item -Recurse $from $copy } }
+    $phone = Join-Path (Split-Path -Parent $root) "android"; if (-not (Test-Path (Join-Path $copy "android")) -and (Test-Path $phone)) { Copy-Item -Recurse $phone $copy }
+    New-Item -ItemType Directory (Join-Path $copy "neon") | Out-Null; Copy-Item (Join-Path $here "*.md") (Join-Path $copy "neon") -Exclude "neon-report.md"; Copy-Item -Recurse $out (Join-Path $copy "neon")
+    $rules = Join-Path $copy "agy-settings.json"; [IO.File]::WriteAllText($rules, '{"agentMode": "", "toolPermission": "proceed-in-sandbox"}')
+    Push-Location $copy
+    foreach ($job in @(@("Windows code", "1-windows"), @("Drawing engine and shaders", "2-engine"), @("Settings window and phone app", "3-ui-android"), @("Feature pictures", "4-features"))) {
+      Write-Host "Neon: $($job[0]) (this can take a while)"; $err = Join-Path $out "agy-errors.txt"; $result = Join-Path $copy "RESULT-$($job[1]).md"
+      $ask = "Read neon/$($job[1]).md and do exactly what it says. Write your answer to RESULT-$($job[1]).md, first as a stub and then filled in as you go. Change no other file."
+      $said = (& $Agy --sandbox --mode accept-edits --settings $rules --model $Model --print-timeout 45m --print $ask 2>$err | Out-String).Trim(); $code = $LASTEXITCODE
+      $answer = if (Test-Path $result) { [IO.File]::ReadAllText($result).Trim() } else { $said }
       if (-not $answer) { $answer = "No answer (exit $code). " + (Get-Content $err -Raw -ErrorAction SilentlyContinue) }
       $report += "`n## $($job[0])`n`n$answer`n"
     }
