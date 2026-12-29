@@ -8,3 +8,7 @@ windows/neon/results/
 windows/neon/neon-report.md
 wallpaper/Vigil Configurator.html
 .venv/
+
+# Notes on the current state of the work, and local downloads
+HANDOFF.md
+releases/

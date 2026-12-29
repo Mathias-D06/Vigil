@@ -1,0 +1,2 @@
+# Private files that Paseo copies into each new worktree
+HANDOFF.md

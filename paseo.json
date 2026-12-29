@@ -1,0 +1,8 @@
+{
+  "scripts": {
+    "Test the engine": { "command": "python tests/test_fixes.py" },
+    "Test the settings window": { "command": "python windows/tests/ui_test.py" },
+    "Build the wallpaper and web page": { "command": "python build.py" },
+    "Build Vigil.exe (needs WSL)": { "command": "wsl bash windows/build.sh" }
+  }
+}

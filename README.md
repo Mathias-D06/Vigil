@@ -33,6 +33,10 @@ A design made in one version can be copied to the others as a short code.
 
 *The settings window. The frame rate shown is sample data.*
 
+## Download
+
+Get the Windows app, the Android app or the Lively and Wallpaper Engine package from [Releases](https://github.com/Mathias-D06/Vigil/releases/latest). Each release says how to install them.
+
 ## Try it
 
 Open `web/index.html` in a browser and press Customise. Nothing needs installing.
