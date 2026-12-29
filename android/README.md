@@ -12,5 +12,5 @@ as the other versions, drawn by an earlier and simpler renderer (`scene.glsl` an
 `build.sh` needs `aapt`, `dalvik-exchange`, `zipalign`, `apksigner`, a JDK and an `android.jar`
 (on Ubuntu: `apt install aapt apksigner zipalign dalvik-exchange android-sdk-platform-23`).
 
-Set `VIGIL_KEY_PASS` before you build. The first build makes `vigil.keystore`, your own signing key. It is ignored by git:
+Set `VIGIL_KEY_PASS` before you build, or put `VIGIL_KEY_PASS=...` in `android/signing.local`, which git ignores. The first build makes `vigil.keystore`, your own signing key. It is ignored by git:
 keep it private and keep a copy, because Android only accepts an update signed with the same key.
