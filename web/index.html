@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>Vigil</title>
-<meta name="claude:search" content="Vigil, an interactive ASCII art eye drawn in WebGL as a live wallpaper demo. The eye follows the cursor or finger, blinks, squints and changes between five forms on tap: iris, clock dial, circuit, galaxy and event horizon. A Customise panel gives each form four styles, its own sliders and its own colours, and a Look tab switches between ASCII, braille, halftone, CRT, glass and blueprint rendering. Dark background.">
+<meta name="claude:search" content="Vigil, an interactive ASCII art eye drawn in WebGL as a live wallpaper demo. The eye follows the cursor or finger, blinks, squints and changes between five forms on tap: iris, clock dial, circuit, galaxy and event horizon. A Customise panel gives each form four styles, its own sliders and its own colours, and a Look tab switches between ASCII, braille, halftone, CRT, glass and blueprint rendering. Seven living worlds fill the screen: a dragon, a spider on its web, a galaxy, a lighthouse in a storm, a waterfall, dandelions and a scorpion. Dark background.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 html,body{margin:0;height:100%;background:#020405;overflow:hidden}
-canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-#err{position:fixed;inset:0;display:none;place-items:center;color:#9bb;font:16px/1.5 system-ui;text-align:center;padding:24px}
+canvas{position:fixed;top:0;left:0;width:100%;height:100%;display:block;touch-action:none}
+#err{position:fixed;top:0;right:0;bottom:0;left:0;display:none;place-items:center;color:#9bb;font:16px/1.5 system-ui;text-align:center;padding:24px}
 </style>
 </head>
 <body>
@@ -40,8 +40,17 @@ uniform float uViewScale;
 uniform vec4 uSpine[16];
 uniform vec4 uTrail[8];
 uniform vec4 uPart[24];
+uniform vec4 uHead[6];  // three dandelions: x, y, size, how grown; then which way the seeds were blown, and for how long
+uniform vec4 uWorld;    // a world unit in eye units, half the screen in world units
+uniform float uEye, uOwn, uAct, uWt, uDet; // eye drawn, scene's own colours, cursor in use, the worlds' clock, detail
 
 const float PI=3.14159265, TAU=6.2831853;
+#ifndef BG // the page builds one shader for each scene, as Windows browsers take very long over all of them at once. The apps build this one shader for everything
+#define BG uBgStyle
+#define COMP uCompanion
+#define CFX uCursorFx
+#define EYE (uEye>.5)
+#endif
 float h1(float n){return fract(sin(n*127.1)*43758.5453);}
 float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -272,176 +281,335 @@ vec3 fHole(vec2 u,float r,float a,vec2 par){
   return c+rim;
 }
 
-// ---- Living Worlds helpers (original designs)
+// ---- Living worlds (original designs). They are drawn in world units: 0,0 is the middle of the screen and its shorter half is 1, so every scene fills any screen
+float cq, nearC=9.;     // the width of a character, and the distance to the companion
+vec2 E2;                // half the screen
+vec2 toW(vec2 p){return (p-vec2(0,uPosY))/uWorld.x;}
+vec3 K(vec3 own,vec3 th){return mix(th,own,uOwn);}                       // the scene's own colour, or one from the theme
+float ln(float d,float w){return rstep(w+cq*.85,w*.45,d);}               // a line, never thinner than a character
 float bolt(vec2 p,vec2 a,vec2 b,float seed,float w){
   vec2 d=b-a; float len=length(d); if(len<.01)return 0.;
   vec2 t=d/len, n=vec2(-t.y,t.x), q0=a; float m=9.;
-  for(int i=1;i<=7;i++){
-    float f=float(i)/7.;
-    float j=i==7?0.:(h1(seed*13.7+float(i)*7.3)-.5)*.30*len*sin(f*PI);
+  for(int i=1;i<=9;i++){
+    float f=float(i)/9.;
+    float j=i==9?0.:(h1(seed*13.7+float(i)*7.3)-.5)*.26*len*sin(f*PI);
     vec2 q1=mix(a,b,f)+n*j;
     m=min(m,seg(p,q0,q1)); q0=q1;
   }
   return rstep(w*3.2,0.,m)*.55+rstep(w,0.,m);
 }
-vec3 codeBg(vec2 p,vec2 g){
-  float fade=smoothstep(.55,1.45,length(p*vec2(.78,1.18)));
+float burst(vec2 d,float age,float seed,float grav){ // drops thrown out of a splash
+  if(age>1.3||length(d)>1.1)return 0.; float s=0.;
+  for(int i=0;i<16;i++){float f=float(i),a=h1(seed+f*3.7)*TAU,v=.22+.62*h1(seed+f*9.1);
+    vec2 q=vec2(cos(a),sin(a)*.8+.35)*v*age-vec2(0,grav*age*age); s+=rstep(cq*1.5,cq*.4,length(d-q));}
+  return min(1.,s)*(1.-age/1.3);
+}
+float dendrite(vec2 d,float age,float seed){ // sparks that branch like nerves: the plane is folded, so each fold adds a fork
+  float r=length(d), life=2.8; if(age>life||r>.95)return 0.;
+  float a=at2(d.y,d.x)/TAU*6.+seed, id=floor(a), k=h1(mod(id,6.)*5.3+seed*17.), th=(fract(a)-.5-.35*(k-.5))*TAU/6.;
+  float x=r*cos(th), y=r*sin(th), len=(.45+.45*k)*min(1.,age*4.5), w=.011;
+  y+=.030*sin(x*17.+k*20.)*smoothstep(0.,.2,x)+.014*sin(x*43.+k*50.);
+  for(int i=0;i<3;i++){float at=.10+.14*float(i)+.10*h1(k*9.+float(i)),sl=.62-.12*float(i);
+    if(x>at){y=abs(y)-min(x-at,.20)*sl*.62; w*=.74;} y+=.010*sin(x*60.+float(i)*2.+k*9.);}
+  return rstep(w+cq*.9,w*.3,abs(y))*rstep(len,len*.75,x)*rstep(life,life*.45,age)+rstep(.06,0.,r)*rstep(1.2,0.,age);
+}
+
+vec3 codeBg(vec2 q,vec2 m,vec2 g){
   float col=floor(max(0.,g.x)/18.);
   float per=floor(220.+h1(col*3.7)*260.);
-  float row=float((int(floor(g.y*.5+uT*per/3600.))+int(per))%int(per));
-  float ln=h2(vec2(col,row));
+  int yy=max(0,int(g.y)+2*int(per))+int(floor(uWt*per*2./3600.)); float row=float((yy/2)%int(per));
+  float ln_=h2(vec2(col,row));
   float ind=floor(h1(col*9.1+row*2.3)*4.)*3.;
   float lx=float(int(max(0.,g.x))%18);
   float len=4.+floor(h1(col*5.3+row*1.7)*11.);
-  float on=step(ind,lx)*step(lx,ind+len)*step(.22,ln);
-  float gap=step(.28,h2(vec2(floor(g.x),row*1.3+col*7.)));
+  float on=step(ind,lx)*step(lx,ind+len)*step(.22,ln_)*float(1-(yy&1));
+  float gap=step(.16,h2(vec2(floor(g.x),row*1.3+col*7.)));
   float tok=h2(vec2(floor(lx/3.),row+col*13.));
-  float pv=fract(-row*.05+uT*floor(360.)/3600.+h1(col+5.)); pv=pv*pv; pv=pv*pv*pv;
-  vec3 tc=mix(uA*.48,uB*.95,step(.78,tok)+pv*.65);
-  float cur=step(abs(lx-(ind+len)),.9)*step(.5,fract(uT*1.6+col));
-  return (tc*on*gap*.55+uB*cur*.40)*(.55+.45*h2(g+vec2(row*3.1,col*7.3)))*fade;
+  float pv=fract(-row*.05+uWt*floor(360.)/3600.+h1(col+5.)); pv=pv*pv; pv=pv*pv*pv;
+  bool ice=COMP==4; float lit=exp(-max(0.,nearC)*4.2)*1.5*smoothstep(-.02,.09,nearC)+uAct*exp(-length(q-m)*4.5)*.8; // the code wakes up around the creature and the cursor
+  vec3 c1=K(ice?vec3(.13,.24,.95):vec3(.05,.72,.46),uA), c2=K(ice?vec3(.62,.78,1.):vec3(.66,1.,.80),uB);
+  float block=smoothstep(.38,.62,h2(vec2(col*3.1,floor(row/9.))));      // whole blocks are written, others left empty
+  vec3 tc=mix(c1*.48,c2*.95,min(1.,step(.78,tok)+pv*.65+lit*.5));
+  float cur=float(1-(yy&1))*step(abs(lx-(ind+len)),.9)*step(.5,fract(uWt*1.6+col));
+  return (tc*on*gap*(.40+.20*block+lit*.95)+c2*cur*(.22+.5*lit))*(EYE?1.:min(1.,.16+.84*block+lit*.6))*(.55+.45*h2(g+vec2(row*3.1,col*7.3)));
 }
-vec3 drawWeb(vec2 p,vec2 ms,float cw){
-  vec2 wp=p-vec2(0,.02);
-  vec2 md=wp-ms; float ml=length(md);
-  wp-=md*exp(-ml*ml*4.2)*.10*sin(uT*hr(1.4)+ml*4.)*clamp(uLight+.25,0.,1.);
-  float r=length(wp), a=at2(wp.y,wp.x);
-  float mask=smoothstep(.82,1.22,length(p*vec2(.90,1.12)));
-  float spokes=14., sa=a/TAU*spokes, sid=floor(sa+.5), af=abs(fract(sa+.5)-.5)/spokes*TAU*r;
-  float spk=rstep(cw*1.25,cw*.25,af);
-  float dro=.045*(1.-4.*sqr(fract(sa+.5)-.5));
-  float rg=r-dro*(.35+.55*min(1.,r*.55));
-  float ring=rstep(cw*1.20,cw*.25,abs(fract(rg*3.2)-.5)/3.2);
-  float node=rstep(cw*1.7,cw*.3,length(vec2(af,(fract(rg*3.2)-.5)/3.2)));
-  float shimmer=.65+.35*sin(uT*hr(.7)+sid*1.7+r*3.);
-  float dew=step(.82,h2(vec2(sid,floor(rg*3.2))))*node*(.5+.5*sin(uT*hr(2.5)+sid*5.));
-  return (uA*(spk*.58+ring*.46)*shimmer+uB*dew*.95)*mask;
+vec3 drawWeb(vec2 q,vec2 m){
+  vec2 w=q-vec2(.10*E2.x,.07*E2.y), d=q-m; float l=length(d);
+  w+=d*exp(-l*l*8.)*.50*uAct;                                            // the threads are drawn to the cursor
+  for(int i=0;i<4;i++){vec4 s=uShock[i];if(s.w<.5)continue;vec2 e=q-toW(s.xy);float r=length(e); // a touch sends a shiver through it
+    w+=e/max(r,.02)*sin(r*30.-s.z*15.)*exp(-r*1.8-s.z*1.9)*.030;}
+  w+=.007*vec2(sin(uWt*hr(1.1)+q.y*3.),cos(uWt*hr(.9)+q.x*3.));
+  float r=length(w), a=at2(w.y,w.x); a+=.09*sin(a*3.+1.)+.05*sin(a*5.+2.4);
+  float N=floor(18.*uDet+.5), s=a/TAU*N, f=fract(s+.5)-.5, id=mod(floor(s+.5)+N,N), sp=mod(floor(s)+N,N);
+  float af=abs(f)/N*TAU*r, spk=ln(af,.0018);
+  float sag=1.+.17*(1.-sqr(1.-2.*abs(f))), k=6.2*uDet, v=pow(r*sag,.80)*k, x=abs(fract(v)-.5)/(.8*k*pow(max(r,.05),-.2)*sag), n=floor(v);
+  float ring=ln(x,.0012)*step(.07,r)*step(.05,h2(vec2(sp,n)));
+  float hd=h2(vec2(id,n+3.)), dew=rstep(.0065+cq*1.1,cq*.25,length(vec2(af,x)))*step(.34,hd)*step(.10,r)*(.60+.40*sin(uWt*hr(1.+2.*hd)+hd*40.));
+  float hm=h2(vec2(floor(s*4.),n+9.)), bead=rstep(cq*1.2,cq*.2,length(vec2((fract(s*4.)-.5)/N/4.*TAU*r,x)))*step(.80,hm)*.55;
+  float lit=exp(-max(0.,nearC)*4.);
+  vec3 silk=mix(K(vec3(.50,.56,.68),mix(uA,uW,.35)),K(vec3(1.,.12,.24),uB),min(1.,lit*1.5));
+  float shine=.62+.38*sin(uWt*hr(.5)+id*1.7+r*2.5);
+  return silk*(spk*.52+ring*.38)*(shine+lit*1.2)+K(vec3(.94,.97,1.),uB)*(dew*1.15+bead);
 }
-vec3 drawWaves(vec2 p,vec2 ms,float cw){
-  vec3 c=vec3(0);
-  float sky=smoothstep(.12,.85,p.y);
-  float mist=smoothstep(.42,.80,n3(vec3(p.x*1.6-uT*.08,p.y*3.2,1.7),ivec3(288,4096,4096)))*sky*.22*smoothstep(.75,1.45,length(p*vec2(.72,1.10)));
-  c+=uA*mist;
-  float ba=.25*sin(uT*hr(.42))+.10;
-  vec2 bd=vec2(cos(ba),sin(ba)), q=vec2(abs(p.x),p.y-.04);
-  float proj=dot(q,bd), perp=abs(q.x*bd.y-q.y*bd.x);
-  float beam=rstep(.08+max(0.,proj)*.34,0.,perp)*step(0.,proj)*exp(-max(0.,proj)*.65);
-  c+=mix(uA,uB,.35)*beam*.18*smoothstep(.75,1.45,length(p*vec2(.72,1.10)));
-  for(int i=0;i<5;i++){
-    float fi=float(i), depth=fi/4., base=-.38-fi*.16, freq=1.6+fi*.35;
-    float spd=((i&1)==1?-1.:1.)*floor(360.+fi*115.)*TAU/3600.;
-    float y=base+.065*sin(p.x*freq+uT*spd+fi*2.1)+.03*sin(p.x*freq*2.3-uT*hr(spd*1.4)+fi*4.3);
-    float md=abs(p.x-ms.x);
-    y-=.05*exp(-md*md*5.)*clamp(1.-abs(ms.y-y)*1.8,0.,1.)*uLight;
-    float dy=p.y-y;
-    float crest=rstep(cw*1.4,0.,abs(dy));
-    float body=step(dy,0.)*exp(-max(0.,-dy)*(2.5+depth*1.2))*(.14+.12*depth);
-    float fd=floor(spd*2520.+.5); // cells of foam an hour
-    float foam=rstep(.022,0.,abs(dy))*step(.52,n3(vec3(p.x*5.+uT*fd/3600.,fi*3.,uT*.25),ivec3(abs(int(fd)),4096,900)));
-    c+=uA*(crest*.38+body)+uB*foam*.52;
+vec3 drawSea(vec2 q,vec2 m,vec2 g){
+  float T=uWt, y0=-.34*E2.y, lx=.50*E2.x; vec3 c=vec3(0);
+  vec3 blue=K(vec3(.14,.30,1.),uA), ice=K(vec3(.62,.88,1.),uB), gold=K(vec3(1.,.78,.34),mix(uB,uW,.4)), red=K(vec3(1.,.13,.22),uA), wht=K(vec3(.93,.95,1.),uW);
+  float k=floor(T/5.), t=T-k*5.-2.*h1(k+9.), fl=step(.40,h1(k+3.))*step(0.,t)*exp(-t*4.5)*(.7+.3*sin(t*70.)), bx=(h1(k+5.)*1.5-.98)*E2.x; // lightning of its own accord
+  float hit=0., hx=0.; for(int i=0;i<4;i++){vec4 s=uShock[i];if(s.w<.5)continue;float e=exp(-s.z*4.);if(e>hit){hit=e;hx=toW(s.xy).x;}}
+  float gl=h2(g+floor(uT*3.)), cy=smoothstep(.40*E2.y,.86*E2.y,q.y);
+  if(cy>0.){                                                             // storm clouds, made of loose dots
+    float n=n3(vec3(q.x*1.9+T*.04,q.y*4.2,T*.05),ivec3(144,4096,180))*.62+n3(vec3(q.x*5.2-T*.05,q.y*8.,T*.10),ivec3(180,4096,360))*.38;
+    float cl=smoothstep(.62-.34*cy,.86-.34*cy,n), f=fl*exp(-abs(q.x-bx)*1.6)+hit*exp(-abs(q.x-hx)*1.6);
+    c+=mix(blue,ice,min(1.,cl*cl*.45+f))*cl*(.26+.74*gl)*(.62+1.7*f);
   }
-  return c;
-}
-vec3 drawWaterfall(vec2 pw,vec2 p,vec2 ms,float cw){
-  vec3 c=vec3(0);
-  float side=smoothstep(.65,1.25,abs(pw.x)+max(0.,pw.y-.35)*.2);
-  float strm=floor(pw.x*22.), sh=h1(strm*3.17+1.9);
-  float spd=floor(420.+sh*560.)/3600.;
-  float fy=fract(pw.y*.75+uT*spd+sh*7.);
-  float dr=1.-fy; float drop=dr*dr*dr;
-  float rd=floor(spd*9000.+.5); // cells of water an hour
-  float ribbon=smoothstep(.25,.65,n3(vec3(pw.x*9.,pw.y*1.4+uT*rd/3600.,sh*4.),ivec3(4096,int(rd),4096)));
-  float streak=rstep(.48,.10,abs(fract(pw.x*22.)-.5));
-  float fall=(ribbon*.55+drop*.65)*streak*side;
-  float md=length(p-ms), rim=exp(-sqr((md-.28)*9.))*uLight*side;
-  c+=mix(uA*.65,uB*1.15,clamp(drop*.75+rim*.9,0.,1.))*(fall*.72+rim*.42);
-  if(abs(p.x)>.62&&p.y>-.25){
-    float vid=floor(p.x*9.), vh=h1(vid*5.7+3.3), vl=.55+.65*vh, top=1.35;
-    float vxoff=p.x-(vid+.5)/9.+.045*sin(p.y*3.2+uT*hr(.9)+vh*6.)*rstep(top,top-.9,p.y);
-    float vin=rstep(cw*1.4,0.,abs(vxoff))*step(top-vl,p.y)*step(p.y,top);
-    float leaf=step(.55,fract(p.y*8.+vh*4.))*rstep(cw*3.8,0.,abs(vxoff))*step(top-vl,p.y)*step(p.y,top);
-    c+=mix(uA*.9,uB*.85,leaf)*max(vin*.75,leaf*.48);
-  }
-  float mist=exp(-abs(p.y+1.05)*2.4)*(.45+.55*n3(vec3(pw.x*3.,uT*.4,2.1),ivec3(4096,1440,4096)));
-  c+=mix(uA,uB,.4)*mist*.28;
-  return c;
-}
-vec3 drawCompanion(vec2 p,float cw){
-  vec3 c=vec3(0);
-  if(uCompanion==1){
-    float rid=0., aura=0.;
-    for(int i=0;i<15;i++){
-      vec2 a=uSpine[i].xy, b=uSpine[i+1].xy;
-      float w=mix(uSpine[i].w,uSpine[i+1].w,.5);
-      float d=seg(p,a,b);
-      float body=rstep(w+cw*.9,w*.15,d);
-      float sc=.62+.38*sin(float(i)*1.9-uT*hr(5.5));
-      float core=rstep(w*.62+cw*.35,0.,d);
-      c=max(c,mix(uA*.85,uB*1.25,core*sc)*body);
-      aura+=exp(-max(0.,d-w)*7.5)*.08;
-      vec2 dd=a-b; float dl=length(dd); vec2 t=dl>1e-4?dd/dl:vec2(1.,0.), n=vec2(-t.y,t.x);
-      if(i==4||i==10){
-        float sw=.12*sin(uT*hr(4.5)+float(i));
-        for(float sd=-1.;sd<=1.;sd+=2.){
-          vec2 knee=a+n*(sd*.14)-t*(.06+sw*sd), claw=knee+n*(sd*.10)-t*.09;
-          float ld=min(seg(p,a,knee),seg(p,knee,claw));
-          c=max(c,mix(uA,uB,.45)*rstep(cw*1.45,cw*.2,ld));
-        }
-      }
-      vec2 mid=(a+b)*.5;
-      rid=max(rid,rstep(cw*1.15,cw*.2,seg(p,mid,mid+n*(w*1.55+.025))));
-    }
-    vec2 hd=uSpine[0].xy; float ang=uSpine[0].z; vec2 fwd=vec2(cos(ang),sin(ang)), n=vec2(-fwd.y,fwd.x);
-    c=max(c,mix(uA,uB,.9)*rstep(cw*2.6,cw*.4,seg(p,hd,hd+fwd*.13)));
-    for(float sd=-1.;sd<=1.;sd+=2.){
-      c=max(c,uB*rstep(cw*1.3,cw*.2,seg(p,hd+n*sd*.035,hd-fwd*.13+n*sd*.09)));
-      vec2 w1=hd+fwd*.11+n*sd*.04, w2=w1+fwd*.10+n*sd*(.07+.03*sin(uT*hr(5.)+sd));
-      c=max(c,mix(uA,uB,.65)*rstep(cw*.9,cw*.15,seg(p,w1,w2))*.85);
-      c+=uB*1.2*rstep(cw*1.15,0.,length(p-(hd+fwd*.04+n*sd*.032)));
-    }
-    vec2 tl=uSpine[15].xy; float ta=uSpine[15].z; vec2 tf=-vec2(cos(ta),sin(ta));
-    float flk=.75+.25*sin(uT*hr(16.)+p.x*14.);
-    c+=uB*rstep(.065,0.,seg(p,tl,tl+tf*(.16+.06*flk)))*flk*1.15;
-    vec2 gg=floor(gl_FragCoord.xy/uSub);
-    c+=uA*min(.32,aura)*(.45+.55*h2(gg+floor(uT*5.)))+uB*rid*.72;
-  }else if(uCompanion==2){
-    vec2 bp=uSpine[0].xy, an=uSpine[1].xy; float ang=uSpine[0].z, wp=uSpine[0].w;
-    vec2 fwd=vec2(cos(ang),sin(ang)), n=vec2(-fwd.y,fwd.x);
-    c+=uW*.38*rstep(cw*.9,cw*.15,seg(p,an,bp-fwd*.09));
-    for(int i=0;i<4;i++){
-      float fi=float(i);
-      for(float side=-1.;side<=1.;side+=2.){
-        float ph=wp+fi*1.57+(side<0.?PI:0.);
-        float stepF=sin(ph)*.065, lift=max(0.,cos(ph))*.028;
-        vec2 root=bp+fwd*((1.5-fi)*.022)+n*(side*.045);
-        vec2 knee=root+n*(side*.15)+fwd*((1.5-fi)*.065+stepF)+vec2(0,lift);
-        vec2 foot=root+n*(side*.27)+fwd*((1.5-fi)*.115+stepF*1.3);
-        c=max(c,mix(uA*.85,uB,.55)*rstep(cw*1.45,cw*.25,min(seg(p,root,knee),seg(p,knee,foot))));
-        c+=uB*.35*rstep(cw*1.05,0.,length(p-knee));
+  float rx=q.x*30.+q.y*5., ri=floor(rx), rk=h1(ri*1.7+.3), ry=1.-fract(q.y*.8+T*floor(3400.+900.*rk)/3600.+rk*7.); // rain
+  c+=blue*step(.80,rk)*pow(ry,12.)*.55*step(y0,q.y);
+  if(fl>.03)c+=mix(blue,wht,.75)*bolt(q,vec2(bx,.80*E2.y),vec2(bx+(h1(k+7.)-.5)*.5,y0),k,.009)*fl*1.5;
+  for(int i=0;i<8;i++){                                                  // the sea, far to near
+    float fi=float(i), z=fi/7.;
+    if(i==2){                                                            // the rock and the lighthouse stand between two waves
+      float e=q.x-lx, ry_=y0-.05+.25*exp(-e*e*7.5)+.035*n3(vec3(q.x*13.,3.,1.)), in_=step(q.y,ry_)*step(y0-.14,q.y);
+      c=mix(c,blue*(.10+.34*gl*smoothstep(-.12,.0,q.y-ry_))+ice*.10*step(.86,gl),in_); c+=blue*ln(abs(q.y-ry_),.004)*step(y0-.10,q.y)*.9;
+      float b=y0+.16, h=(q.y-b)/.86, w=mix(.098,.066,h), u=e/w;
+      if(abs(e)<.36&&q.y>b-.02){
+        float lit=.40+.75*sqrt(max(0.,1.-sqr(u*.8+.25)));
+        float a=step(abs(u),1.)*step(h,1.)*step(0.,h); vec3 tw=mix(wht*.92,red,step(.5,fract(h*2.5+.0)))*lit;
+        tw*=1.-.85*step(abs(u+.1),.17)*step(abs(fract(h*2.5+.25)-.5),.13)*step(h,.95); c=mix(c,tw,a);
+        float v=q.y-b-.86; vec2 r=abs(vec2(e,v-.012))-vec2(.105,.014); c=mix(c,wht*.80,step(max(r.x,r.y),0.)); // the gallery
+        float room=step(abs(e),.056)*step(.026,v)*step(v,.135); c=mix(c,mix(gold,vec3(1),.55)*(1.15-.5*step(.80,fract(e*36.+.5))),room);
+        float roof=step(abs(e),.088*(1.-(v-.135)/.115))*step(.135,v)*step(v,.25); c=mix(c,red*(.55+.55*sqrt(max(0.,1.-sqr(e/.09)))),roof); c+=wht*ln(length(vec2(e,v-.275)),.006);
+        vec2 hq=vec2(e-.215,q.y-y0-.105); float hut=step(abs(hq.x),.062)*step(abs(hq.y),.045); c=mix(c,wht*.45,hut); c=mix(c,gold,step(length(hq-vec2(-.01,0)),.018)); // the keeper's hut
+        float hr_=step(abs(hq.x),.085*(1.-(hq.y-.045)/.065))*step(.045,hq.y)*step(hq.y,.11); c=mix(c,red*.95,hr_);
       }
     }
-    vec2 abd=bp-fwd*.105; float ab=length(p-abd)/.095, th=length(p-bp)/.058;
-    float body=max(rstep(1.05,.62,ab),rstep(1.05,.62,th));
-    float chev=rstep(.022,0.,abs(length(p-abd)-.048))*step(.5,sin(dot(p-abd,fwd)*48.));
-    c=max(c,mix(uA*.95,uB*1.1,chev*.85+.15)*body);
-    for(float side=-1.;side<=1.;side+=2.)
-      c+=uB*1.2*rstep(cw*1.05,0.,length(p-(bp+fwd*.048+n*side*.018)));
-    vec2 gg=floor(gl_FragCoord.xy/uSub);
-    c+=uA*exp(-max(0.,length(p-bp)-.12)*6.5)*.22*(.5+.5*h2(gg+floor(uT*4.)));
-  }else if(uCompanion==3){
-    for(int i=0;i<16;i++){
-      vec4 f=uSpine[i]; float d=length(p-f.xy), br=f.z, sz=max(.015,f.w);
-      c+=mix(uA,uB,rstep(sz*1.8,0.,d))*(rstep(sz,0.,d)*1.15+exp(-max(0.,d)/sz*2.2)*.42)*br;
+    float base=mix(y0,-.93*E2.y,pow(z,1.25)), am=mix(.010,.060,z), fr=mix(9.,2.6,z), sp=((i&1)==1?-1.:1.)*(.55+.35*z);
+    float y=base+am*(sin(q.x*fr+T*hr(sp)+fi*2.1)+.45*sin(q.x*fr*2.3-T*hr(sp*1.4)+fi*4.3));
+    float mx=q.x-m.x; y+=.09*exp(-mx*mx*9.)*exp(-sqr((m.y-base)*3.))*uAct;     // it swells under the cursor
+    for(int j=0;j<4;j++){vec4 s=uShock[j];if(s.w<.5)continue;vec2 e=toW(s.xy);float dx=abs(q.x-e.x);y+=.055*sin(dx*22.-s.z*11.)*exp(-dx*2.4-s.z*1.8);}
+    float dy=q.y-y, under=step(dy,0.), n=n3(vec3(q.x*mix(10.,4.,z)+T*sign(sp)*.30,fi*3.7,T*.25),ivec3(1080,4096,900));
+    c*=1.-.90*under;
+    float foam=smoothstep(.46,.72,n), dash=smoothstep(.56,.70,n3(vec3(q.x*mix(13.,5.,z)-T*sign(sp)*.20,dy*mix(60.,24.,z),fi*5.),ivec3(720,4096,4096)));
+    c+=under*(blue*(.05+.13*exp(dy*9.))+mix(blue,ice,foam)*dash*.42*exp(dy*5.));
+    c+=mix(blue*1.1,ice,foam)*ln(abs(dy),mix(.003,.010,z))*(.42+.75*foam);
+  }
+  vec2 L=vec2(lx,y0+1.10), v=vec2(cos(PI+.16+.36*sin(T*hr(.35))),0.); v.y=-sqrt(max(0.,1.-v.x*v.x))*sign(sin(T*hr(.35))+.44); // the beam sweeps, or follows the cursor
+  vec2 tm=m-L; v=normalize(mix(v,tm/max(length(tm),.05),uAct*.98)+vec2(1e-4)); vec2 d=q-L; float al=dot(d,v), pe=abs(d.x*v.y-d.y*v.x), dust=h2(g*1.3+floor(uT*7.));
+  float beam=rstep(.030+al*.125,.012+al*.05,pe)*step(.05,al)*exp(-al*.62);
+  c+=gold*beam*(.16+.95*step(.52,dust)*dust)+gold*exp(-length(d)*9.)*.75;
+  for(int i=0;i<4;i++){vec4 s=uShock[i];if(s.w<.5)continue;vec2 e=q-toW(s.xy);c+=ice*burst(e,s.z,float(i)*7.+3.,.55)+wht*exp(-length(e)*7.-s.z*5.);}
+  return c;
+}
+vec3 drawFalls(vec2 q,vec2 m,vec2 g){
+  float T=uWt, top=.76*E2.y, bot=-.60*E2.y, hw=min(.46,E2.x*.52), ax=abs(q.x); vec3 c=vec3(0);
+  vec3 sea=K(vec3(.03,.46,.80),uA), ice=K(vec3(.66,.97,1.),uB), leaf=K(vec3(.12,.92,.42),uA), stone=K(vec3(.22,.32,.62),uA*.7), pink=K(vec3(.95,.35,.75),uB);
+  float gl=h2(g+3.), wob=.035*n3(vec3(q.y*7.,1.,sign(q.x)*4.+5.));
+  if(ax>hw-.02){                                                         // the cave walls
+    vec2 v=vor(vec2(q.x,q.y*1.25)*6.+7.); float o=ax-hw, sh=exp(-max(0.,o)*1.5);
+    c+=stone*(rstep(.10,.01,v.y)*.55+.16*gl)*sh*step(q.y,top)*(.55+.45*step(.35,h2(floor(q*6.))));
+    c+=leaf*step(.66,n3(vec3(q*vec2(16.,12.),2.)))*exp(-max(0.,o)*9.)*step(q.y,top-.1)*(.35+.65*gl);
+  }
+  float lip=top+.030*n3(vec3(q.x*6.,4.,2.))-.015; c+=stone*step(lip,q.y)*(.07+.50*step(.88,gl))*exp(-(q.y-lip)*5.); if(ax>hw)c+=mix(stone,leaf,.45)*ln(abs(q.y-lip),.008)*(.5+.5*gl);
+  float R=0., hole=1., rim=0.; vec2 w=q;                                 // the water opens around whatever the cursor points at
+  float inF=rstep(hw+.12,hw-.05,abs(m.x))*step(m.y,top+.1)*step(bot-.05,m.y); R=.155*uAct*inF;
+  if(R>.01){vec2 d=vec2(q.x-m.x,max(0.,q.y-m.y));float l=length(d);if(l<1.2)w.x=m.x+d.x*sqrt(max(0.,l*l-R*R))/max(l,1e-3);hole*=smoothstep(R*.93,R*1.03,l);rim=exp(-sqr((l-R*1.08)*26.));}
+  for(int i=0;i<8;i++){vec4 s=uTrail[i];if(s.w<.05)continue;float r=.13*max(0.,1.-s.z/.65)*inF;if(r<.02)continue;vec2 e=toW(s.xy),d=vec2(q.x-e.x,max(0.,q.y-e.y));float l=length(d);hole*=smoothstep(r*.8,r*1.05,l);rim=max(rim,exp(-sqr((l-r*1.1)*24.))*.6);}
+  float in_=rstep(hw+.004,hw-.012,ax+wob)*step(bot,q.y)*step(q.y,top+.03);
+  if(in_>0.){
+    float f=0., hi=0.;
+    for(int i=0;i<2;i++){float n=(i==0?38.:74.)*uDet, x=w.x*n+float(i)*9.3, id=floor(x), h=h1(id*3.17+1.9+float(i)*50.);
+      float ph=fract(q.y*(i==0?.85:1.5)+T*floor((i==0?3300.:5200.)*(.75+.5*h))/3600.+h*7.), tl=1.-ph, a=rstep(.56,.16,abs(fract(x)-.5));
+      f+=a*(.20+.55*tl*tl); hi+=a*tl*tl*tl*tl*tl;}
+    float br=.75+.35*n3(vec3(w.x*9.,q.y*2.2+T*1.4,3.),ivec3(4096,5040,4096));
+    c=mix(c,vec3(0),in_*.92); c+=in_*hole*br*(sea*f*.95+ice*hi*.85); c+=in_*ice*rim*.95; c+=ice*in_*exp(-sqr((q.y-top+.02)*22.))*.8*hole;
+  }
+  float ms=exp(-abs(q.y-bot)*9.)*rstep(hw+.26,hw-.15,ax); c+=mix(sea,ice,.6)*ms*(.25+.9*step(.42,h2(g+floor(uT*9.))))*n3(vec3(q.x*6.,T*.8,2.),ivec3(4096,2880,4096))*1.5; // spray
+  if(q.y<bot){                                                           // the pool, seen at a slant
+    float z=.30/(bot-q.y+.07), x=q.x*z*3.; vec2 r=vec2(q.x,(q.y-bot+.02)*3.2);
+    float wv=sin(length(r)*30.-T*hr(5.)), ti=rstep(.16,.03,min(abs(fract(x*1.6)-.5),abs(fract(z*2.6)-.5)));
+    for(int i=0;i<4;i++){vec4 s=uShock[i];if(s.w<.5)continue;vec2 e=toW(s.xy);float d=length(vec2(q.x-e.x,(q.y-min(e.y,bot-.05))*3.));wv+=1.6*sin(d*34.-s.z*17.)*exp(-d*1.6-s.z*1.6);}
+    float fd=exp(-max(0.,ax-hw*.6)*1.7); c+=sea*(.13+.26*ti+.34*smoothstep(.25,1.,wv))*fd+ice*smoothstep(1.0,1.7,wv)*.5+ice*smoothstep(.75,1.,wv)*.40*rstep(hw+.1,0.,ax)*(.4+.6*gl);
+  }
+  float vx=q.x*8., vi=floor(vx), vh=h1(vi*5.7+3.3), len=(.26+.62*vh)*E2.y, y=lip-q.y;     // hanging vines
+  if(ax>hw+.05&&y>0.&&y<len&&vh>.22){
+    float o=(fract(vx)-.5-.25*(vh-.5))/8.+.030*sin(q.y*5.+T*hr(.9)+vh*6.)*y/len, lf=fract(y*13.+vh*4.), sd=(fract(y*6.5+vh*2.)<.5)?1.:-1.;
+    c+=leaf*ln(abs(o),.003)*.55+leaf*rstep(.020+cq*.8,.004,length(vec2(o-sd*.020,(lf-.5)/13.)*vec2(1.,1.5)))*(.65+.45*vh);
+    c+=pink*rstep(.022+cq*.5,.004,length(vec2(o,y-len+.03)))*step(.62,h1(vi+8.));
+  }
+  float gx=q.x*17., gi=floor(gx), gh=h1(gi*2.3+.7), bh=(.10+.26*gh*gh)*smoothstep(hw,hw+.45,ax), gy=q.y+E2.y; // ferns in the corners
+  if(gy<bh){float o=fract(gx)-.5-.35*sin(gi*3.)*gy/max(bh,.01)-.1*sin(T*hr(1.2)+gi)*gy/max(bh,.01);c=mix(c,leaf*(.35+.75*gy/bh),rstep(.34*(1.-gy/bh)+.16,.05,abs(o)));}
+  for(int i=0;i<4;i++){vec4 s=uShock[i];if(s.w<.5)continue;vec2 e=toW(s.xy);c+=ice*burst(q-e,s.z,float(i)*7.+3.,.9);}
+  return c;
+}
+vec3 drawGalaxy(vec2 q){
+  bool tall=E2.y>E2.x; float T=uWt, sc=min(max(E2.x,E2.y)*.94,tall?1.50:1.62), z=tall?1.55:1.95; vec2 sq=q-vec2(-.05*E2.x,.02), d=rot(tall?-1.15:-.34)*sq; d.y*=z; d/=sc; float r=length(d), th=at2(d.y,d.x);
+  vec3 blue=K(vec3(.30,.46,1.),uA), vio=K(vec3(.80,.32,1.),mix(uA,uB,.55)), wht=K(vec3(.93,.94,1.),mix(uB,uW,.5)), c=vec3(0);
+  float pat=T*hr(.05);                                                   // the arms turn as one, and the stars drift through them
+  if(r<1.35)for(int i=0;i<4;i++){
+    float fi=float(i), n=(15.+9.*fi)*uDet, an=-T*hr(.028+.010*fi)-fi; vec2 s=rot(an)*d*n, c0=floor(s); float h=h2(c0+fi*37.), h_=h2(c0+fi*91.+5.);
+    vec2 o=c0+.22+.56*vec2(h_,h2(c0+fi*13.+9.)), w=o*rot(an)/n; float R=length(w), t=at2(w.y,w.x);
+    float arm=max(0.,.5+.5*cos(2.*t+5.6*log(R+.09)+pat*2.)), de=(pow(arm,2.8)*1.30+.05)*exp(-R*1.05)*rstep(1.12,.80,R)+exp(-R*R*46.);
+    if(h>de*1.05)continue;
+    vec2 e=(s-o)*rot(an)/n*sc; e.y/=z; float b=.45+.55*h_*h_, tw=.78+.22*sin(T*hr(1.+3.*h_)+h_*50.);
+    c+=mix(mix(blue,vio,step(.56,fract(h_*7.3))),wht,step(.80,fract(h_*3.7))*.8+exp(-R*5.)*.5)*rstep(cq*(.95+.65*h_),cq*.25,length(e))*b*tw*1.25;
+  }
+  float arm=max(0.,.5+.5*cos(2.*th+5.6*log(r+.09)+pat*2.)); c+=mix(blue,vio,smoothstep(.2,.8,r))*pow(arm,3.)*exp(-r*2.6)*.20;
+  c+=wht*exp(-r*r*120.)*1.5+blue*exp(-r*6.5)*.42;
+  vec2 s=sq*13.+40., i0=floor(s); float h=h2(i0); c+=wht*step(.90,h)*rstep(cq*13.*.8,.02,length(fract(s)-.2-.6*vec2(h2(i0+3.),h2(i0+8.))))*(.35+.30*sin(T*hr(1.4)+h*90.)); // far stars
+  return c;
+}
+float tuft(vec2 v,float s){float l=length(v);if(l>s)return 0.;return rstep(s*.42,0.,l)+.55*rstep(s,s*.2,l)*sqr(cos(3.*at2(v.y,v.x)));}
+vec3 drawMeadow(vec2 q,vec2 m,vec2 g){
+  float T=uWt, fl=q.y+E2.y; vec3 c=vec3(0);
+  vec3 pale=K(vec3(.66,.84,1.),mix(uB,uW,.4)), hot=K(vec3(.95,.99,1.),uW), gr=K(vec3(.10,.82,.50),uA), gr2=K(vec3(.55,1.,.62),uB);
+  vec2 s0=q*9.+30., i0=floor(s0); float sh=h2(i0); c+=pale*step(.93,sh)*rstep(cq*9.*.8,.02,length(fract(s0)-.5))*(.28+.22*sin(T*hr(1.2)+sh*90.));
+  int n=int(84.*uDet);
+  for(int k=0;k<3;k++){
+    vec4 H=uHead[k], D=uHead[k+3]; float fk=float(k), R=H.z; vec2 am=H.xy-m;
+    vec2 hd=H.xy+vec2(.022*sin(T*hr(.8)+fk*2.)+.05*exp(-dot(am,am)*5.)*sign(am.x+1e-4)*uAct,0.);
+    float t=clamp((q.y+E2.y)/(hd.y+E2.y),0.,1.), bx=H.x-.10*sign(H.x)*(1.-.4*fk), x=mix(bx,hd.x,t*t*(3.-2.*t));      // the stem
+    float st=rstep(.013+cq*.7,.005,abs(q.x-x))*step(q.y,hd.y); c=mix(c,mix(gr,gr2,.35+.4*sin(q.y*40.)*.5)*(.55+.45*t),st);
+    vec2 d=q-hd; float l=length(d), gw=H.w;
+    c+=mix(gr2,hot,.4)*rstep(.034,.010,l);
+    float fly=D.z;                                                       // seconds since it was blown, or below zero
+    if(fly<0.&&l>R*1.3||fly>=0.&&l>R+.35+fly*.62)continue;
+    if(fly<0.||gw>.01)c+=pale*rstep(R*gw*1.05,R*gw*.5,l)*.09;
+    float sz=R*.17;
+    for(int i=0;i<n;i++){                                                // seeds spread evenly over a ball
+      float f=float(i), z=1.-2.*(f+.5)/float(n), a=f*2.39996+fk+.25*sin(T*hr(.3)), h=h1(f+fk*70.), rr=sqrt(1.-z*z); vec2 o=vec2(cos(a)*rr,sin(a)*rr)*R; float br=.40+.60*(z*.5+.5);
+      if(gw>.01){vec2 v=d-o*gw;float lv=length(v);if(lv<sz)c+=mix(pale,hot,.5*br)*tuft(v,sz*(.75+.25*br))*br*.80*gw;
+        if(z>-.2)c+=pale*rstep(cq*.7,0.,seg(d,vec2(0),o*gw))*.11*gw;}
+      if(fly>=0.){float u=fly-.55*h*(1.-.6*dot(o/R,D.xy));               // the near side lets go first
+        vec2 v; float fade=1.; if(u<=0.)v=o; else{float e=1.-exp(-u*1.5);v=o*(1.+.7*e)+D.xy*e*(.35+.45*h)+vec2(.10*u*(.6+h),.050*u*(.4+h))+.045*min(u,1.)*vec2(sin(u*2.1+h*9.),cos(u*1.7+h*20.));fade=rstep(7.5,3.5+2.*h,u);}
+        v=d-v; if(dot(v,v)<sz*sz*1.2)c+=mix(pale,hot,.6)*tuft(v,sz*.85)*br*fade*1.05;}
     }
   }
+  for(int j=0;j<2;j++){                                                  // grass
+    float fj=float(j), dn=(19.+12.*fj)*uDet, x=q.x*dn+fj*5., id=floor(x), h=h1(id*1.9+fj*31.), bh=(.10+.25*h*h)*(1.-.25*fj)*(E2.y>1.3?1.35:1.); if(fl>bh)continue;
+    float y=fl/bh, sw=(.30*sin(T*hr(1.3)+id*.7+q.x*2.)+.55*(h-.5)+uAct*.8*exp(-sqr((q.x-m.x)*4.))*exp(-abs(m.y+E2.y)*2.5)*sign(q.x-m.x))*y*y;
+    c=mix(c,mix(gr*.45,mix(gr,gr2,h),y)*(1.-.35*fj),rstep(.30*(1.-y)+cq*dn*.35,.05,abs(fract(x)-.5-sw)));
+  }
   return c;
+}
+
+float dune(float x,int i,float z,out float s,out float h){ // height of one row of dunes: a long slope up, a sharp crest, a short slope down
+  float fi=float(i), u=x*mix(.62,.34,z)+fi*.37+.18, id=floor(u); s=fract(u); h=s<.66?pow(s/.66,1.55):pow((1.-s)/.34,1.35);
+  return mix(-.12*E2.y,-.90*E2.y,pow(z,1.15))+h*mix(.13,.34,z)*(.62+.38*h1(id*3.1+fi*7.7));
+}
+vec3 drawDesert(vec2 q,vec2 m,vec2 g){
+  float T=uWt, hz=-.12*E2.y, gl=h2(g+5.), s, h; vec3 c=vec3(0);
+  vec3 sand=K(vec3(1.,.56,.22),uA), pale=K(vec3(1.,.90,.68),mix(uB,uW,.4)), dusk=K(vec3(.34,.24,.86),uA*.7), star=K(vec3(.80,.86,1.),uW), leaf=K(vec3(.16,.62,.42),uA*.7);
+  if(q.y>hz-.05){                                                        // the sky
+    vec2 s0=q*9.+40., i0=floor(s0); float sh=h2(i0), al=q.y-hz; c+=star*step(.88,sh)*rstep(cq*9.*.8,.02,length(fract(s0)-.5))*(.60+.40*sin(T*hr(1.1)+sh*90.));
+    c+=dusk*(exp(-max(0.,al)*2.4)*.40+.05)*(.35+.65*gl);
+    float k=floor(T/9.), t=T-k*9.-5.*h1(k+2.); vec2 a=vec2((h1(k+4.)*1.4-.5)*E2.x,.92*E2.y), v=normalize(vec2(-1.,-.42)); if(t>0.&&t<.9){float w=dot(q-a,v)-t*1.5; c+=star*ln(abs(dot(q-a,vec2(v.y,-v.x))),.004)*step(w,0.)*exp(w*5.)*(1.-t/.9)*1.3;} // a shooting star now and then
+    vec2 d=q-vec2(-.46*E2.x,.40*E2.y); float l=length(d), R=.27;          // the moon
+    float cr=smoothstep(.40,.60,n3(vec3(d*8.+20.,2.)))*.62+smoothstep(.50,.70,n3(vec3(d*19.+9.,5.)))*.24; cr*=rstep(R*.96,R*.66,l);
+    c=mix(c,pale*(.62-.50*cr)*(.55+.45*sqrt(max(0.,1.-l*l/(R*R)))),rstep(R+cq*.4,R-cq*.4,l)); c+=pale*exp(-max(0.,l-R)*4.5)*.16*(.4+.6*gl)*step(R,l);
+    for(int i=0;i<2;i++){                                                // table mountains, far away
+      float mx=(i==0?.70:.20)*E2.x, w=i==0?.34:.17, tp=(i==0?.34:.19)+.02*n3(vec3(q.x*9.,float(i),1.)), e=abs(q.x-mx)+.05*n3(vec3(q.y*14.,q.x*3.,4.)), y=tp*rstep(w,w*.62,e);
+      if(al<y)c=mix(dusk*.10,dusk*(.20+.42*step(.55,n3(vec3(q.x*2.5,q.y*34.,3.)))),step(q.x,mx+.04))*(.6+.4*gl)+dusk*ln(abs(al-y),.004)*.8;
+    }
+  }
+  for(int i=0;i<5;i++){                                                  // the dunes, far to near
+    float fi=float(i), z=fi/4., y=dune(q.x,i,z,s,h), dy=q.y-y, blow=n3(vec3(q.x*6.-T*2.,dy*46.,fi*7.),ivec3(7200,4096,4096));
+    if(i==3)for(int j=0;j<3;j++){                                        // cactuses between two rows
+      float cx=(j==0?.80:j==1?.34:-.86)*E2.x, sz=j==0?1.:j==1?.62:.74, a,b; vec2 v=(q-vec2(cx,dune(cx,2,.5,a,b)-.05))/sz; if(abs(v.x)>.2||v.y>.7||v.y<-.1)continue;
+      float d=min(seg(v,vec2(0),vec2(0,.50))-.036,min(min(seg(v,vec2(0,.20),vec2(.115,.22)),seg(v,vec2(.115,.22),vec2(.115,.37)))-.024,min(seg(v,vec2(0,.13),vec2(-.10,.15)),seg(v,vec2(-.10,.15),vec2(-.10,.27)))-.022)), k=cq/sz;
+      c=mix(c,leaf*(.10+.30*step(.5,fract(v.x*46.))),rstep(k*.5,-k*.3,d)); c+=mix(leaf,pale,.55)*rstep(k*1.1,0.,abs(d+.006))*step(v.x,.10*step(.1,abs(v.x)))*.75;
+    }
+    if(dy<0.){
+      vec2 e=q-m; float cu=exp(-dot(e,e)*7.)*uAct, wv=0.;                // the sand ripples, and rings run through it after a click
+      for(int j=0;j<4;j++){vec4 k=uShock[j];if(k.w<.5)continue;vec2 r=q-toW(k.xy);r.y*=2.2;float l=length(r);wv+=2.4*sin(l*24.-k.z*12.)*exp(-l*1.7-k.z*1.7);}
+      float a,b; dune(q.x-dy*.55-.05*sin(dy*13.+fi*2.)*min(1.,-dy*6.),i,z,a,b); // which side of the crest: the light comes from the moon
+      float lit=rstep(.68,.63,a)*smoothstep(-.12,.10,a), far=mix(74.,30.,z), rp=.5+.5*sin(dy*far+q.x*mix(9.,5.,z)+2.6*n3(vec3(q.x*3.+fi*5.,dy*5.,T*.1),ivec3(4096,4096,360))+wv+cu*5.);
+      c=sand*(.05+lit*(.20+.62*rp*rp)+(1.-lit)*.10*rp)*(.35+.65*exp(dy*mix(5.,2.4,z)))*(.72+.28*gl)*mix(.62,1.,z);
+      c+=pale*(rp*rp*rp*(.55*cu+.22*max(0.,wv))+.10*lit*rp*rp);
+      c+=mix(sand,pale,.55*lit)*ln(abs(dy),mix(.003,.006,z))*(.28+.72*h);
+    }else if(dy<.16)c+=mix(sand,pale,.35)*smoothstep(.52,.80,blow)*exp(-dy*17.)*h*h*step(.30,s)*(.45+.55*gl)*.75; // sand blowing off the crests
+  }
+  for(int i=0;i<4;i++){vec4 k=uShock[i];if(k.w<.5)continue;vec2 e=toW(k.xy);c+=mix(sand,pale,.5)*burst(q-e,k.z,float(i)*7.+3.,.8);}
+  return c;
+}
+
+// ---- companions: colour, and how much they cover
+vec4 over(vec4 a,vec3 c,float k){k=clamp(k,0.,1.);return vec4(mix(a.rgb,c,k),max(a.a,k));}
+vec2 leg(vec2 q,vec2 a,vec2 b,vec2 fwd,float h){ // a leg with two knees, bowed towards fwd: distance to the thigh, distance to the shin
+  vec2 v=b-a,p=vec2(-v.y,v.x);p*=(dot(p,fwd)<0.?-h:h)/max(length(v),1e-3);vec2 j=a+v*.34+p,k=a+v*.74+p*.85;return vec2(min(seg(q,a,j),seg(q,j,k)),seg(q,k,b));}
+vec4 drawDragon(vec2 q){
+  float T=uWt; vec3 dk=K(vec3(.02,.42,.24),uA*.55), gn=K(vec3(.10,.95,.52),uA), lt=K(vec3(.74,1.,.80),uB), au=K(vec3(1.,.72,.18),mix(uB,uW,.45)), fire=K(vec3(1.,.40,.10),uB);
+  vec4 o=vec4(0); float best=9.,bs=0.,bv=0.,bw=.05;
+  for(int i=0;i<15;i++){vec2 a=uSpine[i].xy,e=uSpine[i+1].xy-a,v=q-a;float h=clamp(dot(v,e)/max(dot(e,e),1e-6),0.,1.),w=mix(uSpine[i].w,uSpine[i+1].w,h),d=length(v-e*h)-w;
+    if(d<best){best=d;bs=float(i)+h;bw=w;bv=(e.x*v.y-e.y*v.x)/max(length(e),1e-4);}}
+  nearC=best; vec2 hd=uSpine[0].xy; float ha=uSpine[0].z; vec2 f=vec2(cos(ha),sin(ha)), n=vec2(-f.y,f.x), l=vec2(dot(q-hd,f),dot(q-hd,n))/1.22; float ay=abs(l.y), sd=l.y<0.?-1.:1.;
+  if(best>.75&&length(l)>.9)return o;
+  vec2 tl=uSpine[15].xy, tf=normalize(tl-uSpine[14].xy+1e-5), t=vec2(dot(q-tl,tf),dot(q-tl,vec2(-tf.y,tf.x))); // the flame at the end of the tail
+  float ft=t.x/.30, fw=.105*sin(clamp(ft,0.,1.)*PI*.86+.30)*(.72+.28*cos(t.y*70.+T*hr(9.)+t.x*22.)); if(ft>-.1&&ft<1.)o=over(o,mix(mix(lt,au,.7),fire,smoothstep(.0,.9,ft+abs(t.y)*3.)),rstep(fw,fw*.45,abs(t.y))*rstep(1.,.75,ft)*1.1);
+  for(int k=0;k<2;k++){int i=k==0?4:10;vec2 a=uSpine[i].xy,e=normalize(uSpine[i-1].xy-uSpine[i+1].xy+1e-5),p=vec2(-e.y,e.x);float w=uSpine[i].w; // four legs with claws
+    for(float s=-1.;s<=1.;s+=2.){float sw=.075*sin(T*hr(3.)+s*1.6+float(k)*2.);vec2 r=a+p*s*w*.6,kn=r+p*s*.125+e*(.055+sw),ft=kn+p*s*.050+e*(.115+sw*.5);
+      o=over(o,mix(gn,lt,.35),rstep(.030+cq*.5,.016,min(seg(q,r,kn),seg(q,kn,ft)))); for(float c=-1.;c<=1.;c++)o=over(o,mix(lt,au,.35),ln(seg(q,ft,ft+rot(-c*.62)*(e*.8+p*s*.4)*.075),.006));}}
+  float u=bv/bw, rib=.5+.5*cos((bs*2.+u*u*.42)*TAU), hull=rstep(cq*.6,-cq*.4,best), sh=sqrt(max(0.,1.-u*u)); // the body: ribs, a bright belly line and fins
+  float fin=rstep(.050*(1.-fract(bs*2.))+cq*.3,0.,best)*step(0.,best)*step(.6,bs); o=over(o,au*.95,fin*.95*step(bs,14.6));
+  o=over(o,mix(dk,mix(gn,lt,rib*sh*.75),.12+.88*rib*(.35+.65*sh)),hull);
+  float cr=abs(u)+abs(fract(bs*2.+.5)-.5)*1.1; o=over(o,mix(au,vec3(1),.25),rstep(.46,.26,cr)*hull*.95);
+  if(length(l)<.50){                                                     // the head, seen from above
+    float mn=0.; for(int i=0;i<5;i++){float fi=float(i),a=2.05+fi*.24,len=.17+.05*sin(fi*2.3)+.018*sin(T*hr(4.)+fi*1.7+sd);mn=max(mn,rstep(.020+cq*.4,.004,seg(vec2(l.x+.03,ay),vec2(0,.05),vec2(cos(a),sin(a)*.72)*len)));} o=over(o,mix(au,gn,.35),mn*.95);
+    float h1_=min(seg(vec2(l.x,ay),vec2(-.02,.045),vec2(-.13,.115)),seg(vec2(l.x,ay),vec2(-.13,.115),vec2(-.27,.105))); h1_=min(h1_,seg(vec2(l.x,ay),vec2(-.13,.115),vec2(-.17,.175))); o=over(o,mix(au,vec3(1),.35),ln(h1_,.013));
+    float w1=min(seg(vec2(l.x,ay),vec2(.17,.035),vec2(.16+.02*sin(T*hr(2.5)+sd),.13)),seg(vec2(l.x,ay),vec2(.16+.02*sin(T*hr(2.5)+sd),.13),vec2(-.02,.215+.03*sin(T*hr(2.)+sd)))); o=over(o,mix(lt,au,.4),ln(w1,.004)*.9);
+    vec2 h=vec2(l.x,ay); float sn=mix(.070,.036,smoothstep(.02,.20,l.x)), sk=max(length(vec2(max(0.,l.x-.17)*1.1+max(0.,-l.x-.01)*.9,ay))-sn,-.2); // a long muzzle, flared at the nose, on a broad skull
+    sk=min(min(sk,length((h-vec2(.175,.022))*vec2(.9,1.))-.024),length((h-vec2(-.005,.045))*vec2(.72,1.))-.046);
+    float in_=rstep(cq*.6,-cq*.4,sk), sc=.5+.5*cos((l.x*26.-ay*9.)*3.); o=over(o,mix(lt,mix(dk,gn,.35+.45*sc*step(l.x,.12)),smoothstep(.004,.024,-sk)),in_);
+    o=over(o,au,ln(ay,.005)*in_*step(l.x,.13)*step(-.05,l.x)); o=over(o,lt,ln(seg(h,vec2(.10,.030),vec2(-.045,.088)),.010)); // crest and brows
+    o=over(o,mix(au,vec3(1),.35),ln(seg(h,vec2(-.01,.082),vec2(-.085,.125)),.007)); o=over(o,dk*.35,rstep(.011+cq*.2,.003,length(h-vec2(.182,.017))));
+    o=over(o,dk*.2,rstep(.027,.018,length((h-vec2(.040,.044))*vec2(.75,1.)))); o=over(o,vec3(1,.98,.85),rstep(.015+cq*.4,.004,length(h-vec2(.044,.044))));
+  }
+  o.rgb+=gn*exp(-max(0.,best)*9.)*.16*(1.-o.a); return o;
+}
+vec4 drawSpider(vec2 q){
+  vec2 b=uSpine[0].xy; float ba=uSpine[0].z; vec2 f=vec2(cos(ba),sin(ba)), n=vec2(-f.y,f.x), l=vec2(dot(q-b,f),dot(q-b,n)); vec4 o=vec4(0); nearC=length(q-b)-.13; if(nearC>.75)return o;
+  vec3 red=K(vec3(1.,.08,.20),uA), hot=K(vec3(1.,.60,.62),uB); float nl=9.;
+  for(int i=0;i<8;i++){float s=i<4?1.:-1.;int k=i%4;vec4 F=uSpine[1+i];vec2 r=b+f*(.045-.028*float(k))+n*s*.040,g=leg(q,r,F.xy,k<2?f:-f,.075+.02*F.z); // eight jointed legs that really step
+    nl=min(nl,min(g.x,g.y));o=over(o,mix(red,hot,.15+.6*F.z),max(ln(g.x,.015),ln(g.y,.008)));}
+  vec2 ab=vec2(l.x+.150,l.y); float A=length(ab/vec2(.128,.098)), H=length(vec2(l.x,l.y)/vec2(.070,.058)), wd=length(vec2(l.x+.045,l.y))-.022;
+  o=over(o,mix(red*.75,hot,.55*sqrt(max(0.,1.-A*A))),rstep(1.08,.90,A)); float ch=rstep(.30,.12,abs(fract(ab.x*24.-abs(ab.y)*14.)-.5))*step(A,.86); o=over(o,mix(hot,vec3(1),.45),ch*.8*rstep(.085,.045,abs(ab.y)));
+  o=over(o,mix(red,hot,.45),rstep(cq*.6,0.,wd)); o=over(o,mix(red,hot,.35+.4*sqrt(max(0.,1.-H*H))),rstep(1.1,.9,H));
+  for(float s=-1.;s<=1.;s+=2.){o=over(o,hot,ln(seg(l,vec2(.055,s*.022),vec2(.105,s*.030+.006*sin(uWt*hr(4.)+s))),.007));o=over(o,vec3(1),rstep(.011+cq*.35,.003,length(l-vec2(.045,s*.018))));}
+  o.rgb+=red*(exp(-nl*11.)*.26+exp(-max(0.,nearC)*7.)*.20)*(1.-o.a); return o;
+}
+vec4 drawScorpion(vec2 q){
+  const float Z=1.32; cq/=Z; q=uSpine[0].xy+(q-uSpine[0].xy)/Z;
+  vec2 b=uSpine[0].xy; float ba=uSpine[0].z, st=uSpine[9].z, T=uWt; vec2 f=vec2(cos(ba),sin(ba)), n=vec2(-f.y,f.x), l=vec2(dot(q-b,f),dot(q-b,n)); vec4 o=vec4(0); nearC=length(vec2(max(0.,abs(l.x)-.16),l.y))-.12; nearC*=Z; if(length(q-b)>.85){cq*=Z;return o;}
+  vec3 dp=K(vec3(.10,.18,.85),uA), md=K(vec3(.32,.48,1.),mix(uA,uB,.35)), hi=K(vec3(.80,.90,1.),uB); float nl=9.;
+  for(int i=0;i<8;i++){float s=i<4?1.:-1.;int k=i%4;vec4 F=uSpine[1+i];vec2 r=b+f*(.070-.055*float(k))+n*s*.055,g=leg(q,r,b+(F.xy-b)/Z,k<2?f:-f,.045);nl=min(nl,min(g.x,g.y));o=over(o,mix(dp,md,.35+.6*F.z),max(ln(g.x,.012),ln(g.y,.006)));}
+  float side=uSpine[9].w; vec2 p=vec2(-.225,0.); float an=PI, bd=.040;    // the tail curls over, and straightens to strike
+  for(int i=0;i<8;i++){float fi=float(i);an-=side*mix(.10+.075*fi,.02+.02*fi,st)+.03*sin(T*hr(1.6)+fi*.8);vec2 e=p+vec2(cos(an),sin(an))*.082;float w=mix(.043,.024,fi/7.);
+    float d=length(l-(p+e)*.5)-w; d=min(d,seg(l,p,e)-w*.70); nl=min(nl,max(0.,d)); if(i<7){o=over(o,mix(dp,md,.75),rstep(cq*.6,-.006,d));o=over(o,hi,rstep(w*.75,w*.2,length(l-(p+e)*.5))*.75);}
+    else{o=over(o,hi,rstep(cq*.6,-.006,length(l-p)-.034));vec2 v=e-p;o=over(o,vec3(1),ln(seg(l,p,p+v*.9+vec2(v.y,-v.x)*side*.35),.007));} p=e;}
+  for(float s=-1.;s<=1.;s+=2.){                                          // arms and pincers
+    float wv=.03*sin(T*hr(1.9)+s*1.3), op=.30+.16*sin(T*hr(2.3)+s)+.30*st; vec2 L=vec2(l.x,l.y*s),a=vec2(.105,.060),e=vec2(.185+wv,.185),h=vec2(.300+wv*1.6,.165-.03*st);
+    float d=min(seg(L,a,e),seg(L,e,h)); nl=min(nl,d); o=over(o,mix(md,hi,.25),ln(d,.020)); o=over(o,hi,ln(length(L-e),.020));
+    vec2 k=rot(.42)*(L-h); float pm=length((k-vec2(.040,0.))/vec2(.074,.054)); o=over(o,mix(md,hi,.15+.5*sqrt(max(0.,1.-pm*pm))),rstep(1.1,.85,pm));
+    for(float j=-1.;j<=1.;j+=2.){vec2 g0=vec2(.080,j*.030),g1=g0+vec2(cos(op),j*sin(op))*.062,g2=g1+vec2(cos(op*.4),-j*sin(op*.4+.18))*.078;float c=min(seg(k,g0,g1),seg(k,g1,g2));nl=min(nl,c);o=over(o,mix(md,hi,.45),ln(c,mix(.024,.006,smoothstep(.09,.21,k.x))));}
+  }
+  float bx=clamp((l.x+.24)/.375,0.,1.), bw=mix(.044,.082,smoothstep(0.,.75,bx))*(1.-.35*smoothstep(.86,1.,bx)), in_=step(l.x,.135)*step(-.24,l.x)*rstep(bw+cq*.5,bw-cq*.3,abs(l.y)); // plated back
+  float u=l.y/bw, pl=fract((l.x+.03*u*u)*19.), sh=sqrt(max(0.,1.-u*u)); o=over(o,mix(dp,mix(md,hi,.65*sh),smoothstep(.02,.45,pl)*(.35+.65*sh)),in_); o=over(o,hi,in_*rstep(.20,.06,abs(u))*step(.35,pl)*.85);
+  for(float s=-1.;s<=1.;s+=2.)o=over(o,vec3(1),rstep(.011+cq*.35,.003,length(l-vec2(.095,s*.020))));
+  o.rgb+=dp*(exp(-nl*13.)*.30)*(1.-o.a); cq*=Z; return o;
+}
+vec4 drawCompanion(vec2 q){
+  if(COMP==1)return drawDragon(q);
+  if(COMP==2)return drawSpider(q);
+  if(COMP==4)return drawScorpion(q);
+  vec3 c=vec3(0), a=K(vec3(.35,.90,.30),uA), b=K(vec3(1.,.95,.55),uB);   // fireflies
+  for(int i=0;i<16;i++){vec4 f=uSpine[i];float d=length(q-f.xy);c+=mix(a,b,rstep(f.w*1.8,0.,d))*(rstep(f.w+cq*.4,0.,d)*1.15+exp(-d/f.w*2.2)*.42)*f.z;}
+  return vec4(c,0.);
 }
 
 void main(){
   float vs=uViewScale>0.?uViewScale:1.;
   vec2 p=(gl_FragCoord.xy/uRes*uPx-uPx*.5)/uS*vs+uViewOff; p.y+=uPosY; // where the eye sits on screen
   vec3 add=vec3(0);
-  for(int i=0;i<4;i++){ vec4 s=uShock[i]; if(s.w<.5)continue;
+  bool scene=!EYE&&(BG>1||COMP>0);               // a scene answers a click in its own way
+  for(int i=0;i<4;i++){ vec4 s=uShock[i]; if(s.w<.5||s.z>1.15||scene)continue;
     vec2 d=p-s.xy; float l=length(d), k=(l-s.z*2.3)*19., f=max(0.,1.-s.z/1.15), g=exp(-k*k)*f;
     add+=mix(uA,uB,g)*g*.85; p-=d/max(l,.001)*g*.09*sign(k+.001);
   }
@@ -451,12 +619,13 @@ void main(){
   vec3 c=vec3(0);
   float x=p.x, in_=step(abs(x),1.), line=-.10*(1.-min(1.,x*x))+x*.045;
   float U=mix(line,upLid(x),uOpen), L=mix(line,loLid(x),min(1.,uOpen*.75+.25*step(.02,uOpen)));
-  float cw=max(uCell*vs,.0075);
+  float cw=max(uCell*vs,.0075); cq=uCell*vs/uWorld.x; E2=uWorld.yz;
+  vec4 cr=COMP>0?drawCompanion(toW(p)):vec4(0);
 
   vec2 pw=p; float wakeRim=0.;
-  if(uCursorFx==4||uBgStyle==4){
+  if(CFX==4&&BG!=4){                                  // the falls open around the cursor by themselves
     vec2 md=pw-uMouse; float ml=length(md);
-    float push=exp(-ml*ml*4.2)*.26*(uBgStyle==4?max(.45,uLight):uLight);
+    float push=exp(-ml*ml*4.2)*.26*uLight;
     if(ml>.001)pw-=md/ml*push;
     wakeRim=exp(-sqr((ml-.24)*10.))*uLight;
     for(int i=0;i<8;i++){ vec4 tr=uTrail[i]; if(tr.w<.05)continue;
@@ -464,14 +633,14 @@ void main(){
       if(tl>.001){ pw-=td/tl*exp(-tl*tl*7.5)*.11*f*tr.w; wakeRim=max(wakeRim,exp(-sqr((tl-.18)*11.))*f*.55); }
     }
   }
-  if(uCursorFx==2){
+  if(CFX==2){
     vec2 md=pw-uMouse; float ml=length(md);
     float pull=exp(-ml*ml*3.8)*.16*uLight;
     if(ml>.001)pw=uMouse+rot(pull*2.8)*md*(1.-pull*.45);
   }
 
   // eyeball
-  if(in_>.5 && p.y<U && p.y>L){
+  if(EYE && in_>.5 && p.y<U && p.y>L){
     float R=1.14; vec3 n=vec3(p,sqrt(max(0.,R*R-dot(p,p))))/R;
     vec3 q=n; q.yz=rot(uGaze.y)*q.yz; q.xz=rot(uGaze.x)*q.xz;
     float ir=.36; vec2 u=q.xy/ir; float r=length(u);
@@ -509,6 +678,7 @@ void main(){
     c*=.14+.86*smoothstep(-.01,.24,du)*(.90+.10*smoothstep(.2,.5,du)); c*=.50+.50*smoothstep(0.,.07,dl);
     c+=uB*.30*rstep(.022,.0,dl)*in_;           // wet lower rim
   } else {
+    if(EYE){
     float du=p.y-U, dl=L-p.y;
     if(in_>.5&&du>0.){
       float k=1.-x*x;
@@ -548,25 +718,30 @@ void main(){
       float br=step(.35,h2(floor(vec2(f+n,p.y/uCell*.6))+floor(uT*4.)));
       c+=in2*(1.-ph*.8)*(uB*1.2*rstep(cw*2.2,0.,abs(up))+uA*.75*br*step(0.,up)*exp(-max(0.,up)/tl*2.6));
     }
+    }
     // living background
     if(uNoise>0.){
+      float ef=EYE?smoothstep(.62,1.40,length(p*vec2(.80,1.18))):1.; // it keeps clear of the eye
       vec2 g=floor((gl_FragCoord.xy+(pw-p)*uS/vs*uRes/uPx)/uSub); // which character, once the cursor has bent the space
       float bgK=clamp(uNoise*2.1,0.,1.35);
-      if(uBgStyle==0){
+      if(BG==0){
         float cx=h1(g.x*.37+2.);
         float fl=fract(g.y/60.*(.6+cx)+uT*floor(108.+324.*cx)/3600.+cx*13.);
-        c+=uA*uNoise*step(.60,h1(g.x*1.3))*pow(1.-fl,9.)*.36*(.5+.5*h2(g+floor(uT*5.)))*smoothstep(.5,1.5,length(p*vec2(.8,1.25)));
-      }else if(uBgStyle==1) c+=codeBg(pw,g)*bgK;
-      else if(uBgStyle==2) c+=drawWeb(pw,uMouse,cw)*bgK;
-      else if(uBgStyle==3) c+=drawWaves(pw,uMouse,cw)*bgK;
-      else if(uBgStyle==4) c+=drawWaterfall(pw,p,uMouse,cw)*bgK;
+        c+=uA*uNoise*step(.60,h1(g.x*1.3))*pow(1.-fl,9.)*.36*(.5+.5*h2(g+floor(uT*5.)))*(EYE?smoothstep(.5,1.5,length(p*vec2(.8,1.25))):1.);
+      }else if(BG==1) c+=codeBg(toW(pw),toW(uMouse),g)*bgK*ef;
+      else{
+        vec2 q=toW(pw), m=toW(uMouse), gc=floor(gl_FragCoord.xy/uSub); vec3 w;
+        if(BG==2)w=drawWeb(q,m); else if(BG==3)w=drawSea(q,m,gc); else if(BG==4)w=drawFalls(q,m,gc); else if(BG==5)w=drawGalaxy(q); else if(BG==6)w=drawMeadow(q,m,gc); else w=drawDesert(q,m,gc);
+        c+=max(w,0.)*min(bgK,1.)*ef;
+      }
     }
   }
+  c=mix(c,cr.rgb,cr.a)+cr.rgb*(1.-cr.a);                          // the companion walks in front
   // cursor effects
-  if(uCursorFx==0&&uLight>0.){ // characters surface around the cursor
+  if(CFX==0&&uLight>0.){ // characters surface around the cursor
     vec2 g=floor(gl_FragCoord.xy/uSub); float d=length(p-uMouse), k=exp(-d*d*9.);
     c+=uLight*k*(uA*.16*(.35+.65*h2(g+floor(uT*3.)))+c*.45);
-  }else if(uCursorFx==1){ // lightning strikes on click + subtle micro-arc
+  }else if(CFX==1){ // lightning strikes on click + subtle micro-arc
     float d=length(p-uMouse);
     if(uLight>0.)c+=uLight*exp(-d*d*10.)*(uA*.10+c*.28);
     if(uLight>.15){
@@ -575,12 +750,12 @@ void main(){
     }
     for(int i=0;i<4;i++){ vec4 s=uShock[i]; if(s.w<.5||s.z>.45)continue;
       float f=max(0.,1.-s.z/.45); float sd=length(s.xy);
-      vec2 anc=sd>.25?s.xy/sd*.68*vec2(1.,.7):vec2(0.,0.);
+      vec2 anc=!EYE?vec2(s.x+(h1(float(i)+floor(s.x*50.))-.5)*.5,uPosY+E2.y*uWorld.x):sd>.25?s.xy/sd*.68*vec2(1.,.7):vec2(0.,0.); // from the sky, or from the eye
       float tk=floor(uT*18.)+float(i)*17.;
       c+=mix(uA,uB,f)*bolt(p,anc,s.xy,tk,.014)*f*1.45;
       c+=uB*bolt(p,mix(anc,s.xy,.5),s.xy+vec2(sin(tk)*.25,cos(tk*1.3)*.22),tk+31.,.009)*f*.9;
     }
-  }else if(uCursorFx==2){ // gravity halo + 4-point star flare on click
+  }else if(CFX==2){ // gravity halo + 4-point star flare on click
     if(uLight>0.){
       float d=length(p-uMouse), ring=exp(-sqr((d-.20)*13.))*uLight;
       c+=mix(uA,uB,.45)*ring*.42+uA*exp(-d*d*6.)*uLight*.14;
@@ -591,27 +766,30 @@ void main(){
       float dia=rstep(.16*(.4+s.z),0.,q.x+q.y);
       c+=mix(uA,uB,.85)*(sp*.75+dia*1.15)*f;
     }
-  }else if(uCursorFx==3){ // wind breeze + dandelion seeds/embers
-    if(uLight>0.){ float d=length(p-uMouse); c+=uA*exp(-d*d*7.)*uLight*.16; }
+  }else if(CFX==3){ // wind breeze + dandelion seeds/embers
+    if(uLight>0.&&EYE){ float d=length(p-uMouse); c+=uA*exp(-d*d*7.)*uLight*.16; }
     for(int i=0;i<24;i++){ vec4 pt=uPart[i]; if(pt.z<=0.||pt.w>=.5)continue;
+      if(!EYE){c+=K(vec3(.80,.92,1.),mix(uA,uB,.7))*tuft(toW(p)-toW(pt.xy),.040)*pt.z*.8;continue;}
       float d=length(p-pt.xy);
       float puff=rstep(.045,0.,d)*(.5+.5*sin(float(i)*3.1+uT*hr(7.)));
       float ray=rstep(.012,0.,min(abs(p.x-pt.x),abs(p.y-pt.y)))*rstep(.065,0.,d);
       c+=mix(uA,uB,.7)*(puff+ray*.65)*pt.z;
     }
-  }else if(uCursorFx==4){ // parting fluid slipstream rim + wake droplets
+  }else if(CFX==4){ // parting fluid slipstream rim + wake droplets
     c+=mix(uA,uB,.65)*wakeRim*.55;
     for(int i=0;i<8;i++){ vec4 tr=uTrail[i]; if(tr.w<.05)continue;
       float f=max(0.,1.-tr.z/.65);
       c+=uB*rstep(.038,0.,length(p-tr.xy))*f*tr.w*.45;
     }
   }
-  // companion + dragon fire sparks
-  if(uCompanion>0)c+=drawCompanion(p,cw);
-  if(uCompanion==1){
+  if(COMP==1){                                              // dragon sparks
+    vec2 q=toW(p);
     for(int i=0;i<24;i++){ vec4 pt=uPart[i]; if(pt.z<=0.||pt.w<.5)continue;
-      float d=length(p-pt.xy);
-      c+=mix(uA,uB,pt.z)*rstep(.055,0.,d)*pt.z*1.35;
+      c+=K(mix(vec3(1.,.30,.06),vec3(1.,.86,.40),pt.z),mix(uA,uB,pt.z))*rstep(.030+.022*pt.z,0.,length(q-toW(pt.xy)))*pt.z*1.35;
+    }
+  }else if(COMP==4){
+    for(int i=0;i<4;i++){ vec4 s=uShock[i]; if(s.w<.5)continue;
+      c+=K(vec3(.42,.56,1.),mix(uA,uB,.5))*dendrite(toW(p)-toW(s.xy),s.z,h1(float(i)+floor(s.x*40.)))*1.15;
     }
   }
   o=vec4(clamp(c+add,0.,1.),1);
@@ -794,6 +972,7 @@ const FORMS=['Iris','Dial','Circuit','Galaxy','Event horizon'];
 
 // every setting the wallpaper apps can change
 const S={
+  world:0, eye_show:false, world_col:1, world_size:100, world_speed:100, world_detail:100,
   form:0, click:0, theme:0, cust_a:"#1ADBA8", cust_b:"#CCFFB8", cust_w:"#CCEBE6",
   gfx:0, fps:7, gfx_idle:true, gfx_scale:100, gfx_samp:2, gfx_cols:480, gfx_shape:true, gfx_fx:true, gfx_stats:false,
   look:0, chars:0, own_chars:"VIGIL ", finish:0, finish_amt:70, density:240, contrast:100, bright:0, shadows:0, coverage:100, backdrop:0, glow:60, flicker:15, light:50,
@@ -806,9 +985,9 @@ const S={
   bg_style:0, cursor_fx:0, companion:0,
   ph_tap:0, ph_tilt:100, ph_saver:true,
   code:""};
-const DEF={...S};
+const DEF=Object.assign({},S);
 const KEY=['iris','dial','chip','gal','hole'], STYLES=4;
-const LIM={form:[0,5],click:[0,3],theme:[0,6],gfx:[0,5],fps:[0,7],gfx_scale:[40,100],gfx_samp:[0,2],gfx_cols:[120,480],look:[0,10],chars:[0,11],finish:[0,6],finish_amt:[0,100],density:[120,480],contrast:[50,200],bright:[-40,40],shadows:[0,60],coverage:[40,100],backdrop:[0,100],glow:[0,120],flicker:[0,100],light:[0,100],iris_style:[0,3],iris_pupil:[0,4],iris_size:[60,150],iris_detail:[50,200],iris_tone:[0,100],iris_color:[0,7],dial_style:[0,3],dial_sec:[0,2],dial_width:[60,160],dial_glow:[0,150],dial_color:[0,7],chip_style:[0,3],chip_detail:[60,180],chip_core:[50,150],chip_speed:[0,300],chip_color:[0,7],gal_style:[0,3],gal_arms:[2,6],gal_twist:[30,200],gal_tilt:[0,100],gal_speed:[0,300],gal_color:[0,7],hole_style:[0,3],hole_size:[60,150],hole_angle:[-90,90],hole_speed:[0,300],hole_color:[0,7],scale:[50,200],pos:[-40,40],tracking:[20,200],glitch:[0,150],dust:[0,100],noise:[0,100],bg_style:[0,4],cursor_fx:[0,4],companion:[0,3],ph_tap:[0,2],ph_tilt:[0,200]}; // the range every number is held to, whatever a code or file asks for
+const LIM={form:[0,5],click:[0,3],theme:[0,6],gfx:[0,5],fps:[0,7],gfx_scale:[40,100],gfx_samp:[0,2],gfx_cols:[120,480],look:[0,10],chars:[0,11],finish:[0,6],finish_amt:[0,100],density:[120,480],contrast:[50,200],bright:[-40,40],shadows:[0,60],coverage:[40,100],backdrop:[0,100],glow:[0,120],flicker:[0,100],light:[0,100],iris_style:[0,3],iris_pupil:[0,4],iris_size:[60,150],iris_detail:[50,200],iris_tone:[0,100],iris_color:[0,7],dial_style:[0,3],dial_sec:[0,2],dial_width:[60,160],dial_glow:[0,150],dial_color:[0,7],chip_style:[0,3],chip_detail:[60,180],chip_core:[50,150],chip_speed:[0,300],chip_color:[0,7],gal_style:[0,3],gal_arms:[2,6],gal_twist:[30,200],gal_tilt:[0,100],gal_speed:[0,300],gal_color:[0,7],hole_style:[0,3],hole_size:[60,150],hole_angle:[-90,90],hole_speed:[0,300],hole_color:[0,7],scale:[50,200],pos:[-40,40],tracking:[20,200],glitch:[0,150],dust:[0,100],noise:[0,100],bg_style:[0,7],cursor_fx:[0,4],companion:[0,4],world:[0,7],world_col:[0,1],world_size:[50,200],world_speed:[0,300],world_detail:[50,150],ph_tap:[0,2],ph_tilt:[0,200]}; // the range every number is held to, whatever a code or file asks for
 let hostFps=0;
 // ---- graphics quality. Auto moves between these levels by watching the frame rate
 const FPS=[30,60,90,120,144,165,240,0], LEVELS=[null,
@@ -816,6 +995,7 @@ const FPS=[30,60,90,120,144,165,240,0], LEVELS=[null,
   {gfx_scale:85, gfx_samp:1,gfx_cols:220,gfx_fx:true, gfx_shape:true},
   {gfx_scale:100,gfx_samp:2,gfx_cols:320,gfx_fx:true, gfx_shape:true},
   {gfx_scale:100,gfx_samp:2,gfx_cols:480,gfx_fx:true, gfx_shape:true}];
+if(window.VigilApp)[0,{gfx_scale:60},{gfx_scale:80},{gfx_samp:1}].forEach((l,i)=>l&&Object.assign(LEVELS[i],l)); // phones start lighter
 const auto={level:3,top:4,hold:120000,bad:0,good:0,wait:1500,gaps:[],disp:0,slow:0};
 const Q=k=>S.gfx===5?S[k]:LEVELS[S.gfx||auto.level][k];
 // ready-made looks: each replaces a few settings while it is chosen
@@ -830,6 +1010,18 @@ const LOOKS=[null,
   {chars:8,finish:4,finish_amt:100,density:280,contrast:110,glow:70,backdrop:45},
   {chars:7,finish:5,finish_amt:90,density:250,contrast:110,glow:70,backdrop:30},
   {chars:10,finish:6,finish_amt:100,density:260,contrast:115,glow:20,noise:15}];
+// Living worlds: each is a set of plain settings, so everything in it can still be changed. The eye steps aside unless eye_show is on
+const WB={look:0,chars:0,finish:0,density:320,contrast:115,bright:0,shadows:0,coverage:100,backdrop:0,flicker:8,light:50,noise:100,dust:50,glow:75};
+const W_=(name,note,s)=>({name,note,s:Object.assign({},WB,s)}), WORLDS=[
+  W_('Classic Vigil','Just the eye',{theme:0,bg_style:0,cursor_fx:0,companion:0,density:240,contrast:100,flicker:15,noise:40,glow:60}),
+  W_('Emerald Dragon','Wakes the code it passes',{theme:0,bg_style:1,cursor_fx:0,companion:1}),
+  W_('Crimson Web','A spider that hunts you',{theme:4,bg_style:2,cursor_fx:0,companion:2}),
+  W_('Gravity Nebula','A galaxy you can bend',{theme:2,bg_style:5,cursor_fx:2,companion:0}),
+  W_('Storm Beacon','Click to call lightning',{theme:3,bg_style:3,cursor_fx:1,companion:0}),
+  W_('Parting Falls','Water flows around you',{theme:0,bg_style:4,cursor_fx:4,companion:0}),
+  W_('Dandelion Field','Blow the seeds away',{theme:3,bg_style:6,cursor_fx:3,companion:0}),
+  W_('Night Scorpion','Click to make sparks',{theme:3,bg_style:7,cursor_fx:0,companion:4})];
+const eyeOn=()=>!S.world||S.eye_show;
 let touched={}; // settings changed by hand after a look was picked win over it
 const R=k=>{const l=LOOKS[S.look];return l&&k in l&&!touched[k]?l[k]:S[k];};
 
@@ -837,20 +1029,43 @@ const $=i=>document.getElementById(i), cv=$('c');
 const gl=cv.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'low-power'});
 if(!gl){$('err').style.display='grid';throw new Error('WebGL2 unavailable');}
 
-function program(fs){
-  const p=gl.createProgram();
+// start() only hands the code to the driver, finish() waits for it
+function start(fs){
+  const p=gl.createProgram(),sh=[];
   for(const [t,src] of [[gl.VERTEX_SHADER,'#version 300 es\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.-1.,0,1);}'],[gl.FRAGMENT_SHADER,fs]]){
-    const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);
-    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));
-    gl.attachShader(p,s);
+    const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);gl.attachShader(p,s);sh.push(s);
   }
-  gl.linkProgram(p);
-  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
+  gl.linkProgram(p);return {p,sh};
+}
+function finish({p,sh}){
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(sh.map(s=>gl.getShaderInfoLog(s)).join('')+gl.getProgramInfoLog(p));
+  sh.forEach(s=>gl.deleteShader(s));
   const u={},n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);
   for(let i=0;i<n;i++){const k=gl.getActiveUniform(p,i).name;u[k.replace('[0]','')]=gl.getUniformLocation(p,k);}
   return {p,u};
 }
-const P1=program($('scene').textContent.trim()), PC=program($('cells').textContent.trim()), PB=program($('bloom').textContent.trim()), P2=program($('compose').textContent.trim());
+// The scene shader is built for just the background, companion, cursor effect and eye in use. Windows browsers need over 20 seconds for all of them in one, but 0.2 to 4 for these.
+// It is built beside the page, so the page is there at once and the last picture stays until the new scene is ready
+const SCENE=$('scene').textContent.trim(), scenes=new Map(), side=gl.getExtension('KHR_parallel_shader_compile');
+let P1=null,waiting=false,broken=false;
+const wait=v=>{if(v!==waiting){waiting=v;if(window.onScene)window.onScene();}}; // so a settings page can say that the picture is on its way
+const drop=o=>{gl.deleteProgram(o.p);(o.sh||[]).forEach(s=>gl.deleteShader(s));};
+function sceneReady(){
+  if(gl.isContextLost()){wait(true);return false;} // nothing can be drawn until the page has loaded again
+  const eye=eyeOn(),w=[S.bg_style,S.companion,S.cursor_fx].join(),k=w+eye;
+  let o=scenes.get(k);
+  if(!o)o=start(SCENE.replace('\n',`\n#define BG ${S.bg_style}\n#define COMP ${S.companion}\n#define CFX ${S.cursor_fx}\n#define EYE ${eye}\n`));
+  if(o!==P1){ // the last one used goes to the end, and only a dozen are kept
+    scenes.delete(k);scenes.set(k,o);
+    for(const [n,q] of scenes){if(scenes.size<=12)break;if(q===P1||n===k)continue;scenes.delete(n);if(![...scenes.values()].includes(q))drop(q);}
+  }
+  if(!o.u){
+    if(side&&!window.VIGIL_MANUAL&&!gl.getProgramParameter(o.p,side.COMPLETION_STATUS_KHR)){wait(true);return !!P1&&P1.w===w;} // only the eye is missing: the world carries on without it
+    try{o=finish(o);o.w=w;}catch(e){drop(o);if(!P1){broken=true;wait(false);$('err').style.display='grid';throw e;}console.error(e);o=P1;}scenes.set(k,o); // keep the scene that works
+  }
+  P1=o;wait(false);return true;
+}
+const [PC,PB,P2]=['cells','bloom','compose'].map(n=>start($(n).textContent.trim())).map(finish);
 const HF=!!gl.getExtension('EXT_color_buffer_float')||!!gl.getExtension('EXT_color_buffer_half_float'); // 16-bit colour avoids banding
 const target=()=>({t:gl.createTexture(),f:gl.createFramebuffer(),w:0,h:0});
 function resize(o,w,h,linear){
@@ -936,21 +1151,68 @@ function layout(){
   gDown.forEach((t,i)=>{resize(t,Math.max(2,bw>>i),Math.max(2,bh>>i),true);if(i<4)resize(gUp[i],t.w,t.h,true);});
 }
 const posY=()=>.09-S.pos/100*H/eyeSize();        // the eye sits slightly low to balance the lashes
+const world=()=>{const [w,h]=window.vigilHalf?window.vigilHalf(W):[W/2,H/2],u=Math.min(w,h)*S.world_size/100;return [u/eyeSize(),w/u,h/u];}; // a world unit in eye units, half the screen in world units
 const eyeSize=()=>S.scale/100*Math.min(W*.385,H*.62);
 
 // ---- behaviour
 const E={form:0,yaw:0,pitch:0,vy:0,vp:0,open:0,pupil:.36,slit:0,storm:0,lift:0,t:0,gt:0,ph:20,v:0,light:0};
 const over=[null,null,null,null,null];             // styles picked by clicking, until a setting changes them
-const wantStyle=f=>over[f]??S[KEY[f]+'_style'];
+const wantStyle=f=>(over[f]!==null?over[f]:S[KEY[f]+'_style']);
 let mx=0,my=0,lastMove=-99,now=0,blink=-1,pending=-1,nextBlink=3,wander=[0,0],nextWander=0,wasCorner=false;
 layout(); // size everything before any mouse event can arrive
 let clicks=[],lastDown=-1,shocks=[],stormSwap=0,col=THEMES[0].a.concat(THEMES[0].b,THEMES[0].w);
 const trail=Array.from({length:8},()=>({x:0,y:0,age:9,on:0}));
 const parts=Array.from({length:24},()=>({x:0,y:0,vx:0,vy:0,life:0,max:1,kind:0}));
 const spine=Array.from({length:16},()=>({x:0,y:0,z:0,w:0}));
-let prevMx=0,prevMy=0,emitT=0,trailAt=0,trailInit=false,initComp=-1,spiderGoal=[-1.05,.38],spiderWait=1.2;
+let prevMx=0,prevMy=0,emitT=0,trailAt=0,trailInit=false,initComp=-1;
 const spawnPart=(x,y,vx,vy,max,kind)=>{const i=parts.findIndex(p=>p.life<=0);const p=parts[i>=0?i:(Math.random()*24|0)];Object.assign(p,{x,y,vx,vy,life:max,max,kind});};
-const syncComp=()=>{if(initComp===S.companion)return;initComp=S.companion;if(S.companion===1)for(let i=0;i<16;i++)Object.assign(spine[i],{x:-1.3-i*.105,y:.55,z:0,w:.082*(1-i/22)});else if(S.companion===2){Object.assign(spine[0],{x:-1.15,y:.42,z:-.2,w:0});Object.assign(spine[1],{x:-1.15,y:1.35,z:0,w:0});spiderGoal=[-1.05,.38];}else if(S.companion===3)for(let i=0;i<16;i++)Object.assign(spine[i],{x:Math.cos(i*.39)*1.3,y:Math.sin(i*.39)*.75,z:1,w:.026});};
+// ---- living worlds. Creatures and flowers live in world units (see world()), so they use the whole screen whatever its shape
+const wrap=a=>a-Math.PI*2*Math.round(a/(Math.PI*2)), feet=Array.from({length:8},()=>({fx:0,fy:0,tx:0,ty:0,t:1}));
+const HEADS=[[-.60,-.04,.24],[.06,.40,.31],[.66,.08,.25]], puffs=HEADS.map(()=>({dx:1,dy:0,age:-1,grow:1}));
+// how each walker stands: feet forward and to the side of its middle, then its speed, how fast it turns and how long a step is
+const WALK={2:{rest:[[.34,.19],[.13,.34],[-.12,.35],[-.36,.23]],v:.55,turn:3.2,step:.13,stop:.30},4:{rest:[[.17,.31],[.04,.38],[-.13,.38],[-.28,.31]],v:.62,turn:2.6,step:.15,stop:.58}};
+let goal=[0,0],turn=0,goalWait=0,nextPuff=9,strike=0,curl=1,wc=0; // wc: the worlds' own clock
+const restAt=(k,i)=>{const b=spine[0],r=WALK[k].rest[i%4],s=i<4?1:-1,c=Math.cos(b.z),n=Math.sin(b.z);return [b.x+c*r[0]-n*r[1]*s,b.y+n*r[0]+c*r[1]*s];};
+const syncComp=()=>{
+  if(initComp===S.companion)return;const k=initComp=S.companion,[,ex,ey]=world();goalWait=0;strike=0;
+  if(k===1)turn=0;if(k===1)for(let i=0;i<16;i++)Object.assign(spine[i],{x:-ex*.2-i*.155,y:.1,z:0,w:.074*(1-.74*Math.pow(i/15,1.5))});
+  else if(WALK[k]){Object.assign(spine[0],{x:-ex*.45,y:ey*.25,z:-.4,w:0});feet.forEach((f,i)=>{[f.tx,f.ty]=restAt(k,i);f.fx=f.tx;f.fy=f.ty;f.t=1;});}
+  else if(k===3)for(let i=0;i<16;i++)Object.assign(spine[i],{x:Math.cos(i*.39)*ex*.8,y:Math.sin(i*.39)*ey*.7,z:1,w:.02});
+};
+function blow(i,x,y){const [,ex,ey]=world(),p=puffs[i],dx=HEADS[i][0]*ex-x,dy=HEADS[i][1]*ey-y,l=Math.hypot(dx,dy);if(p.grow<.6)return;p.dx=l>.01?dx/l:1;p.dy=l>.01?dy/l:0;p.age=0;p.grow=0;}
+let speed=0;                                          // of the cursor, evened out as many mice report less often than the screen refreshes
+function worlds(dt,idle,mv){
+  const [u,ex,ey]=world(),qx=mx/u,qy=(my-posY())/u,h=spine[0],k=S.companion;if(dt>0)speed+=(mv/dt-speed)*(1-Math.exp(-dt/.04));const quick=speed>1.8*u;dt*=S.world_speed/100;wc+=dt;syncComp();
+  if(k===1){                                          // the dragon steers like a swimmer: it can only turn so fast. It swims freely when the cursor is on another screen
+    const free=idle||Math.abs(qx)>ex||Math.abs(qy)>ey,gx=free?Math.cos(wc*.23)*ex*.74:qx,gy=free?Math.sin(wc*.37)*ey*.56:qy,far=Math.hypot(gx-h.x,gy-h.y),d=wrap(Math.atan2(gy-h.y,gx-h.x)-turn);
+    turn=wrap(turn+clamp(d*2,-1.6,1.6)*dt);h.z=turn+.34*Math.sin(wc*2.2);const v=(.60+.35*clamp(far-.3,0,1))*dt;h.x+=Math.cos(h.z)*v;h.y+=Math.sin(h.z)*v;
+    for(let i=1;i<16;i++){const p=spine[i-1],c=spine[i],sx=p.x-c.x,sy=p.y-c.y,l=Math.hypot(sx,sy)||.001;c.x=p.x-sx/l*.155;c.y=p.y-sy/l*.155;c.z=Math.atan2(sy,sx);}
+  }else if(WALK[k]){                                  // spider and scorpion: feet stay where they are put until the body has moved on
+    const W=WALK[k];
+    if(!idle)goal=[clamp(qx,-ex,ex),clamp(qy,-ey,ey)];else if((goalWait-=dt)<=0){goalWait=2.5+Math.random()*4;goal=[(Math.random()*2-1)*ex*.8,(Math.random()*2-1)*ey*.75];}
+    const dx=goal[0]-h.x,dy=goal[1]-h.y,far=Math.hypot(dx,dy),d=wrap(Math.atan2(dy,dx)-h.z),stop=idle?.08:W.stop;
+    if(far>stop*.6)h.z=wrap(h.z+clamp(d*4,-W.turn,W.turn)*dt);
+    const v=W.v*clamp((far-stop)*4,0,1)*Math.max(0,Math.cos(d))*dt;h.x+=Math.cos(h.z)*v;h.y+=Math.sin(h.z)*v;
+    const busy=[0,0];feet.forEach((f,i)=>{if(f.t<1)busy[(i+(i>>2))%2]++;});
+    feet.forEach((f,i)=>{
+      const g=(i+(i>>2))%2,[rx,ry]=restAt(k,i);
+      if(f.t>=1){const ox=rx-f.tx,oy=ry-f.ty,o=Math.hypot(ox,oy);if(o>W.step&&!busy[1-g]||o>W.step*2.4){f.fx=f.tx;f.fy=f.ty;f.tx=rx+ox/o*W.step*.7;f.ty=ry+oy/o*W.step*.7;f.t=0;busy[g]++;}}
+      else f.t=Math.min(1,f.t+dt*7);
+      const e=f.t*f.t*(3-2*f.t);Object.assign(spine[1+i],{x:f.fx+(f.tx-f.fx)*e,y:f.fy+(f.ty-f.fy)*e,z:Math.sin(f.t*Math.PI),w:0});
+    });
+    strike=ease(strike,0,2.2,dt);curl=ease(curl,Math.sin(wc*.21)>=0?1:-1,1.5,dt);spine[9].z=clamp(strike,0,1);spine[9].w=curl;
+  }else if(k===3)for(let i=0;i<16;i++){
+    const f=spine[i],a=wc*(.22+(i%5)*.08)+i*1.91;let tx=Math.cos(a)*ex*(.55+(i%4)*.13),ty=Math.sin(a*.85+i*.7)*ey*(.45+(i%3)*.17);
+    if(!idle){const dx=tx-qx,dy=ty-qy,d=Math.hypot(dx,dy);if(d<.65){const q=(.65-d)*.75/(d+.08);tx+=dx*q;ty+=dy*q;}}
+    f.x=ease(f.x,tx,2.2,dt);f.y=ease(f.y,ty,2.2,dt);f.z=.35+.65*(.5+.5*Math.sin(wc*(2.2+(i%4)*.6)+i*2.7));f.w=.018+(i%3)*.007;
+  }
+  if(S.bg_style!==6)return;                           // dandelions: a quick stroke or a click blows them, and they grow back
+  puffs.forEach((p,i)=>{
+    if(p.age>=0&&(p.age+=dt)>8)p.age=-1;if(p.age<0||p.age>3.5)p.grow=Math.min(1,p.grow+dt/5);
+    if(!idle&&quick&&Math.hypot(HEADS[i][0]*ex-qx,HEADS[i][1]*ey-qy)<HEADS[i][2])blow(i,qx,qy);
+  });
+  if((nextPuff-=dt)<=0){nextPuff=14+Math.random()*16;const i=Math.random()*3|0;blow(i,HEADS[i][0]*ex-1,HEADS[i][1]*ey-.2);}
+}
 const calm=matchMedia('(prefers-reduced-motion:reduce)');
 const doBlink=f=>{if(blink<0)blink=0;if(f!=null)pending=f;};
 function toEye(cx,cy){const b=cv.getBoundingClientRect(),d=W/(b.width||1),s=eyeSize();return [((cx-b.left)*d-W/2)/s,(H/2-(cy-b.top)*d)/s+posY()];}
@@ -959,14 +1221,17 @@ function down(e){
   if(now-lastDown<.03&&lastDown>=0)return;           // pointer + mouse event for one click
   lastDown=now;move(e);
   shocks.push({x:mx,y:my,t:now});if(shocks.length>4)shocks.shift();
-  syncComp();
-  if(S.companion===1){
-    const h=spine[0], dx=mx-h.x, dy=my-h.y, a0=Math.atan2(dy,dx);
-    for(let i=0;i<8;i++){const a=a0+(Math.random()-.5)*.9,sp=.8+Math.random()*1.4;spawnPart(h.x+Math.cos(h.z)*.12,h.y+Math.sin(h.z)*.12,Math.cos(a)*sp,Math.sin(a)*sp,.55+Math.random()*.45,1);}
+  syncComp();const [u,ex,ey]=world(),qx=mx/u,qy=(my-posY())/u;
+  if(S.companion===1){                               // the dragon breathes fire at the click
+    const h=spine[0],x=h.x+Math.cos(h.z)*.22,y=h.y+Math.sin(h.z)*.22,a0=Math.atan2(qy-y,qx-x);
+    for(let i=0;i<14;i++){const a=a0+(Math.random()-.5)*.7,sp=(.7+Math.random()*1.9)*u;spawnPart(x*u,y*u+posY(),Math.cos(a)*sp,Math.sin(a)*sp,.55+Math.random()*.65,1);}
   }
+  if(S.companion===4)strike=1.6;
+  if(S.bg_style===6)HEADS.forEach((h,i)=>{if(Math.hypot(h[0]*ex-qx,h[1]*ey-qy)<h[2]+.35)blow(i,qx,qy);});
   if(S.cursor_fx===3){
     for(let i=0;i<6;i++){const x=(Math.random()-.5)*1.4,y=(Math.random()<.5?.38:-.30),dx=x-mx,dy=y-my,l=Math.hypot(dx,dy)||1;spawnPart(x,y,dx/l*.9+(Math.random()-.5)*.3,dy/l*.5+.25+Math.random()*.3,1.8+Math.random()*1.4,0);}
   }
+  if(!eyeOn())return;                                // with the eye away, a click belongs to the scene
   clicks=clicks.filter(t=>now-t<1.1);clicks.push(now);
   const cur=pending>=0?pending:E.form;
   if(S.click===1){over[cur]=(wantStyle(cur)+1)%STYLES;doBlink();}
@@ -1006,7 +1271,7 @@ function update(dt){
   E.pupil=ease(E.pupil,.25+.19*near+.012*Math.sin(now*.9),5,dt);
   E.slit=ease(E.slit,hov?1:0,8,dt);
   E.gt+=dt;
-  E.ph+=dt*(hov?2.4:1)*(S[KEY[E.form]+'_speed']??100)/100; // forms run faster while watched closely
+  E.ph+=dt*(hov?2.4:1)*(KEY[E.form]+'_speed' in S?S[KEY[E.form]+'_speed']:100)/100; // forms run faster while watched closely
   if(E.v!==wantStyle(E.form)&&blink<0)doBlink();
   E.light=ease(E.light,lastMove>-50&&now-lastMove<4?1:0,3,dt);
   E.lift=ease(E.lift,E.pitch*.22,9,dt);
@@ -1018,13 +1283,13 @@ function update(dt){
     if(blink>=c){if(blink<c+h){if(E.ph>3600)E.ph=20;if(E.gt>3600)E.gt-=3600;}if(pending>=0){E.form=pending;pending=-1;}E.v=wantStyle(E.form);}
     if(blink>c+h+o)blink=-1;
   }
-  E.openBase=ease(E.openBase??0,(hov?.66:1)-(idle?.05:0)+E.pitch*.12,8,dt);
+  E.openBase=ease(E.openBase||0,(hov?.66:1)-(idle?.05:0)+E.pitch*.12,8,dt);
   E.open=E.openBase*lid;
   if(E.storm>0){
     E.storm=Math.max(0,E.storm-dt/1.5);
     if(now>stormSwap&&E.storm>.25&&S.form===0){let n=E.form;do n=(n+1)%5;while(!S[KEY[n]+'_on']&&n!==E.form);E.form=n;E.v=wantStyle(n);stormSwap=now+.34;}
   }
-  shocks=shocks.filter(s=>now-s.t<1.15);
+  shocks=shocks.filter(s=>now-s.t<3);
   // cursor trail
   if(!trailInit){prevMx=mx;prevMy=my;trailInit=true;}
   const mv=Math.hypot(mx-prevMx,my-prevMy);prevMx=mx;prevMy=my;
@@ -1036,7 +1301,7 @@ function update(dt){
   // particles (wind seeds + dragon sparks)
   emitT+=dt;
   if(S.cursor_fx===3&&emitT>.14){
-    emitT=0;const x=(Math.random()-.5)*1.5,y=(Math.random()<.5?.42:-.34);
+    emitT=0;const [u,ex,ey]=world(),x=eyeOn()?(Math.random()-.5)*1.5:(Math.random()*1.6-1)*ex*u,y=eyeOn()?(Math.random()<.5?.42:-.34):posY()+(Math.random()*1.4-.8)*ey*u;
     spawnPart(x,y,.28+Math.random()*.35,.06+(Math.random()-.3)*.3,2.2+Math.random()*1.6,0);
   }
   for(const pt of parts){
@@ -1052,40 +1317,12 @@ function update(dt){
     }
     pt.x+=pt.vx*dt;pt.y+=pt.vy*dt;
   }
-  // companions
-  syncComp();
-  if(S.companion===1){
-    const h=spine[0];
-    const gx=idle?Math.cos(E.t*.42)*1.38:clamp(mx+Math.cos(E.t*.9)*.55,-1.55,1.55);
-    const gy=idle?Math.sin(E.t*.66)*.48+.08:clamp(my+Math.sin(E.t*1.2)*.34,-.55,.70);
-    h.x=ease(h.x,gx,1.6,dt);h.y=ease(h.y,gy,1.6,dt);
-    const dx=gx-h.x,dy=gy-h.y;
-    if(Math.hypot(dx,dy)>.02)h.z=Math.atan2(dy,dx);
-    for(let i=1;i<16;i++){
-      const pr=spine[i-1],cu=spine[i],sx=pr.x-cu.x,sy=pr.y-cu.y,l=Math.hypot(sx,sy)||.001,step=.105;
-      cu.x=pr.x-sx/l*step;cu.y=pr.y-sy/l*step;cu.z=Math.atan2(sy,sx);cu.w=.082*(1-i/22);
-    }
-  }else if(S.companion===2){
-    const bp=spine[0],an=spine[1];
-    if(!idle&&Math.hypot(mx-bp.x,my-bp.y)<1.4){spiderGoal=[clamp(mx-.25,-1.9,1.9),clamp(my+.12,-.75,.95)];}
-    else if((spiderWait-=dt)<=0){spiderWait=2.2+Math.random()*2.5;spiderGoal=[(Math.random()<.5?-1:1)*(.95+Math.random()*.7),-.25+Math.random()*1.05];}
-    const dx=spiderGoal[0]-bp.x,dy=spiderGoal[1]-bp.y,d=Math.hypot(dx,dy);
-    if(d>.02){const mv=Math.min(d,dt*.58);bp.x+=dx/d*mv;bp.y+=dy/d*mv;bp.z=Math.atan2(dy,dx);bp.w=(bp.w+mv*22)%(Math.PI*2);}
-    an.x=ease(an.x,bp.x,1.1,dt);an.y=1.35;
-  }else if(S.companion===3){
-    for(let i=0;i<16;i++){
-      const fi=spine[i],a=E.t*(.22+(i%5)*.08)+i*1.91;
-      let tx=Math.cos(a)*(1.18+(i%4)*.24),ty=Math.sin(a*.85+i*.7)*(.62+(i%3)*.18);
-      if(!idle){const dx=tx-mx,dy=ty-my,d=Math.hypot(dx,dy);if(d<.65){const f=(.65-d)*.75/(d+.08);tx+=dx*f;ty+=dy*f;}}
-      fi.x=ease(fi.x,tx,2.2,dt);fi.y=ease(fi.y,ty,2.2,dt);
-      fi.z=.35+.65*(.5+.5*Math.sin(E.t*(2.2+(i%4)*.6)+i*2.7));
-      fi.w=.022+(i%3)*.008;
-    }
-  }
+  worlds(dt,idle,mv);
   const own=S[KEY[E.form]+'_color'],th=THEMES[own>0?own-1:S.theme],to=th.a.concat(th.b,th.w);
   col=col.map((v,i)=>ease(v,to[i],7,dt));
 }
 function draw(){
+  const ok=sceneReady();if(!ok||waiting)Object.assign(auto,{gaps:[],wait:1200});if(!ok)return; // building is no test of the speed
   if(dirty)layout();
   const s=eyeSize(),u=P1.u,v=P2.u,storm=E.storm*E.storm*(3-2*E.storm)*S.glitch/100;
   gl.bindFramebuffer(gl.FRAMEBUFFER,scene.f);gl.viewport(0,0,cols*sub[0],rows*sub[1]);gl.useProgram(P1.p);
@@ -1110,6 +1347,8 @@ function draw(){
   gl.uniform3f(u.uA,col[0],col[1],col[2]);gl.uniform3f(u.uB,col[3],col[4],col[5]);gl.uniform3f(u.uW,col[6],col[7],col[8]);
   const sh=new Float32Array(16);shocks.forEach((q,i)=>sh.set([q.x,q.y,now-q.t,1],i*4));gl.uniform4fv(u.uShock,sh);
   gl.uniform1i(u.uBgStyle,S.bg_style);gl.uniform1i(u.uCursorFx,S.cursor_fx);gl.uniform1i(u.uCompanion,S.companion);
+  const w=world();gl.uniform4f(u.uWorld,w[0],w[1],w[2],0);gl.uniform1f(u.uEye,eyeOn()?1:0);gl.uniform1f(u.uOwn,S.world&&S.world_col?1:0);gl.uniform1f(u.uAct,E.light);gl.uniform1f(u.uWt,wc%3600);gl.uniform1f(u.uDet,S.world_detail/100);
+  const hd=new Float32Array(24);HEADS.forEach((h,i)=>{const p=puffs[i];hd.set([h[0]*w[1],h[1]*w[2],h[2],p.grow],i*4);hd.set([p.dx,p.dy,p.age,0],12+i*4);});gl.uniform4fv(u.uHead,hd);
   gl.uniform2f(u.uViewOff,0,0);gl.uniform1f(u.uViewScale,1);
   const sp=new Float32Array(64);spine.forEach((q,i)=>sp.set([q.x,q.y,q.z,q.w],i*4));gl.uniform4fv(u.uSpine,sp);
   const tr=new Float32Array(32);trail.forEach((q,i)=>tr.set([q.x,q.y,q.age,q.on],i*4));gl.uniform4fv(u.uTrail,tr);
@@ -1148,14 +1387,15 @@ const rgb=v=>{ // Lively sends "#RRGGBB", Wallpaper Engine sends "r g b" from 0 
 const LOCAL=k=>/^(gfx|fps|ph_|code|pos)/.test(k);
 const encode=()=>{const o={};for(const k in DEF)if(!LOCAL(k)&&S[k]!==DEF[k])o[k]=S[k];
   return 'VIGIL-'+btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
-const decode=t=>{try{const o=JSON.parse(decodeURIComponent(escape(atob(String(t).trim().replace(/^VIGIL-/,'').replace(/-/g,'+').replace(/_/g,'/')))));return o&&typeof o==='object'?o:null;}catch{return null;}};
+const decode=t=>{try{const o=JSON.parse(decodeURIComponent(escape(atob(String(t).trim().replace(/^VIGIL-/,'').replace(/-/g,'+').replace(/_/g,'/')))));return o&&typeof o==='object'?o:null;}catch(e){return null;}};
 let fromCode=null;                                   // values a pasted code asked for
 function set(k,v){
-  if(!Object.hasOwn(S,k))return;
+  if(!Object.prototype.hasOwnProperty.call(S,k))return;
   if(k==='code'){
     S.code=String(v);const o=S.code.trim()?decode(S.code):null;fromCode=null;if(!o)return false;
     const all={};for(const n in DEF)if(!LOCAL(n))all[n]=n in o?o[n]:DEF[n];
     for(const n in all)set(n,all[n]);
+    if(now>2.5){touched={};for(const n in o)if(n!=='look')touched[n]=true;} // a look in the code wins over what was here before, but not over the rest of the code
     fromCode=all;return true;
   }
   if(fromCode&&now<=2.5&&k in fromCode)v=fromCode[k]; // at startup a saved code beats the saved sliders
@@ -1166,9 +1406,9 @@ function set(k,v){
   if(k==='own_chars'){S[k]=String(v);dirty=true;return;}
   v=typeof S[k]==='boolean'?!!v:Number(v);
   if(v!==v)return;
-  if(k in LIM)v=clamp(v,...LIM[k]);
-  if(k==='bg_style'||k==='cursor_fx'||k==='companion')v=clamp(Math.round(v),...LIM[k]);
+  if(k in LIM)v=clamp(Math.round(v),...LIM[k]);
   const changed=S[k]!==v;S[k]=v;
+  if(k==='world'&&changed)pickWorld(v);
   if(k==='look'){S.look=clamp(v|0,0,LOOKS.length-1);touched={};dirty=true;}
   else if(changed&&now>2.5)touched[k]=true;
   if(k==='density'||k==='chars'||k.startsWith('gfx'))dirty=true;
@@ -1181,11 +1421,13 @@ function set(k,v){
   // show the form being edited, but not while saved settings load at startup
   if(changed&&now>2.5&&!k.endsWith('_on')&&S.form===0&&E.form!==f)doBlink(f);
 }
+function pickWorld(i){S.world=i;const s=WORLDS[i].s;for(const k in s)set(k,s[k]);}
 // Turns a ready-made look into plain settings, so every slider keeps working on it
-function flatten(){const l=LOOKS[S.look];if(!l)return;const t={...touched};S.look=0;for(const k in l)if(!t[k])S[k]=l[k];dirty=true;}
-window.livelyPropertyListener=(name,val)=>set(name,val);
+function flatten(){const l=LOOKS[S.look];if(!l)return;const t=Object.assign({},touched);S.look=0;for(const k in l)if(!t[k])S[k]=l[k];dirty=true;}
+const host=(k,v)=>{if(!(now<=2.5&&S.world&&k in WORLDS[S.world].s))set(k,v);}; // while saved settings load, a chosen world wins over the sliders below it
+window.livelyPropertyListener=(name,val)=>host(name,val);
 window.wallpaperPropertyListener={
-  applyUserProperties(p){for(const k in p)if(p[k]&&'value' in p[k])set(k,p[k].value);},
+  applyUserProperties(p){for(const k in p)if(p[k]&&'value' in p[k])host(k,p[k].value);},
   applyGeneralProperties(p){if(p.fps)hostFps=p.fps;}
 };
 
@@ -1221,23 +1463,26 @@ function stats(t){
   since=t;frames=0;
 }
 function loop(t){
+  if(broken)return;
   requestAnimationFrame(loop);
   const cap=limit();
   if(cap){const step=1000/cap;if(t<next-1)return;next=Math.max(next+step,t-step+1);if(next<t)next=t;}
   const gap=t-last;last=t;if(S.gfx===0)adapt(gap,cap);
   update(Math.min(.05,gap/1000));draw();stats(t);
 }
-window.Vigil={DEF,LIM,LEVELS,FPS,SETS,auto,encode,limit,S,E,R,LOOKS,KEY,wantStyle,FORMS,THEMES,set,flatten,update,draw,look(x,y){mx=x;my=y;lastMove=now;},point(x,y){move({clientX:x,clientY:y});},tap(x,y){down({clientX:x,clientY:y});},relayout(){dirty=true;},form(i){doBlink(i);},click(x,y){const s=eyeSize(),d=W/cv.clientWidth;down({clientX:(x*s+W/2)/d,clientY:(H/2-(y-posY())*s)/d});}};
+window.Vigil={waiting:()=>waiting,WORLDS,HEADS,puffs,WALK,pickWorld,eyeOn,spine,clock(t){wc=t;},DEF,LIM,LEVELS,FPS,SETS,auto,encode,limit,S,E,R,LOOKS,KEY,wantStyle,FORMS,THEMES,set,flatten,update,draw,look(x,y){mx=x;my=y;lastMove=now;},point(x,y){move({clientX:x,clientY:y});},tap(x,y){down({clientX:x,clientY:y});},relayout(){dirty=true;},form(i){doBlink(i);},click(x,y){const s=eyeSize(),d=W/cv.clientWidth;down({clientX:(x*s+W/2)/d,clientY:(H/2-(y-posY())*s)/d});}};
 if(!window.VIGIL_MANUAL)requestAnimationFrame(t=>{last=t;loop(t);});
 }
 </script>
 <style>
-#ui{position:fixed;inset:auto 0 0;display:flex;flex-direction:column;align-items:center;font:500 15px/1.2 ui-monospace,Consolas,Menlo,monospace;color:#cfe0df;pointer-events:none;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+#ui{position:fixed;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;font:500 15px/1.2 ui-monospace,Consolas,Menlo,monospace;color:#cfe0df;pointer-events:none;padding-bottom:max(8px,env(safe-area-inset-bottom))}
 #ui.open{background:#0a1112;pointer-events:auto}
 #ui button{height:44px;min-width:44px;padding:0 9px;border:0;background:none;color:#9fb0b0;font:inherit;cursor:pointer;border-radius:8px}
 #ui button[aria-pressed=true]{color:#fff;text-decoration:underline;text-underline-offset:6px}
 #ui button:focus-visible,#ui input:focus-visible{outline:2px solid #fff;outline-offset:-3px}
-.row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;pointer-events:auto}
+#ui .hot:focus-visible,#sheet .o button[aria-pressed=true]:focus-visible{outline-color:#071011}
+#wait{position:absolute;bottom:100%;margin:0 0 8px;color:#fff}#wait:not(:empty){background:#0a1112e6;border-radius:10px;padding:10px 14px}
+.row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;pointer-events:auto;background:#0a1112e6;border-radius:10px;padding:0 8px} /* readable over a bright world */
 #sheet{display:none;width:100%;max-width:680px;max-height:44vh;overflow-y:auto;padding:4px 16px 8px;box-sizing:border-box}
 #ui.open #sheet{display:block}
 #tabs button{font-size:14px;padding:0 6px}
@@ -1248,7 +1493,7 @@ if(!window.VIGIL_MANUAL)requestAnimationFrame(t=>{last=t;loop(t);});
 #sheet .o button{background:#152021;padding:0 12px;font-size:14px}
 #sheet .o button[aria-pressed=true]{background:#d9efeb;color:#071011;text-decoration:none}
 #sheet .sw i{width:16px;height:16px;border-radius:50%;display:block;margin:auto}
-#sheet input[type=range]{width:100%;height:36px;margin:2px 0 0;accent-color:#d9efeb}
+#sheet input[type=range]{width:100%;height:44px;margin:2px 0 0;accent-color:#d9efeb}
 #sheet input[type=text]{width:100%;height:44px;margin-top:6px;box-sizing:border-box;border:1px solid #2b3a3b;border-radius:8px;background:#152021;color:#fff;font:inherit;font-size:16px;padding:0 12px}
 #sheet input[type=color]{width:56px;height:44px;border:0;background:none;padding:0}
 #sheet label.n{align-items:center;min-height:44px;cursor:pointer}
@@ -1257,69 +1502,75 @@ if(!window.VIGIL_MANUAL)requestAnimationFrame(t=>{last=t;loop(t);});
 #ui .hot{background:#d9efeb;color:#071011}
 </style>
 <div id="ui">
-  <div class="row" id="tabs" role="group" aria-label="Eye form"></div>
+  <p id="wait" role="status"></p>
+  <div class="row" id="tabs" role="group" aria-label="Eyes and settings"></div>
   <div id="sheet"></div>
   <div class="row"><button id="set" class="go hot" hidden>Set as wallpaper</button><button id="more" class="go" aria-expanded="false">Customise</button><button id="rand">Surprise me</button><button id="copy" hidden>Copy code</button><button id="reset" hidden>Reset</button></div>
 </div>
 <script>
 {
-const V=window.Vigil,SCHEMA=[["General", [["form", "Eye form", "dd", ["Changes on click", "Iris", "Dial", "Circuit", "Galaxy", "Event horizon"], 0], ["click", "What a click does", "dd", ["Next form", "Next style of this form", "Next form, random style", "Just blink"], 0], ["theme", "Colour theme", "dd", ["Aurora", "Solar", "Violet", "Ice", "Rose", "Mono", "Custom"], 0], ["cust_a", "Custom: main colour", "col", null, "#1ADBA8"], ["cust_b", "Custom: accent colour", "col", null, "#CCFFB8"], ["cust_w", "Custom: white of the eye", "col", null, "#CCEBE6"]]], ["Graphics", [["gfx", "Quality preset", "dd", ["Auto", "Low", "Medium", "High", "Ultra", "Custom (use the settings below)"], 0], ["fps", "Frame rate limit", "dd", ["30 fps", "60 fps", "90 fps", "120 fps", "144 fps", "165 fps", "240 fps", "Match display"], 7], ["gfx_idle", "Drop to 30 fps when left alone", "cb", null, true], ["gfx_scale", "Render resolution (%)", "sl", [40, 100, 5], 100], ["gfx_samp", "Scene detail", "dd", ["Low", "Medium", "High"], 2], ["gfx_cols", "Most characters across", "sl", [120, 480, 20], 480], ["gfx_shape", "Shape-matched characters", "cb", null, true], ["gfx_fx", "Glow and backdrop effects", "cb", null, true], ["gfx_stats", "Show FPS counter", "cb", null, false]]], ["Look", [["look", "Ready-made look (overrides this section)", "dd", ["Use the settings below", "Terminal", "Falling glyphs", "Fine braille", "LED wall", "Print dots", "Engraving", "Fluted glass", "Thermal camera", "Oil film", "Blueprint"], 0], ["chars", "Characters", "dd", ["Classic", "Minimal", "Maths", "Binary", "Katakana", "Your own words", "Fine braille", "Dots", "Squares", "Diamonds", "Crosses", "Lines"], 0], ["own_chars", "Your own words", "tx", null, "VIGIL "], ["finish", "Finish", "dd", ["None", "CRT screen", "Colour fringe", "Fluted glass", "Thermal", "Oil film", "Blueprint"], 0], ["finish_amt", "Finish strength (%)", "sl", [0, 100, 5], 70], ["density", "Character density (columns)", "sl", [120, 480, 10], 240], ["contrast", "Contrast (%)", "sl", [50, 200, 5], 100], ["bright", "Brightness", "sl", [-40, 40, 5], 0], ["shadows", "Hide shadows (%)", "sl", [0, 60, 5], 0], ["coverage", "Coverage (%)", "sl", [40, 100, 5], 100], ["backdrop", "Soft picture behind characters (%)", "sl", [0, 100, 5], 0], ["glow", "Glow (%)", "sl", [0, 120, 5], 60], ["flicker", "Character shimmer (%)", "sl", [0, 100, 5], 15], ["light", "Cursor light (%)", "sl", [0, 100, 5], 50]]], ["Iris", [["iris_style", "Style", "dd", ["Natural", "Crystal", "Ripples", "Sunburst"], 0], ["iris_pupil", "Pupil shape", "dd", ["Round, slit on hover", "Cat", "Goat", "Star", "Heart"], 0], ["iris_size", "Pupil size (%)", "sl", [60, 150, 5], 100], ["iris_detail", "Pattern detail (%)", "sl", [50, 200, 10], 100], ["iris_tone", "Accent colour (%)", "sl", [0, 100, 5], 50], ["iris_color", "Colours", "theme", null, 0], ["iris_on", "Include when clicking through", "cb", null, true]]], ["Dial", [["dial_style", "Style", "dd", ["Classic", "Minimal", "Rings", "Digital"], 0], ["dial_sec", "Seconds", "dd", ["Smooth", "Ticking", "Hidden"], 0], ["dial_24", "24-hour time (Digital)", "cb", null, true], ["dial_width", "Hand and ring thickness (%)", "sl", [60, 160, 10], 100], ["dial_glow", "Sweep glow (%)", "sl", [0, 150, 10], 100], ["dial_color", "Colours", "theme", null, 0], ["dial_on", "Include when clicking through", "cb", null, true]]], ["Circuit", [["chip_style", "Style", "dd", ["Chip", "Honeycomb", "Radar", "Cipher wheels"], 0], ["chip_detail", "Density (%)", "sl", [60, 180, 10], 100], ["chip_core", "Core size (%)", "sl", [50, 150, 5], 100], ["chip_speed", "Speed (%)", "sl", [0, 300, 10], 100], ["chip_color", "Colours", "theme", null, 0], ["chip_on", "Include when clicking through", "cb", null, true]]], ["Galaxy", [["gal_style", "Style", "dd", ["Spiral", "Barred spiral", "Ring", "Nebula"], 0], ["gal_arms", "Spiral arms", "sl", [2, 6, 1], 2], ["gal_twist", "Twist (%)", "sl", [30, 200, 10], 100], ["gal_tilt", "Tilt (%)", "sl", [0, 100, 5], 45], ["gal_speed", "Speed (%)", "sl", [0, 300, 10], 100], ["gal_color", "Colours", "theme", null, 0], ["gal_on", "Include when clicking through", "cb", null, true]]], ["Event horizon", [["hole_style", "Style", "dd", ["Black hole", "Eclipse", "Wormhole", "Pulsar"], 0], ["hole_size", "Size (%)", "sl", [60, 150, 5], 100], ["hole_angle", "Angle (degrees)", "sl", [-90, 90, 5], 0], ["hole_speed", "Speed (%)", "sl", [0, 300, 10], 100], ["hole_color", "Colours", "theme", null, 0], ["hole_on", "Include when clicking through", "cb", null, true]]], ["Eye and background", [["scale", "Eye size (%)", "sl", [50, 200, 5], 100], ["pos", "Height on screen (%)", "sl", [-40, 40, 2], 0], ["tracking", "Tracking speed (%)", "sl", [20, 200, 5], 100], ["glitch", "Glitch power (%)", "sl", [0, 150, 5], 100], ["dust", "Falling star dust (%)", "sl", [0, 100, 5], 50], ["noise", "Background characters (%)", "sl", [0, 100, 5], 40], ["lashes", "Eyelashes", "cb", null, true], ["squint", "Squint when hovered", "cb", null, true], ["bg_style", "Background", "dd", ["Rain", "Code", "Web", "Waves", "Waterfall"], 0], ["cursor_fx", "Cursor effect", "dd", ["Glow", "Lightning", "Gravity", "Wind", "Parting"], 0], ["companion", "Companion", "dd", ["None", "Dragon", "Spider", "Fireflies"], 0]]], ["Phone", [["ph_tap", "Change the eye with", "dd", ["A tap on empty space", "A double tap", "Nothing"], 0], ["ph_tilt", "Follow phone tilt (%)", "sl", [0, 200, 10], 100], ["ph_saver", "30 fps in battery saver", "cb", null, true]]], ["Settings code", [["code", "Paste a code from Vigil's Copy code button", "tx", null, ""]]]],G=Object.fromEntries(SCHEMA),$=i=>document.getElementById(i),el=(t,p,x={})=>{const e=Object.assign(document.createElement(t),x);p&&p.append(e);return e;};
+const V=window.Vigil,SCHEMA=[["General", [["form", "Eye form", "dd", ["Changes on click", "Iris", "Dial", "Circuit", "Galaxy", "Event horizon"], 0], ["click", "What a click does", "dd", ["Next form", "Next style of this form", "Next form, random style", "Just blink"], 0], ["theme", "Colour theme", "dd", ["Aurora", "Solar", "Violet", "Ice", "Rose", "Mono", "Custom"], 0], ["cust_a", "Custom: main colour", "col", null, "#1ADBA8"], ["cust_b", "Custom: accent colour", "col", null, "#CCFFB8"], ["cust_w", "Custom: white of the eye", "col", null, "#CCEBE6"]]], ["Living worlds", [["world", "Living world", "dd", ["Classic Vigil (just the eye)", "Emerald Dragon", "Crimson Web", "Gravity Nebula", "Storm Beacon", "Parting Falls", "Dandelion Field", "Night Scorpion"], 0], ["eye_show", "Show the eye in living worlds", "cb", null, false], ["world_col", "World colours", "dd", ["Your colour theme", "The world's own"], 1], ["world_size", "World size (%)", "sl", [50, 200, 5], 100], ["world_speed", "World speed (%)", "sl", [0, 300, 10], 100], ["world_detail", "World detail (%)", "sl", [50, 150, 10], 100], ["bg_style", "Background", "dd", ["Rain", "Code", "Web", "Lighthouse", "Waterfall", "Galaxy", "Dandelions", "Desert"], 0], ["companion", "Companion", "dd", ["None", "Dragon", "Spider", "Fireflies", "Scorpion"], 0], ["cursor_fx", "Cursor effect", "dd", ["Glow", "Lightning", "Gravity", "Wind", "Parting"], 0], ["noise", "Background strength (%)", "sl", [0, 100, 5], 40]]], ["Graphics", [["gfx", "Quality preset", "dd", ["Auto", "Low", "Medium", "High", "Ultra", "Custom (use the settings below)"], 0], ["fps", "Frame rate limit", "dd", ["30 fps", "60 fps", "90 fps", "120 fps", "144 fps", "165 fps", "240 fps", "Match display"], 7], ["gfx_idle", "Drop to 30 fps when left alone", "cb", null, true], ["gfx_scale", "Render resolution (%)", "sl", [40, 100, 5], 100], ["gfx_samp", "Scene detail", "dd", ["Low", "Medium", "High"], 2], ["gfx_cols", "Most characters across", "sl", [120, 480, 20], 480], ["gfx_shape", "Shape-matched characters", "cb", null, true], ["gfx_fx", "Glow and backdrop effects", "cb", null, true], ["gfx_stats", "Show FPS counter", "cb", null, false]]], ["Look", [["look", "Ready-made look (overrides this section)", "dd", ["Use the settings below", "Terminal", "Falling glyphs", "Fine braille", "LED wall", "Print dots", "Engraving", "Fluted glass", "Thermal camera", "Oil film", "Blueprint"], 0], ["chars", "Characters", "dd", ["Classic", "Minimal", "Maths", "Binary", "Katakana", "Your own words", "Fine braille", "Dots", "Squares", "Diamonds", "Crosses", "Lines"], 0], ["own_chars", "Your own words", "tx", null, "VIGIL "], ["finish", "Finish", "dd", ["None", "CRT screen", "Colour fringe", "Fluted glass", "Thermal", "Oil film", "Blueprint"], 0], ["finish_amt", "Finish strength (%)", "sl", [0, 100, 5], 70], ["density", "Character density (columns)", "sl", [120, 480, 10], 240], ["contrast", "Contrast (%)", "sl", [50, 200, 5], 100], ["bright", "Brightness", "sl", [-40, 40, 5], 0], ["shadows", "Hide shadows (%)", "sl", [0, 60, 5], 0], ["coverage", "Coverage (%)", "sl", [40, 100, 5], 100], ["backdrop", "Soft picture behind characters (%)", "sl", [0, 100, 5], 0], ["glow", "Glow (%)", "sl", [0, 120, 5], 60], ["flicker", "Character shimmer (%)", "sl", [0, 100, 5], 15], ["light", "Cursor light (%)", "sl", [0, 100, 5], 50]]], ["Iris", [["iris_style", "Style", "dd", ["Natural", "Crystal", "Ripples", "Sunburst"], 0], ["iris_pupil", "Pupil shape", "dd", ["Round, slit on hover", "Cat", "Goat", "Star", "Heart"], 0], ["iris_size", "Pupil size (%)", "sl", [60, 150, 5], 100], ["iris_detail", "Pattern detail (%)", "sl", [50, 200, 10], 100], ["iris_tone", "Accent colour (%)", "sl", [0, 100, 5], 50], ["iris_color", "Colours", "theme", null, 0], ["iris_on", "Include when clicking through", "cb", null, true]]], ["Dial", [["dial_style", "Style", "dd", ["Classic", "Minimal", "Rings", "Digital"], 0], ["dial_sec", "Seconds", "dd", ["Smooth", "Ticking", "Hidden"], 0], ["dial_24", "24-hour time (Digital)", "cb", null, true], ["dial_width", "Hand and ring thickness (%)", "sl", [60, 160, 10], 100], ["dial_glow", "Sweep glow (%)", "sl", [0, 150, 10], 100], ["dial_color", "Colours", "theme", null, 0], ["dial_on", "Include when clicking through", "cb", null, true]]], ["Circuit", [["chip_style", "Style", "dd", ["Chip", "Honeycomb", "Radar", "Cipher wheels"], 0], ["chip_detail", "Density (%)", "sl", [60, 180, 10], 100], ["chip_core", "Core size (%)", "sl", [50, 150, 5], 100], ["chip_speed", "Speed (%)", "sl", [0, 300, 10], 100], ["chip_color", "Colours", "theme", null, 0], ["chip_on", "Include when clicking through", "cb", null, true]]], ["Galaxy", [["gal_style", "Style", "dd", ["Spiral", "Barred spiral", "Ring", "Nebula"], 0], ["gal_arms", "Spiral arms", "sl", [2, 6, 1], 2], ["gal_twist", "Twist (%)", "sl", [30, 200, 10], 100], ["gal_tilt", "Tilt (%)", "sl", [0, 100, 5], 45], ["gal_speed", "Speed (%)", "sl", [0, 300, 10], 100], ["gal_color", "Colours", "theme", null, 0], ["gal_on", "Include when clicking through", "cb", null, true]]], ["Event horizon", [["hole_style", "Style", "dd", ["Black hole", "Eclipse", "Wormhole", "Pulsar"], 0], ["hole_size", "Size (%)", "sl", [60, 150, 5], 100], ["hole_angle", "Angle (degrees)", "sl", [-90, 90, 5], 0], ["hole_speed", "Speed (%)", "sl", [0, 300, 10], 100], ["hole_color", "Colours", "theme", null, 0], ["hole_on", "Include when clicking through", "cb", null, true]]], ["Eye", [["scale", "Eye size (%)", "sl", [50, 200, 5], 100], ["pos", "Height on screen (%)", "sl", [-40, 40, 2], 0], ["tracking", "Tracking speed (%)", "sl", [20, 200, 5], 100], ["glitch", "Glitch power (%)", "sl", [0, 150, 5], 100], ["dust", "Falling star dust (%)", "sl", [0, 100, 5], 50], ["lashes", "Eyelashes", "cb", null, true], ["squint", "Squint when hovered", "cb", null, true]]], ["Phone", [["ph_tap", "Change the eye with", "dd", ["A tap on empty space", "A double tap", "Nothing"], 0], ["ph_tilt", "Follow phone tilt (%)", "sl", [0, 200, 10], 100], ["ph_saver", "30 fps in battery saver", "cb", null, true]]], ["Settings code", [["code", "Paste a code from Vigil's Copy code button", "tx", null, ""]]]],entries=l=>l.reduce((o,e)=>(o[e[0]]=e[1],o),{}),G=entries(SCHEMA),$=i=>document.getElementById(i),el=(t,p,x={})=>{const e=Object.assign(document.createElement(t),x);p&&p.append(e);return e;};
+const TOUCH=window.VigilApp||matchMedia('(hover:none)').matches,say=t=>TOUCH?t.replace('clicking','tapping').replace('click','tap').replace('Cursor','Touch').replace(/on hover|when hovered/,'when touched'):t;   // a phone has no mouse
+const worldIs=i=>V.S.world===i&&['bg_style','companion','cursor_fx'].every(k=>V.S[k]===V.WORLDS[i].s[k]);                   // or is it a mix by now?
 const NAMES=V.FORMS,DEF=V.DEF,APP=window.VigilApp,cv=$('c');
-let view=null,open=false;                              // view: null = whichever form is showing, or 'Look' / 'Eye'
-const LK=[...new Set(V.LOOKS.flatMap(l=>l?Object.keys(l):[]))], want=i=>Object.fromEntries(LK.map(k=>[k,V.LOOKS[i]&&k in V.LOOKS[i]?V.LOOKS[i][k]:DEF[k]]));
+let view=null,open=false;                              // view: null = whichever form is showing, or 'World' / 'Look' / 'Eye' / 'Graphics'
+const LK=[...new Set([].concat(...V.LOOKS.map(l=>l?Object.keys(l):[])))], want=i=>entries(LK.map(k=>[k,V.LOOKS[i]&&k in V.LOOKS[i]?V.LOOKS[i][k]:DEF[k]]));
 const pickLook=i=>{V.set('look',0);const w=want(i);for(const k of LK)V.set(k,w[k]);save();};
 const lookIs=i=>{const w=want(i);return LK.every(k=>V.S[k]===w[k]);};
-const save=()=>{const j=JSON.stringify(V.S);try{localStorage.setItem('vigil',j);}catch{}if(APP)APP.save(j);};
+const save=clear=>{const j=JSON.stringify(V.S);try{localStorage.setItem('vigil',j);}catch(e){}if(APP)APP.save(j,clear|0);}; // clear: which eyes forget a style picked by tapping, one bit each
 const put=(k,v)=>{
   if(k==='gfx'&&V.LEVELS[v])for(const n in V.LEVELS[v])V.set(n,V.LEVELS[v][n]);
   else if(/^gfx_(scale|samp|cols|fx|shape)$/.test(k)&&V.S.gfx!==5){const l=V.LEVELS[V.S.gfx||V.auto.level];for(const n in l)V.set(n,l[n]);V.set('gfx',5);}
-  V.set(k,v);save();};
-try{const o=JSON.parse((APP?APP.load():localStorage.getItem('vigil'))||'{}');for(const k in o)if(k in DEF)V.set(k,o[k]);}catch{}
+  if(k==='world')V.pickWorld(v);else V.set(k,v);const fi=k.endsWith('_style')?V.KEY.indexOf(k.split('_')[0]):-1;save(fi>=0?1<<fi:0);};
+try{const o=JSON.parse((APP?APP.load():localStorage.getItem('vigil'))||'{}');for(const k in o)if(k in DEF)V.set(k,o[k]);}catch(e){}
 V.flatten();
 const hexOf=k=>'#'+V.THEMES[6][k[5]].map(v=>Math.round(Math.min(1,Math.max(0,v))*255).toString(16).padStart(2,'0')).join('');   // a code from Wallpaper Engine holds "r g b", which a colour picker can't show
 const dot=t=>`<i style="background:rgb(${t.a.map(v=>v*255|0)})"></i>`;
 function control(p,[k,label,type,o,def]){
   const f=el('div',p,{className:'f'});
   if(k==='look')label='Ready-made look';
+  label=say(label);if(type==='dd')o=o.map(say);
   if(k==='gfx')o=[...o.slice(0,5),'Custom'];
   if(type==='cb'){const l=el('label',f,{className:'n'});l.append(label);const i=el('input',l,{type:'checkbox',id:k,checked:V.S[k]});i.onchange=()=>put(k,i.checked);return;}
   const n=el(type==='sl'||type==='col'||type==='tx'?'label':'div',f,{className:'n',textContent:label});
-  if(type==='tx'){n.htmlFor=k;const i=el('input',f,{type:'text',id:k,value:V.S[k],maxLength:64,spellcheck:false});i.oninput=()=>{
-      if(k==='code'){const ok=V.set('code',i.value);V.set('code','');if(ok){V.flatten();save();i.value='';i.placeholder='Loaded';sync();}else i.placeholder='';return;}
+  if(type==='tx'){n.htmlFor=k;const i=el('input',f,{type:'text',id:k,value:V.S[k],maxLength:64,spellcheck:false}),note=k==='code'&&el('p',f);i.oninput=()=>{
+      if(k==='code'){const ok=V.set('code',i.value);V.set('code','');if(ok){V.flatten();save(31);i.value='';note.textContent='Loaded';sync();}else note.textContent='';return;}
       put(k,i.value);put('chars',5);sync();};
-    if(k==='code'){i.maxLength=4000;i.autocomplete='off';}return;}
+    if(k==='code'){note.style.margin='6px 0 0';note.setAttribute('role','status');i.maxLength=4000;i.autocomplete='off';i.onchange=()=>{if(i.value.trim())note.textContent='That code is not complete. Copy it again.';};}return;}
   if(type==='sl'){
     n.htmlFor=k;const b=el('span',n,{textContent:V.S[k]});
     const i=el('input',f,{type:'range',id:k,min:o[0],max:o[1],step:o[2]});i.value=V.S[k];
     i.oninput=()=>{b.textContent=i.value;put(k,+i.value);};return;
   }
   if(type==='col'){n.htmlFor=k;n.style.alignItems='center';const i=el('input',n,{type:'color',id:k,value:hexOf(k)});i.oninput=()=>{put(k,i.value);put('theme',6);};return;}
-  const box=el('div',f,{className:'o'}),opts=k==='look'?['Default',...o.slice(1)]:type==='theme'?['Same as main',...V.THEMES.map(t=>t.name)]:o;
+  const box=el('div',f,{className:'o'});box.setAttribute('role','group');box.setAttribute('aria-label',label);
+  const opts=k==='look'?['Default',...o.slice(1)]:type==='theme'?['Same as main',...V.THEMES.map(t=>t.name)]:o;
   opts.forEach((t,i)=>{
     const th=type==='theme'?V.THEMES[i-1]:k==='theme'?V.THEMES[i]:null;
-    const b=el('button',box,th&&t!=='Custom'?{innerHTML:dot(th),className:'sw',ariaLabel:t,title:t}:{textContent:t});
-    b.dataset.k=k;b.dataset.i=i;b.onclick=()=>{if(k==='look'){pickLook(i);const y=$('sheet').scrollTop;shown='';render();$('sheet').scrollTop=y;}else put(k,i);sync();};
+    const b=el('button',box,th&&t!=='Custom'?{innerHTML:dot(th),className:'sw',title:t}:{textContent:t});if(b.title)b.setAttribute('aria-label',t);
+    b.dataset.k=k;b.dataset.i=i;b.onclick=()=>{if(k==='look'){pickLook(i);const y=$('sheet').scrollTop;shown='';render();$('sheet').scrollTop=y;document.querySelector('#sheet button[data-k=look][data-i="'+i+'"]').focus({preventScroll:true});}else put(k,i);sync();};
   });
 }
 let shown='';
 function render(){
   const key=view||NAMES[V.E.form];if(!open||key===shown)return;shown=key;
   const s=$('sheet');s.textContent='';s.scrollTop=0;
-  (view==='Eye'?[...G.General,...G['Eye and background'],...(APP?G.Phone:[]),...G['Settings code']]:G[key].filter(c=>!(APP&&c[0]==='gfx_stats'))).forEach(c=>control(s,c));sync();
+  (view==='World'?G['Living worlds']:view==='Eye'?[...G.General,...G.Eye,...(APP?G.Phone:[]),...G['Settings code']]:G[key].filter(c=>!(APP&&c[0]==='gfx_stats'))).forEach(c=>control(s,c));sync();
 }
 function sync(){
-  document.querySelectorAll('#sheet button').forEach(b=>{const k=b.dataset.k;const v=k.endsWith('_style')?V.wantStyle(V.KEY.indexOf(k.split('_')[0])):V.S[k];b.ariaPressed=k==='look'?lookIs(+b.dataset.i):v===+b.dataset.i;});
+  document.querySelectorAll('#sheet button').forEach(b=>{const k=b.dataset.k;const f=V.KEY.indexOf(k.split('_')[0]),v=f>=0&&k.endsWith('_style')?V.wantStyle(f):V.S[k];b.setAttribute('aria-pressed',k==='look'?lookIs(+b.dataset.i):k==='world'?worldIs(+b.dataset.i):v===+b.dataset.i);});
   document.querySelectorAll('#sheet input').forEach(i=>{const k=i.id,v=V.S[k];if(k==='code')return;
     if(i.type==='checkbox')i.checked=v;else if(i.type==='color')i.value=hexOf(k);else if(i.value!==String(v)){i.value=v;if(i.type==='range')i.labels[0].lastChild.textContent=v;}});
-  T.forEach((b,i)=>b.ariaPressed=view?b.textContent===view:V.E.form===i);
+  T.forEach((b,i)=>b.setAttribute('aria-pressed',view?b.textContent===view:V.eyeOn()?V.E.form===i:i===5));
 }
-const T=[...NAMES,'Look','Eye','Graphics'].map((n,i)=>{const b=el('button',$('tabs'),{textContent:n});b.hidden=i>4;b.onclick=()=>{
-  if(i>4)view=n;else{view=null;if(V.S.form>0)put('form',i+1);else V.form(i);}
+const T=[...NAMES,'World','Look','Eye','Graphics'].map((n,i)=>{const b=el('button',$('tabs'),{textContent:n});b.hidden=i>5;b.onclick=()=>{
+  if(i>4){if(!open)$('more').onclick();view=n;}else{view=null;if(!V.eyeOn())put('eye_show',true);if(V.S.form>0)put('form',i+1);else V.form(i);}
   render();sync();};return b;});
 function fit(){cv.style.height=open?`calc(100% - ${$('ui').offsetHeight}px)`:'';dispatchEvent(new Event('resize'));}
-new ResizeObserver(fit).observe($('ui'));
-$('more').onclick=()=>{open=!open;$('ui').classList.toggle('open',open);$('more').textContent=open?'Done':'Customise';$('more').ariaExpanded=open;
-  for(const b of [T[5],T[6],T[7],$('copy'),$('reset')])b.hidden=!open;if(!open)view=null;shown='';render();sync();fit();};
+if(window.ResizeObserver)new ResizeObserver(fit).observe($('ui'));
+window.onScene=()=>{$('wait').textContent=V.waiting()?'Getting the picture ready…':'';};window.onScene();
+$('more').onclick=()=>{open=!open;if(open&&V.S.world)view='World';$('ui').classList.toggle('open',open);$('more').textContent=open?'Done':'Customise';$('more').setAttribute('aria-expanded',open);
+  for(const b of [...T.slice(6),$('copy'),$('reset')])b.hidden=!open;if(!open)view=null;shown='';render();sync();fit();};
 $('rand').onclick=()=>{
   const f=Math.random()*5|0,R=n=>Math.random()*n|0;
   for(const [k,,t,o] of G[NAMES[f]]){
@@ -1328,10 +1579,10 @@ $('rand').onclick=()=>{
     else if(t==='sl'){const m=(o[0]+o[1])/2,v=m+(Math.random()-.5)*(o[1]-o[0])*.8;V.set(k,Math.round(v/o[2])*o[2]);}
   }
   pickLook(Math.random()<.25?0:1+R(V.LOOKS.length-1));
-  if(V.S.form>0)V.set('form',f+1);else V.form(f);view=null;shown='';save();};
-$('reset').onclick=()=>{for(const k in DEF)if(k!=='code')V.set(k,DEF[k]);V.form(0);save();shown='';render();};
+  if(V.S.form>0)V.set('form',f+1);else V.form(f);view=null;shown='';if(!V.eyeOn())V.set('eye_show',true);save(31);};
+$('reset').onclick=()=>{for(const k in DEF)if(k!=='code')V.set(k,DEF[k]);V.form(0);save(31);shown='';render();};
 $('copy').onclick=async()=>{const b=$('copy'),c=V.encode();
-  try{if(APP)APP.copy(c);else await navigator.clipboard.writeText(c);b.textContent='Copied';}catch{b.textContent="Couldn't copy";}setTimeout(()=>b.textContent='Copy code',1400);};
+  try{if(APP)APP.copy(c);else await navigator.clipboard.writeText(c);b.textContent='Copied';}catch(e){b.textContent="Couldn't copy";}setTimeout(()=>b.textContent='Copy code',1400);};
 if(APP){const b=$('set');b.hidden=false;b.onclick=()=>{save();APP.apply();};}
 setInterval(()=>{render();sync();},150);
 }

@@ -39,18 +39,30 @@ int main() { setbuf(stdout, nullptr);
     }
     { // Living Worlds settings clamp, companions, particles, trail, and multi-monitor span continuity
         Settings cl = with({{"bg_style", 99}, {"cursor_fx", -5}, {"companion", 42}});
-        CHECK(cl.i("bg_style") == 4 && cl.i("cursor_fx") == 0 && cl.i("companion") == 3, "Living Worlds settings clamped: %d %d %d", cl.i("bg_style"), cl.i("cursor_fx"), cl.i("companion"));
+        CHECK(cl.i("bg_style") == 7 && cl.i("cursor_fx") == 0 && cl.i("companion") == 4, "Living Worlds settings clamped: %d %d %d", cl.i("bg_style"), cl.i("cursor_fx"), cl.i("companion"));
         Settings ds = with({{"companion", 1}}); Eye de(&ds, 1);
         de.tap(.5f, .2f);
         bool dragonSpark = false; for (auto& pt : de.parts) if (pt.life > 0 && pt.kind == 1) dragonSpark = true;
         for (int i = 0; i < 120; i++) de.update(1 / 60.f, 0, 2, 1);
-        bool dragonOk = true; for (auto& n : de.spine) if (!std::isfinite(n.x) || !std::isfinite(n.y) || !std::isfinite(n.z) || !std::isfinite(n.w)) dragonOk = false;
-        CHECK(dragonOk && dragonSpark, "dragon updates 16 finite spine nodes and tap emits fire sparks");
-        Settings ss = with({{"companion", 2}}); Eye se(&ss, 2);
-        for (int i = 0; i < 120; i++) se.update(1 / 60.f, 0, 2, 1);
-        CHECK(se.spine[0].w > 0 && std::fabs(se.spine[1].y - 1.35f) < 1e-4f, "spider advances walk phase (%.2f) and anchors silk (%.2f)", se.spine[0].w, se.spine[1].y);
-        float top = 0; for (int i = 0; i < 36000; i++) { se.update(1 / 60.f, 0, 2, 1); top = std::max(top, se.spine[0].w); }
-        CHECK(top > 3 && top < 6.3f, "the spider's walk phase starts again every turn (highest %.2f)", top);
+        CHECK(dragonSpark, "a click makes the dragon breathe sparks");
+        for (auto [hw, hh] : {std::pair{2.f, 1.f}, std::pair{1.f, 2.2f}, std::pair{6.f, 1.f}}) for (int c = 1; c <= 4; c++) { // six hours each, on a wide, a tall and a very wide screen
+            Settings s = with({{"companion", c}, {"world", 1}, {"world_speed", 300}}); Eye e(&s, c); bool ok = true; float far_ = 0, gap = 0;
+            for (long i = 0; i < 6L * 3600 * 30; i++) { if (i % 9000 == 0) e.look(std::sin(i * .7f) * hw, std::cos(i * .3f) * hh); if (i % 9000 == 60) e.tap(e.mx, e.my); e.update(1 / 30.f, 0, hw, hh);
+                for (auto& n : e.spine) { ok = ok && std::isfinite(n.x + n.y + n.z + n.w); far_ = std::max(far_, std::max(std::fabs(n.x) / e.ex, std::fabs(n.y) / e.ey)); }
+                if (c == 2 || c == 4) for (int k = 0; k < 8; k++) gap = std::max(gap, std::hypot(e.spine[1 + k].x - e.spine[0].x, e.spine[1 + k].y - e.spine[0].y)); }
+            CHECK(ok && far_ < 3.8f && gap < 1.1f, "creature %d stays whole and near a %.0f by %.0f screen for six hours (reach %.2f, longest leg %.2f)", c, hw * 10, hh * 10, far_, gap);
+        }
+        for (int c : {1, 2, 4}) { Settings s = with({{"world", 1}, {"companion", c}}); Eye e(&s, 4); int on = 0; for (int i = 0; i < 3600; i++) { e.look(9 + (i & 1) * .1f, -5); e.update(1 / 60.f, 0, 2, 1); on += i > 600 && std::fabs(e.spine[0].x) < e.ex && std::fabs(e.spine[0].y) < e.ey; }
+          CHECK(on > 2700, "creature %d stays on its own screen while the cursor is on another one (%d%% of the time)", c, on * 100 / 2999); }
+        { Settings s = with({{"world", 7}, {"companion", 4}}); Eye e(&s, 5); for (int i = 0; i < 60; i++) e.update(1 / 60.f, 0, 2, 1); int was = e.form; for (int i = 0; i < 4; i++) e.tap(0, 0); e.update(1 / 60.f, 0, 2, 1);
+          CHECK(!e.eyeOn && e.form == was && e.pending < 0 && e.storm == 0 && e.spine[9].z > .5f, "with the eye away a click makes the scorpion strike (%.2f) and changes no eye", e.spine[9].z);
+          Settings old = s; s = with({{"world", 7}, {"companion", 4}, {"eye_show", true}}); e.changed(old); e.tap(0, 0); CHECK(e.eyeOn && e.pending >= 0, "with the eye back, a click changes it again"); }
+        for (float hz : {30.f, 60.f, 240.f}) for (int every : {1, 2}) for (float speed : {1.f, 3.f}) { // the same stroke over a dandelion, on slow and fast displays, and with a mouse that reports only every second frame
+            Settings s = with({{"world", 6}, {"bg_style", 6}}); Eye e(&s, 6); e.nextPuff = 99; e.update(1 / hz, 0, 2, 1); float x = e.heads[1][0] * e.ex, y = e.heads[1][1] * e.ey; bool blown = false; e.look((x - .6f) * e.wu, y * e.wu); e.update(1 / hz, 0, 2, 1); e.puffs[1].grow = 1; e.puffs[1].age = -1;
+            int n = 0; for (float at = -.6f; at < .6f; at += speed / hz) { if (n++ % every == 0) e.look((x + at) * e.wu, y * e.wu); e.update(1 / hz, 0, 2, 1); blown |= e.puffs[1].age >= 0; }
+            CHECK(blown == (speed > 2), "a %s stroke at %.0f Hz, cursor every %d, %s the seeds", speed > 2 ? "quick" : "slow", hz, every, speed > 2 ? "blows" : "leaves"); }
+        { Settings s = with({{"world", 6}, {"bg_style", 6}}); Eye e(&s, 6); e.update(1 / 60.f, 0, 2, 1); e.tap(e.heads[1][0] * e.ex * e.wu, e.heads[1][1] * e.ey * e.wu); bool blown = e.puffs[1].grow == 0 && e.puffs[1].age == 0 && e.puffs[0].grow == 1; for (int i = 0; i < 60 * 9; i++) { e.nextPuff = 99; e.update(1 / 60.f, 0, 2, 1); }
+          CHECK(blown && e.puffs[1].grow == 1 && e.puffs[1].age == -1, "a click blows one dandelion and it grows back in nine seconds"); int n = 0; e.nextPuff = 1; for (int i = 0; i < 60 * 120; i++) { e.update(1 / 60.f, 0, 2, 1); for (auto& p : e.puffs) n += p.age == 0; } CHECK(n >= 4, "left alone, the wind takes one now and then (%d in two minutes)", n); }
         Settings fs = with({{"companion", 3}, {"cursor_fx", 3}}); Eye fe(&fs, 3);
         fe.look(-.8f, .1f); fe.update(1 / 60.f, 0, 2, 1); fe.look(.6f, .4f); fe.update(1 / 60.f, 0, 2, 1);
         bool trailOn = fe.trail[0].on > 0;

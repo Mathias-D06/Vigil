@@ -134,10 +134,232 @@
       },
       "g1": {
         "type": "group",
-        "text": "Graphics",
+        "text": "Living worlds",
         "value": "",
         "order": 108,
         "index": 8
+      },
+      "world": {
+        "type": "combo",
+        "text": "Living world",
+        "value": "0",
+        "options": [
+          {
+            "label": "Classic Vigil (just the eye)",
+            "value": "0"
+          },
+          {
+            "label": "Emerald Dragon",
+            "value": "1"
+          },
+          {
+            "label": "Crimson Web",
+            "value": "2"
+          },
+          {
+            "label": "Gravity Nebula",
+            "value": "3"
+          },
+          {
+            "label": "Storm Beacon",
+            "value": "4"
+          },
+          {
+            "label": "Parting Falls",
+            "value": "5"
+          },
+          {
+            "label": "Dandelion Field",
+            "value": "6"
+          },
+          {
+            "label": "Night Scorpion",
+            "value": "7"
+          }
+        ],
+        "order": 109,
+        "index": 9
+      },
+      "eye_show": {
+        "type": "bool",
+        "text": "Show the eye in living worlds",
+        "value": false,
+        "order": 110,
+        "index": 10
+      },
+      "world_col": {
+        "type": "combo",
+        "text": "World colours",
+        "value": "1",
+        "options": [
+          {
+            "label": "Your colour theme",
+            "value": "0"
+          },
+          {
+            "label": "The world's own",
+            "value": "1"
+          }
+        ],
+        "order": 111,
+        "index": 11
+      },
+      "world_size": {
+        "type": "slider",
+        "text": "World size (%)",
+        "value": 100,
+        "min": 50,
+        "max": 200,
+        "step": 5,
+        "fraction": false,
+        "order": 112,
+        "index": 12
+      },
+      "world_speed": {
+        "type": "slider",
+        "text": "World speed (%)",
+        "value": 100,
+        "min": 0,
+        "max": 300,
+        "step": 10,
+        "fraction": false,
+        "order": 113,
+        "index": 13
+      },
+      "world_detail": {
+        "type": "slider",
+        "text": "World detail (%)",
+        "value": 100,
+        "min": 50,
+        "max": 150,
+        "step": 10,
+        "fraction": false,
+        "order": 114,
+        "index": 14
+      },
+      "bg_style": {
+        "type": "combo",
+        "text": "Background",
+        "value": "0",
+        "options": [
+          {
+            "label": "Rain",
+            "value": "0"
+          },
+          {
+            "label": "Code",
+            "value": "1"
+          },
+          {
+            "label": "Web",
+            "value": "2"
+          },
+          {
+            "label": "Lighthouse",
+            "value": "3"
+          },
+          {
+            "label": "Waterfall",
+            "value": "4"
+          },
+          {
+            "label": "Galaxy",
+            "value": "5"
+          },
+          {
+            "label": "Dandelions",
+            "value": "6"
+          },
+          {
+            "label": "Desert",
+            "value": "7"
+          }
+        ],
+        "order": 115,
+        "index": 15
+      },
+      "companion": {
+        "type": "combo",
+        "text": "Companion",
+        "value": "0",
+        "options": [
+          {
+            "label": "None",
+            "value": "0"
+          },
+          {
+            "label": "Dragon",
+            "value": "1"
+          },
+          {
+            "label": "Spider",
+            "value": "2"
+          },
+          {
+            "label": "Fireflies",
+            "value": "3"
+          },
+          {
+            "label": "Scorpion",
+            "value": "4"
+          }
+        ],
+        "order": 116,
+        "index": 16
+      },
+      "cursor_fx": {
+        "type": "combo",
+        "text": "Cursor effect",
+        "value": "0",
+        "options": [
+          {
+            "label": "Glow",
+            "value": "0"
+          },
+          {
+            "label": "Lightning",
+            "value": "1"
+          },
+          {
+            "label": "Gravity",
+            "value": "2"
+          },
+          {
+            "label": "Wind",
+            "value": "3"
+          },
+          {
+            "label": "Parting",
+            "value": "4"
+          }
+        ],
+        "order": 117,
+        "index": 17
+      },
+      "noise": {
+        "type": "slider",
+        "text": "Background strength (%)",
+        "value": 40,
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "fraction": false,
+        "order": 118,
+        "index": 18
+      },
+      "e1": {
+        "type": "groupend",
+        "text": "",
+        "value": "",
+        "order": 119,
+        "index": 19
+      },
+      "g2": {
+        "type": "group",
+        "text": "Graphics",
+        "value": "",
+        "order": 120,
+        "index": 20
       },
       "gfx": {
         "type": "combo",
@@ -169,8 +391,8 @@
             "value": "5"
           }
         ],
-        "order": 109,
-        "index": 9
+        "order": 121,
+        "index": 21
       },
       "fps": {
         "type": "combo",
@@ -210,15 +432,15 @@
             "value": "7"
           }
         ],
-        "order": 110,
-        "index": 10
+        "order": 122,
+        "index": 22
       },
       "gfx_idle": {
         "type": "bool",
         "text": "Drop to 30 fps when left alone",
         "value": true,
-        "order": 111,
-        "index": 11
+        "order": 123,
+        "index": 23
       },
       "gfx_scale": {
         "type": "slider",
@@ -228,8 +450,8 @@
         "max": 100,
         "step": 5,
         "fraction": false,
-        "order": 112,
-        "index": 12
+        "order": 124,
+        "index": 24
       },
       "gfx_samp": {
         "type": "combo",
@@ -249,8 +471,8 @@
             "value": "2"
           }
         ],
-        "order": 113,
-        "index": 13
+        "order": 125,
+        "index": 25
       },
       "gfx_cols": {
         "type": "slider",
@@ -260,43 +482,43 @@
         "max": 480,
         "step": 20,
         "fraction": false,
-        "order": 114,
-        "index": 14
+        "order": 126,
+        "index": 26
       },
       "gfx_shape": {
         "type": "bool",
         "text": "Shape-matched characters",
         "value": true,
-        "order": 115,
-        "index": 15
+        "order": 127,
+        "index": 27
       },
       "gfx_fx": {
         "type": "bool",
         "text": "Glow and backdrop effects",
         "value": true,
-        "order": 116,
-        "index": 16
+        "order": 128,
+        "index": 28
       },
       "gfx_stats": {
         "type": "bool",
         "text": "Show FPS counter",
         "value": false,
-        "order": 117,
-        "index": 17
+        "order": 129,
+        "index": 29
       },
-      "e1": {
+      "e2": {
         "type": "groupend",
         "text": "",
         "value": "",
-        "order": 118,
-        "index": 18
+        "order": 130,
+        "index": 30
       },
-      "g2": {
+      "g3": {
         "type": "group",
         "text": "Look",
         "value": "",
-        "order": 119,
-        "index": 19
+        "order": 131,
+        "index": 31
       },
       "look": {
         "type": "combo",
@@ -348,8 +570,8 @@
             "value": "10"
           }
         ],
-        "order": 120,
-        "index": 20
+        "order": 132,
+        "index": 32
       },
       "chars": {
         "type": "combo",
@@ -405,15 +627,15 @@
             "value": "11"
           }
         ],
-        "order": 121,
-        "index": 21
+        "order": 133,
+        "index": 33
       },
       "own_chars": {
         "type": "textinput",
         "text": "Your own words",
         "value": "VIGIL ",
-        "order": 122,
-        "index": 22
+        "order": 134,
+        "index": 34
       },
       "finish": {
         "type": "combo",
@@ -449,8 +671,8 @@
             "value": "6"
           }
         ],
-        "order": 123,
-        "index": 23
+        "order": 135,
+        "index": 35
       },
       "finish_amt": {
         "type": "slider",
@@ -460,8 +682,8 @@
         "max": 100,
         "step": 5,
         "fraction": false,
-        "order": 124,
-        "index": 24
+        "order": 136,
+        "index": 36
       },
       "density": {
         "type": "slider",
@@ -471,8 +693,8 @@
         "max": 480,
         "step": 10,
         "fraction": false,
-        "order": 125,
-        "index": 25
+        "order": 137,
+        "index": 37
       },
       "contrast": {
         "type": "slider",
@@ -482,8 +704,8 @@
         "max": 200,
         "step": 5,
         "fraction": false,
-        "order": 126,
-        "index": 26
+        "order": 138,
+        "index": 38
       },
       "bright": {
         "type": "slider",
@@ -493,8 +715,8 @@
         "max": 40,
         "step": 5,
         "fraction": false,
-        "order": 127,
-        "index": 27
+        "order": 139,
+        "index": 39
       },
       "shadows": {
         "type": "slider",
@@ -504,8 +726,8 @@
         "max": 60,
         "step": 5,
         "fraction": false,
-        "order": 128,
-        "index": 28
+        "order": 140,
+        "index": 40
       },
       "coverage": {
         "type": "slider",
@@ -515,8 +737,8 @@
         "max": 100,
         "step": 5,
         "fraction": false,
-        "order": 129,
-        "index": 29
+        "order": 141,
+        "index": 41
       },
       "backdrop": {
         "type": "slider",
@@ -526,8 +748,8 @@
         "max": 100,
         "step": 5,
         "fraction": false,
-        "order": 130,
-        "index": 30
+        "order": 142,
+        "index": 42
       },
       "glow": {
         "type": "slider",
@@ -537,8 +759,8 @@
         "max": 120,
         "step": 5,
         "fraction": false,
-        "order": 131,
-        "index": 31
+        "order": 143,
+        "index": 43
       },
       "flicker": {
         "type": "slider",
@@ -548,8 +770,8 @@
         "max": 100,
         "step": 5,
         "fraction": false,
-        "order": 132,
-        "index": 32
+        "order": 144,
+        "index": 44
       },
       "light": {
         "type": "slider",
@@ -559,22 +781,22 @@
         "max": 100,
         "step": 5,
         "fraction": false,
-        "order": 133,
-        "index": 33
+        "order": 145,
+        "index": 45
       },
-      "e2": {
+      "e3": {
         "type": "groupend",
         "text": "",
         "value": "",
-        "order": 134,
-        "index": 34
+        "order": 146,
+        "index": 46
       },
-      "g3": {
+      "g4": {
         "type": "group",
         "text": "Iris",
         "value": "",
-        "order": 135,
-        "index": 35
+        "order": 147,
+        "index": 47
       },
       "iris_style": {
         "type": "combo",
@@ -598,8 +820,8 @@
             "value": "3"
           }
         ],
-        "order": 136,
-        "index": 36
+        "order": 148,
+        "index": 48
       },
       "iris_pupil": {
         "type": "combo",
@@ -627,8 +849,8 @@
             "value": "4"
           }
         ],
-        "order": 137,
-        "index": 37
+        "order": 149,
+        "index": 49
       },
       "iris_size": {
         "type": "slider",
@@ -638,8 +860,8 @@
         "max": 150,
         "step": 5,
         "fraction": false,
-        "order": 138,
-        "index": 38
+        "order": 150,
+        "index": 50
       },
       "iris_detail": {
         "type": "slider",
@@ -649,8 +871,8 @@
         "max": 200,
         "step": 10,
         "fraction": false,
-        "order": 139,
-        "index": 39
+        "order": 151,
+        "index": 51
       },
       "iris_tone": {
         "type": "slider",
@@ -660,8 +882,8 @@
         "max": 100,
         "step": 5,
         "fraction": false,
-        "order": 140,
-        "index": 40
+        "order": 152,
+        "index": 52
       },
       "iris_color": {
         "type": "combo",
@@ -701,29 +923,29 @@
             "value": "7"
           }
         ],
-        "order": 141,
-        "index": 41
+        "order": 153,
+        "index": 53
       },
       "iris_on": {
         "type": "bool",
         "text": "Include when clicking through",
         "value": true,
-        "order": 142,
-        "index": 42
+        "order": 154,
+        "index": 54
       },
-      "e3": {
+      "e4": {
         "type": "groupend",
         "text": "",
         "value": "",
-        "order": 143,
-        "index": 43
+        "order": 155,
+        "index": 55
       },
-      "g4": {
+      "g5": {
         "type": "group",
         "text": "Dial",
         "value": "",
-        "order": 144,
-        "index": 44
+        "order": 156,
+        "index": 56
       },
       "dial_style": {
         "type": "combo",
@@ -747,8 +969,8 @@
             "value": "3"
           }
         ],
-        "order": 145,
-        "index": 45
+        "order": 157,
+        "index": 57
       },
       "dial_sec": {
         "type": "combo",
@@ -768,15 +990,15 @@
             "value": "2"
           }
         ],
-        "order": 146,
-        "index": 46
+        "order": 158,
+        "index": 58
       },
       "dial_24": {
         "type": "bool",
         "text": "24-hour time (Digital)",
         "value": true,
-        "order": 147,
-        "index": 47
+        "order": 159,
+        "index": 59
       },
       "dial_width": {
         "type": "slider",
@@ -786,8 +1008,8 @@
         "max": 160,
         "step": 10,
         "fraction": false,
-        "order": 148,
-        "index": 48
+        "order": 160,
+        "index": 60
       },
       "dial_glow": {
         "type": "slider",
@@ -797,8 +1019,8 @@
         "max": 150,
         "step": 10,
         "fraction": false,
-        "order": 149,
-        "index": 49
+        "order": 161,
+        "index": 61
       },
       "dial_color": {
         "type": "combo",
@@ -838,29 +1060,29 @@
             "value": "7"
           }
         ],
-        "order": 150,
-        "index": 50
+        "order": 162,
+        "index": 62
       },
       "dial_on": {
         "type": "bool",
         "text": "Include when clicking through",
         "value": true,
-        "order": 151,
-        "index": 51
+        "order": 163,
+        "index": 63
       },
-      "e4": {
+      "e5": {
         "type": "groupend",
         "text": "",
         "value": "",
-        "order": 152,
-        "index": 52
+        "order": 164,
+        "index": 64
       },
-      "g5": {
+      "g6": {
         "type": "group",
         "text": "Circuit",
         "value": "",
-        "order": 153,
-        "index": 53
+        "order": 165,
+        "index": 65
       },
       "chip_style": {
         "type": "combo",
@@ -884,8 +1106,8 @@
             "value": "3"
           }
         ],
-        "order": 154,
-        "index": 54
+        "order": 166,
+        "index": 66
       },
       "chip_detail": {
         "type": "slider",
@@ -895,8 +1117,8 @@
         "max": 180,
         "step": 10,
         "fraction": false,
-        "order": 155,
-        "index": 55
+        "order": 167,
+        "index": 67
       },
       "chip_core": {
         "type": "slider",
@@ -906,8 +1128,8 @@
         "max": 150,
         "step": 5,
         "fraction": false,
-        "order": 156,
-        "index": 56
+        "order": 168,
+        "index": 68
       },
       "chip_speed": {
         "type": "slider",
@@ -917,8 +1139,8 @@
         "max": 300,
         "step": 10,
         "fraction": false,
-        "order": 157,
-        "index": 57
+        "order": 169,
+        "index": 69
       },
       "chip_color": {
         "type": "combo",
@@ -958,29 +1180,29 @@
             "value": "7"
           }
         ],
-        "order": 158,
-        "index": 58
+        "order": 170,
+        "index": 70
       },
       "chip_on": {
         "type": "bool",
         "text": "Include when clicking through",
         "value": true,
-        "order": 159,
-        "index": 59
+        "order": 171,
+        "index": 71
       },
-      "e5": {
+      "e6": {
         "type": "groupend",
         "text": "",
         "value": "",
-        "order": 160,
-        "index": 60
+        "order": 172,
+        "index": 72
       },
-      "g6": {
+      "g7": {
         "type": "group",
         "text": "Galaxy",
         "value": "",
-        "order": 161,
-        "index": 61
+        "order": 173,
+        "index": 73
       },
       "gal_style": {
         "type": "combo",
@@ -1004,8 +1226,8 @@
             "value": "3"
           }
         ],
-        "order": 162,
-        "index": 62
+        "order": 174,
+        "index": 74
       },
       "gal_arms": {
         "type": "slider",
@@ -1015,8 +1237,8 @@
         "max": 6,
         "step": 1,
         "fraction": false,
-        "order": 163,
-        "index": 63
+        "order": 175,
+        "index": 75
       },
       "gal_twist": {
         "type": "slider",
@@ -1026,8 +1248,8 @@
         "max": 200,
         "step": 10,
         "fraction": false,
-        "order": 164,
-        "index": 64
+        "order": 176,
+        "index": 76
       },
       "gal_tilt": {
         "type": "slider",
@@ -1037,8 +1259,8 @@
         "max": 100,
         "step": 5,
         "fraction": false,
-        "order": 165,
-        "index": 65
+        "order": 177,
+        "index": 77
       },
       "gal_speed": {
         "type": "slider",
@@ -1048,8 +1270,8 @@
         "max": 300,
         "step": 10,
         "fraction": false,
-        "order": 166,
-        "index": 66
+        "order": 178,
+        "index": 78
       },
       "gal_color": {
         "type": "combo",
@@ -1089,29 +1311,29 @@
             "value": "7"
           }
         ],
-        "order": 167,
-        "index": 67
+        "order": 179,
+        "index": 79
       },
       "gal_on": {
         "type": "bool",
         "text": "Include when clicking through",
         "value": true,
-        "order": 168,
-        "index": 68
+        "order": 180,
+        "index": 80
       },
-      "e6": {
+      "e7": {
         "type": "groupend",
         "text": "",
         "value": "",
-        "order": 169,
-        "index": 69
+        "order": 181,
+        "index": 81
       },
-      "g7": {
+      "g8": {
         "type": "group",
         "text": "Event horizon",
         "value": "",
-        "order": 170,
-        "index": 70
+        "order": 182,
+        "index": 82
       },
       "hole_style": {
         "type": "combo",
@@ -1135,8 +1357,8 @@
             "value": "3"
           }
         ],
-        "order": 171,
-        "index": 71
+        "order": 183,
+        "index": 83
       },
       "hole_size": {
         "type": "slider",
@@ -1146,8 +1368,8 @@
         "max": 150,
         "step": 5,
         "fraction": false,
-        "order": 172,
-        "index": 72
+        "order": 184,
+        "index": 84
       },
       "hole_angle": {
         "type": "slider",
@@ -1157,8 +1379,8 @@
         "max": 90,
         "step": 5,
         "fraction": false,
-        "order": 173,
-        "index": 73
+        "order": 185,
+        "index": 85
       },
       "hole_speed": {
         "type": "slider",
@@ -1168,8 +1390,8 @@
         "max": 300,
         "step": 10,
         "fraction": false,
-        "order": 174,
-        "index": 74
+        "order": 186,
+        "index": 86
       },
       "hole_color": {
         "type": "combo",
@@ -1209,29 +1431,29 @@
             "value": "7"
           }
         ],
-        "order": 175,
-        "index": 75
+        "order": 187,
+        "index": 87
       },
       "hole_on": {
         "type": "bool",
         "text": "Include when clicking through",
         "value": true,
-        "order": 176,
-        "index": 76
+        "order": 188,
+        "index": 88
       },
-      "e7": {
+      "e8": {
         "type": "groupend",
         "text": "",
         "value": "",
-        "order": 177,
-        "index": 77
+        "order": 189,
+        "index": 89
       },
-      "g8": {
+      "g9": {
         "type": "group",
-        "text": "Eye and background",
+        "text": "Eye",
         "value": "",
-        "order": 178,
-        "index": 78
+        "order": 190,
+        "index": 90
       },
       "scale": {
         "type": "slider",
@@ -1241,8 +1463,8 @@
         "max": 200,
         "step": 5,
         "fraction": false,
-        "order": 179,
-        "index": 79
+        "order": 191,
+        "index": 91
       },
       "pos": {
         "type": "slider",
@@ -1252,8 +1474,8 @@
         "max": 40,
         "step": 2,
         "fraction": false,
-        "order": 180,
-        "index": 80
+        "order": 192,
+        "index": 92
       },
       "tracking": {
         "type": "slider",
@@ -1263,8 +1485,8 @@
         "max": 200,
         "step": 5,
         "fraction": false,
-        "order": 181,
-        "index": 81
+        "order": 193,
+        "index": 93
       },
       "glitch": {
         "type": "slider",
@@ -1274,8 +1496,8 @@
         "max": 150,
         "step": 5,
         "fraction": false,
-        "order": 182,
-        "index": 82
+        "order": 194,
+        "index": 94
       },
       "dust": {
         "type": "slider",
@@ -1285,144 +1507,50 @@
         "max": 100,
         "step": 5,
         "fraction": false,
-        "order": 183,
-        "index": 83
-      },
-      "noise": {
-        "type": "slider",
-        "text": "Background characters (%)",
-        "value": 40,
-        "min": 0,
-        "max": 100,
-        "step": 5,
-        "fraction": false,
-        "order": 184,
-        "index": 84
+        "order": 195,
+        "index": 95
       },
       "lashes": {
         "type": "bool",
         "text": "Eyelashes",
         "value": true,
-        "order": 185,
-        "index": 85
+        "order": 196,
+        "index": 96
       },
       "squint": {
         "type": "bool",
         "text": "Squint when hovered",
         "value": true,
-        "order": 186,
-        "index": 86
-      },
-      "bg_style": {
-        "type": "combo",
-        "text": "Background",
-        "value": "0",
-        "options": [
-          {
-            "label": "Rain",
-            "value": "0"
-          },
-          {
-            "label": "Code",
-            "value": "1"
-          },
-          {
-            "label": "Web",
-            "value": "2"
-          },
-          {
-            "label": "Waves",
-            "value": "3"
-          },
-          {
-            "label": "Waterfall",
-            "value": "4"
-          }
-        ],
-        "order": 187,
-        "index": 87
-      },
-      "cursor_fx": {
-        "type": "combo",
-        "text": "Cursor effect",
-        "value": "0",
-        "options": [
-          {
-            "label": "Glow",
-            "value": "0"
-          },
-          {
-            "label": "Lightning",
-            "value": "1"
-          },
-          {
-            "label": "Gravity",
-            "value": "2"
-          },
-          {
-            "label": "Wind",
-            "value": "3"
-          },
-          {
-            "label": "Parting",
-            "value": "4"
-          }
-        ],
-        "order": 188,
-        "index": 88
-      },
-      "companion": {
-        "type": "combo",
-        "text": "Companion",
-        "value": "0",
-        "options": [
-          {
-            "label": "None",
-            "value": "0"
-          },
-          {
-            "label": "Dragon",
-            "value": "1"
-          },
-          {
-            "label": "Spider",
-            "value": "2"
-          },
-          {
-            "label": "Fireflies",
-            "value": "3"
-          }
-        ],
-        "order": 189,
-        "index": 89
-      },
-      "e8": {
-        "type": "groupend",
-        "text": "",
-        "value": "",
-        "order": 190,
-        "index": 90
-      },
-      "g9": {
-        "type": "group",
-        "text": "Settings code",
-        "value": "",
-        "order": 191,
-        "index": 91
-      },
-      "code": {
-        "type": "textinput",
-        "text": "Paste a code from Vigil's Copy code button",
-        "value": "",
-        "order": 192,
-        "index": 92
+        "order": 197,
+        "index": 97
       },
       "e9": {
         "type": "groupend",
         "text": "",
         "value": "",
-        "order": 193,
-        "index": 93
+        "order": 198,
+        "index": 98
+      },
+      "g10": {
+        "type": "group",
+        "text": "Settings code",
+        "value": "",
+        "order": 199,
+        "index": 99
+      },
+      "code": {
+        "type": "textinput",
+        "text": "Paste a code from Vigil's Copy code button",
+        "value": "",
+        "order": 200,
+        "index": 100
+      },
+      "e10": {
+        "type": "groupend",
+        "text": "",
+        "value": "",
+        "order": 201,
+        "index": 101
       }
     }
   },
@@ -1433,5 +1561,5 @@
   "title": "Vigil",
   "type": "web",
   "visibility": "private",
-  "description": "An interactive ASCII eye with five forms, 20 styles, 10 looks and full customisation."
+  "description": "An interactive ASCII eye with five forms, 20 styles and 10 looks, and seven living worlds that react to you. Everything can be customised."
 }

@@ -137,6 +137,8 @@ struct Painter {
         glUniform3f(P.u(p, "uA"), e.col[0], e.col[1], e.col[2]); glUniform3f(P.u(p, "uB"), e.col[3], e.col[4], e.col[5]); glUniform3f(P.u(p, "uW"), e.col[6], e.col[7], e.col[8]);
         float q[16]; for (int i = 0; i < 4; i++) { q[i * 4] = e.shocks[i].x; q[i * 4 + 1] = e.shocks[i].y; q[i * 4 + 2] = float(e.now - e.shocks[i].at); q[i * 4 + 3] = e.shocks[i].on; } glUniform4fv(P.u(p, "uShock"), 4, q);
         i1(p, "uBgStyle", S.i("bg_style")); i1(p, "uCursorFx", S.i("cursor_fx")); i1(p, "uCompanion", S.i("companion"));
+        glUniform4f(P.u(p, "uWorld"), e.wu, e.ex, e.ey, 0); f1(p, "uEye", e.eyeOn); f1(p, "uOwn", S.i("world") && S.i("world_col")); f1(p, "uAct", e.light); f1(p, "uWt", (float)std::fmod(e.wc, 3600)); f1(p, "uDet", S.f("world_detail") / 100);
+        float hd[24]; for (int i = 0; i < 3; i++) { auto& u = e.puffs[i]; const float v[8] = {e.heads[i][0] * e.ex, e.heads[i][1] * e.ey, e.heads[i][2], u.grow, u.dx, u.dy, u.age, 0}; for (int k = 0; k < 4; k++) { hd[i * 4 + k] = v[k]; hd[12 + i * 4 + k] = v[4 + k]; } } glUniform4fv(P.u(p, "uHead"), 6, hd);
         f2(p, "uViewOff", viewOffX, viewOffY); f1(p, "uViewScale", viewScale);
         float sp[64]; for (int i = 0; i < 16; i++) { sp[i * 4] = e.spine[i].x; sp[i * 4 + 1] = e.spine[i].y; sp[i * 4 + 2] = e.spine[i].z; sp[i * 4 + 3] = e.spine[i].w; } glUniform4fv(P.u(p, "uSpine"), 16, sp);
         float tr[32]; for (int i = 0; i < 8; i++) { tr[i * 4] = e.trail[i].x; tr[i * 4 + 1] = e.trail[i].y; tr[i * 4 + 2] = e.trail[i].age; tr[i * 4 + 3] = e.trail[i].on; } glUniform4fv(P.u(p, "uTrail"), 8, tr);

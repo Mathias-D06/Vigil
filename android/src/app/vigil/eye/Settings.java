@@ -8,8 +8,8 @@ import java.io.*;
 final class Settings {
     static final String FILE = "vigil", KEY = "settings", CLEAR = "clear", STAMP = "stamp";
     private static JSONObject tables;
-    final JSONObject def, lim, look, level[] = new JSONObject[5];
-    final JSONArray sets, themes, fps, keys;
+    final JSONObject def, lim, look, walk, level[] = new JSONObject[5];
+    final JSONArray sets, themes, fps, keys, heads;
     private final JSONObject user;
     final float[][] col = new float[7][9];
     int autoLevel = 3;
@@ -32,7 +32,7 @@ final class Settings {
     Settings(JSONObject t, String json) {
         JSONObject u; try { u = new JSONObject(json); } catch (JSONException e) { u = new JSONObject(); }
         user = u; def = t.optJSONObject("def"); lim = t.optJSONObject("lim"); sets = t.optJSONArray("sets"); themes = t.optJSONArray("themes");
-        fps = t.optJSONArray("fps"); keys = t.optJSONArray("keys");
+        fps = t.optJSONArray("fps"); keys = t.optJSONArray("keys"); heads = t.optJSONArray("heads"); walk = t.optJSONObject("walk");
         look = t.optJSONArray("looks").optJSONObject(i("look"));
         for (int n = 1; n < 5; n++) level[n] = t.optJSONArray("levels").optJSONObject(n);
         for (int n = 0; n < 7; n++) {

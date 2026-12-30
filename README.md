@@ -25,15 +25,16 @@ A design made in one version can be copied to the others as a short code.
 - 5 eyes with 4 styles each, and 5 pupil shapes
 - 12 character sets, including braille, katakana and your own words
 - 10 ready-made looks, such as an old terminal, print dots, a thermal camera and a blueprint
-- 5 backgrounds, 5 cursor effects and 3 companions: a dragon, a spider and fireflies (not on Android)
-- 6 Living worlds that set all of those at once, and one eye stretched over several displays (Windows app only)
+- 7 living worlds that fill the screen and react to you: a dragon in falling code, a spider on its web, a galaxy, a lighthouse in a storm, a waterfall, dandelions and a scorpion. The eye steps aside for them, or you can keep it
+- The colours, size, speed and detail of a world, or your own mix of 8 backgrounds, 4 companions and 5 cursor effects
+- One eye or world stretched over several displays (Windows app only)
 - 6 colour themes, plus your own, and a separate theme for each eye if you like
 - Quality from Low to Ultra, or Auto, which adjusts to your graphics card
 - Frame rate limits from 30 to 240, or matched to your display
 
-![The Windows settings window, on the Look page](docs/settings.jpg)
+![The Windows settings window, on the World page, with the Storm Beacon lighthouse behind it](docs/settings.jpg)
 
-*The settings window. The frame rate shown is sample data.*
+*The settings window, with the Storm Beacon world.*
 
 ## Download
 
@@ -57,13 +58,13 @@ Open `web/index.html` in a browser and press Customise. Nothing needs installing
 
 Each frame takes four passes on the graphics card:
 
-1. **Scene:** the eye is drawn at low resolution, with a few samples for each character.
+1. **Scene:** the eye or the living world is drawn at low resolution, with a few samples for each character.
 2. **Characters:** each cell picks the character whose shape and brightness fit best, and avoids switching when two are close, so the picture doesn't flicker.
 3. **Glow:** bright areas are blurred in steps and added back.
 4. **Finish:** characters are drawn at full resolution, then the screen effects go on top.
 
 The Windows app sits behind the icons, and it stops drawing when a window covers it, the PC is locked or the display is off.
-The Android version uses an earlier two-pass renderer.
+The Android app draws the same four passes.
 
 ## Tests
 
@@ -73,6 +74,7 @@ The Android version uses an earlier two-pass renderer.
 | `python3 windows/tests/ui_test.py` | The Windows settings window |
 | `windows/tests/eye_test.cpp` | Days of running, odd settings, switched-off eyes |
 | `windows/tests/*.sh` | The real exe under Wine |
+| `bash android/tests/run.sh` | The Android app's behaviour and drawing, on Linux or WSL without a phone |
 
 The Python tests need Playwright with Chromium. [`windows/tests/ui-scenarios.md`](windows/tests/ui-scenarios.md) lists every layer.
 

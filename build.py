@@ -20,7 +20,7 @@ for gi,(g,items) in enumerate(SC):
         else: liv[k]=dict(type='checkbox',value=v,text=t); add(k,dict(type='bool',text=t,value=v))
     add(f'e{gi}',dict(type='groupend',text='',value=''))
 w=lambda f,d:open('wallpaper/'+f,'w',encoding='utf-8',newline='\n').write(json.dumps(d,indent=2) if not isinstance(d,str) else d)
-desc='An interactive ASCII eye with five forms, 20 styles, 10 looks and full customisation.'
+desc='An interactive ASCII eye with five forms, 20 styles and 10 looks, and seven living worlds that react to you. Everything can be customised.'
 w('LivelyProperties.json',liv)
 w('LivelyInfo.json',dict(AppVersion='2.0.0.0',Title='Vigil',Thumbnail='preview.jpg',Preview='preview.jpg',Desc=desc,Author='',License='',Contact='',Type=1,FileName='index.html',Arguments='',IsAbsolutePath=False))
 w('project.json',dict(file='index.html',general=dict(properties=we),preview='preview.jpg',tags=['Abstract'],title='Vigil',type='web',visibility='private',description=desc))
@@ -58,11 +58,16 @@ Pick a ready-made look, or choose "Use the settings below" and set the character
 finish, contrast, shimmer and cursor light yourself. If you change one of those
 while a look is on, your change wins until the wallpaper restarts.
 
-BACKGROUND, CURSOR EFFECT AND COMPANION
-Background      Rain, Code, Web, Waves, Waterfall
+LIVING WORLDS
+Emerald Dragon, Crimson Web, Gravity Nebula, Storm Beacon, Parting Falls,
+Dandelion Field and Night Scorpion are full scenes that react to the cursor and to
+clicks. The eye steps aside for them: tick "Show the eye in living worlds" to keep it.
+Change any part of a world with the settings under it. The background, companion,
+cursor effect, colour theme and look come from the world again when the wallpaper
+restarts; colours, size, speed, detail and the eye keep your choice.
+Background      Rain, Code, Web, Lighthouse, Waterfall, Galaxy, Dandelions, Desert
+Companion       None, Dragon, Spider, Fireflies, Scorpion
 Cursor effect   Glow, Lightning, Gravity, Wind, Parting
-Companion       None, Dragon, Spider, Fireflies
-"Background characters" sets how strong the background is.
 
 GRAPHICS
 Auto watches your frame rate and picks Low, Medium, High or Ultra by itself.
@@ -80,10 +85,12 @@ Hover over the eye   it squints and speeds up
 Top-right corner     it looks up and blinks
 3 quick clicks       glitch storm
 ''')
-s=open('wallpaper/index.html').read()
-s=s.replace('<title>Vigil</title>','<title>Vigil</title>\n<meta name="claude:search" content="Vigil, an interactive ASCII art eye drawn in WebGL as a live wallpaper demo. The eye follows the cursor or finger, blinks, squints and changes between five forms on tap: iris, clock dial, circuit, galaxy and event horizon. A Customise panel gives each form four styles, its own sliders and its own colours, and a Look tab switches between ASCII, braille, halftone, CRT, glass and blueprint rendering. Dark background.">')
-s=s.replace('</body>',open('web/panel.html').read().replace('/*SCHEMA*/',json.dumps(ALL)))
-os.makedirs('web',exist_ok=True);open('web/index.html','w').write(s)
-open('wallpaper/Vigil Configurator.html','w').write(s)
+P=open('web/panel.html',encoding='utf-8').read().replace('/*SCHEMA*/',json.dumps(ALL))
+s=open('wallpaper/index.html',encoding='utf-8').read()
+open('android/assets/index.html','w',encoding='utf-8',newline='\n').write(s.replace('</body>',P)) # the phone app shows the same page
+s=s.replace('<title>Vigil</title>','<title>Vigil</title>\n<meta name="claude:search" content="Vigil, an interactive ASCII art eye drawn in WebGL as a live wallpaper demo. The eye follows the cursor or finger, blinks, squints and changes between five forms on tap: iris, clock dial, circuit, galaxy and event horizon. A Customise panel gives each form four styles, its own sliders and its own colours, and a Look tab switches between ASCII, braille, halftone, CRT, glass and blueprint rendering. Seven living worlds fill the screen: a dragon, a spider on its web, a galaxy, a lighthouse in a storm, a waterfall, dandelions and a scorpion. Dark background.">')
+s=s.replace('</body>',P)
+os.makedirs('web',exist_ok=True);open('web/index.html','w',encoding='utf-8').write(s)
+open('wallpaper/Vigil Configurator.html','w',encoding='utf-8').write(s)
 with zipfile.ZipFile('out/Vigil.zip','w',zipfile.ZIP_DEFLATED) as z:
     for f in sorted(os.listdir('wallpaper')):z.write('wallpaper/'+f,f)

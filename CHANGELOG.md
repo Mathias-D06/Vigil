@@ -4,13 +4,12 @@
 
 The first public version.
 
-- 5 backgrounds: rain, code, a web, waves and a waterfall
-- 5 cursor effects: glow, lightning, gravity, wind and parting
-- 3 companions that live around the eye: a dragon, a spider and fireflies
-- 6 Living worlds in the Windows settings window, each setting a background, cursor effect, companion and colours together
-- Span across displays (Windows): one eye stretched over all your displays
-
-The Android app keeps its earlier renderer, so it has the fixes below but not these additions.
+- 7 living worlds that fill the screen: Emerald Dragon, Crimson Web, Gravity Nebula, Storm Beacon, Parting Falls, Dandelion Field and Night Scorpion. They follow your cursor and answer clicks
+- A switch to show the eye in a living world or put it away
+- World colours, size, speed and detail, or your own mix of 8 backgrounds, 4 companions and 5 cursor effects
+- A World page in the Windows settings window, and a World tab on the web page and in the Android app
+- The Android app now draws with the same renderer as the other versions, so it has all of this too
+- Span across displays (Windows): one eye or world stretched over all your displays
 
 ## 1.0.1 (29 December 2026)
 

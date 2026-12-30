@@ -6,21 +6,23 @@ An eye drawn in text characters, as a live wallpaper for Windows, Android, Livel
 
 | Part | Edit this | Built from it, never edit by hand |
 |---|---|---|
-| Drawing engine and wallpaper | `wallpaper/index.html` | `windows/assets/*.glsl`, `windows/assets/tables.json` |
+| Drawing engine and wallpaper | `wallpaper/index.html` | `*.glsl` and `tables.json` in `windows/assets/` and `android/assets/` |
 | Settings list | `schema.json` | `wallpaper/LivelyProperties.json`, `wallpaper/project.json` |
-| Web page | `web/panel.html` | `web/index.html` |
+| Web page and the phone's settings page | `web/panel.html` | `web/index.html`, `android/assets/index.html` |
 | Windows settings window | `windows/ui.src.html` | `windows/assets/ui.html` |
 | Windows app | `windows/src/` | `windows/out/Vigil.exe` |
-| Android app | `android/src/`, `android/assets/` | `android/out/Vigil.apk` |
+| Android app | `android/src/` | `android/out/Vigil.apk` |
 
-The eye's behaviour is written three times: in `wallpaper/index.html` (JavaScript), `windows/src/eye.hpp` (C++) and `android/src/app/vigil/eye/Eye.java`. Change all three together. Android has its own older shaders, so new effects from the main engine don't carry over to it.
+The eye's behaviour is written three times: in `wallpaper/index.html` (JavaScript), `windows/src/eye.hpp` (C++) and `android/src/app/vigil/eye/Eye.java`. Change all three together. The shaders are shared, so a new uniform also has to be set in `windows/src/painter.hpp` and `Painter.java`.
+
+The scene shader is too big to build in one go in a Windows browser (over 20 seconds, with the page blank). The page and the Android app build it for one mix at a time with `#define BG`, `COMP`, `CFX` and `EYE`, so use those names in the shader and not `uBgStyle`, `uCompanion`, `uCursorFx` and `uEye`.
 
 ## After a change
 
 | Changed | Run, in this order |
 |---|---|
-| `wallpaper/index.html` or `schema.json` | `python3 build.py`, `python3 windows/export.py`, `python3 windows/ui_build.py`, `bash windows/build.sh` |
-| `web/panel.html` | `python3 build.py` |
+| `wallpaper/index.html` or `schema.json` | `python3 build.py`, `python3 windows/export.py`, `python3 windows/ui_build.py`, `bash windows/build.sh`, `bash android/build.sh` |
+| `web/panel.html` | `python3 build.py`, `bash android/build.sh` |
 | `windows/ui.src.html` | `python3 windows/ui_build.py`, `bash windows/build.sh` |
 | `windows/src/` | `bash windows/build.sh` |
 | `android/` | `bash android/build.sh` |
@@ -32,9 +34,12 @@ The two `build.sh` scripts need Linux or WSL. What to install is in `windows/REA
 - Engine, web page and settings: `python3 tests/test_fixes.py`, `tests/test_wallpaper.py`, `tests/test_graphics.py`
 - Windows settings window: `python3 windows/tests/ui_test.py`
 - Eye behaviour: `windows/tests/eye_test.cpp`, with the command on its first line
+- Android behaviour and drawing, without a phone: `bash android/tests/run.sh`
 - The real exe under Wine: `windows/tests/*.sh`
 - The real exe on Windows: `powershell -ExecutionPolicy Bypass -File windows/neon/neon.ps1 -SkipReview -Vigil <path to Vigil.exe>` opens 16 small windows and saves a picture and log of each
 - Clicking through the app: `windows/tests/ui-scenarios.md`, including what never to press
+
+The Python tests draw in software, so they can't show a slow shader build. After changing the scene shader, open the settings window in the real exe with an empty browser cache.
 
 Read the output of the Python tests, not only the exit code: some print results for you to judge.
 

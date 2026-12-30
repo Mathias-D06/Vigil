@@ -35,11 +35,16 @@ Pick a ready-made look, or choose "Use the settings below" and set the character
 finish, contrast, shimmer and cursor light yourself. If you change one of those
 while a look is on, your change wins until the wallpaper restarts.
 
-BACKGROUND, CURSOR EFFECT AND COMPANION
-Background      Rain, Code, Web, Waves, Waterfall
+LIVING WORLDS
+Emerald Dragon, Crimson Web, Gravity Nebula, Storm Beacon, Parting Falls,
+Dandelion Field and Night Scorpion are full scenes that react to the cursor and to
+clicks. The eye steps aside for them: tick "Show the eye in living worlds" to keep it.
+Change any part of a world with the settings under it. The background, companion,
+cursor effect, colour theme and look come from the world again when the wallpaper
+restarts; colours, size, speed, detail and the eye keep your choice.
+Background      Rain, Code, Web, Lighthouse, Waterfall, Galaxy, Dandelions, Desert
+Companion       None, Dragon, Spider, Fireflies, Scorpion
 Cursor effect   Glow, Lightning, Gravity, Wind, Parting
-Companion       None, Dragon, Spider, Fireflies
-"Background characters" sets how strong the background is.
 
 GRAPHICS
 Auto watches your frame rate and picks Low, Medium, High or Ultra by itself.

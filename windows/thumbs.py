@@ -24,10 +24,15 @@ with sync_playwright() as p:
         im=shot(f"V.set('theme',5);V.set('gfx',3);V.set('dust',0);V.set('look',{l});V.form(0);",.62,.35); im=im.crop((730,300,1090,525)).resize((288,180),Image.LANCZOS)
         if l in(8,9,10): im=shot(f"V.set('theme',3);V.set('gfx',3);V.set('dust',0);V.set('look',{l});V.form(0);",.62,.35).crop((730,300,1090,525)).resize((288,180),Image.LANCZOS)
         out[f'l{l}']=web(im,80)
+    g.reload(); g.wait_for_timeout(200)
+    for w in range(8): # living worlds, in their own colours
+        d=g.evaluate("""w=>{const V=Vigil;V.set('gfx',4);V.set('theme',0);V.pickWorld(w);V.set('density',400);V.set('world_size',110);const q=V.spine,mid=()=>q.reduce((s,n)=>s+n.x/16,0),there=[()=>V.E.open>.95,()=>q[0].x>.5&&Math.abs(mid())<.2&&Math.abs(q[0].y)<.5,()=>Math.abs(q[0].x+.5)<.25&&Math.abs(q[0].y)<.35,,,,,()=>Math.abs(q[0].x+.1)<.25&&Math.abs(q[0].y)<.3][w];for(let i=0;i<420||there&&!there()&&i<9000;i++)V.update(1/60);for(let i=0;i<4;i++)V.draw();return document.getElementById('c').toDataURL('image/png')}""",w)
+        out[f'w{w}']=web(Image.open(io.BytesIO(base64.b64decode(d.split(',')[1]))).convert('RGB').crop((102,0,1498,900)).resize((288,186),Image.LANCZOS),82)
     b.close()
 json.dump(out,open('assets/thumbs.json','w'));print(len(out),sum(map(len,out.values()))//1024,'KB')
-W=Image.new('RGB',(4*200+300,5*200),(20,20,20))
+W=Image.new('RGB',(4*200+300,5*200+390),(20,20,20))
 for f in range(5):
     for v in range(4): W.paste(Image.open(io.BytesIO(base64.b64decode(out[f's{f}{v}'].split(',')[1]))),(v*200,f*200))
 for i in range(5): W.paste(Image.open(io.BytesIO(base64.b64decode(out[f'l{i+5}'].split(',')[1]))),(806,i*190))
+for i in range(8): W.paste(Image.open(io.BytesIO(base64.b64decode(out[f'w{i}'].split(',')[1]))),(i%4*275,1005+i//4*190))
 W.save('out/thumbs.png')

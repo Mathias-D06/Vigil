@@ -193,16 +193,17 @@ static void startWithWindows(bool on) {
     if (opt.test) { logf("test mode: start with Windows -> %d (not written)", on); return; } HKEY k; if (RegOpenKeyExW(HKEY_CURRENT_USER, RUN, 0, KEY_WRITE, &k)) return;
     if (on) { wchar_t p[MAX_PATH]; GetModuleFileNameW(nullptr, p, MAX_PATH); std::wstring v = L"\"" + std::wstring(p) + L"\" --background"; RegSetValueExW(k, APP, 0, REG_SZ, (const BYTE*)v.c_str(), (DWORD)(v.size() + 1) * 2); RegDeleteKeyValueW(HKEY_CURRENT_USER, APPROVED, APP); } else RegDeleteValueW(k, APP); RegCloseKey(k);
 }
+static bool eyeAway() { Settings s; s.load(tables, state); return s.i("world") && !s.on("eye_show"); } // a living world has the screen to itself
 static void surprise() { // a random form, style, colours and look
     static std::mt19937 r(opt.test ? 7 : GetTickCount()); auto n = [&](int k) { return (int)(r() % k); }; int f = n(5); std::string k = tables["keys"][f]; for (auto& l : tables["looks"]) if (l.is_object()) for (auto& e : l.items()) state.erase(e.key());
-    state[k + "_style"] = n(4); state[k + "_color"] = 1 + n(6); state.erase("look"); if (n(4)) for (auto& e : tables["looks"][1 + n((int)tables["looks"].size() - 1)].items()) state[e.key()] = e.value(); /* plain values, so the sliders still work */ if (f == 0) state["iris_pupil"] = n(5); if (f == 3) state["gal_arms"] = 2 + n(4); if (state.value("form", 0) > 0) state["form"] = f + 1; push(31); command(1000 + f);
+    state[k + "_style"] = n(4); state[k + "_color"] = 1 + n(6); state.erase("look"); if (n(4)) for (auto& e : tables["looks"][1 + n((int)tables["looks"].size() - 1)].items()) state[e.key()] = e.value(); /* plain values, so the sliders still work */ if (f == 0) state["iris_pupil"] = n(5); if (f == 3) state["gal_arms"] = 2 + n(4); if (state.value("form", 0) > 0) state["form"] = f + 1; if (eyeAway()) state["eye_show"] = true; push(31); command(1000 + f);
 }
 
 // ---------------------------------------------------------------- tray
 static NOTIFYICONDATAW tray;
 static void trayAdd() { tray = {}; tray.cbSize = sizeof tray; tray.hWnd = mainWnd; tray.uID = 1; tray.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP; tray.uCallbackMessage = WM_TRAY; tray.hIcon = LoadIconW(inst, MAKEINTRESOURCEW(1)); lstrcpyW(tray.szTip, L"Vigil"); Shell_NotifyIconW(NIM_ADD, &tray); }
 static void trayMenu() {
-    HMENU m = CreatePopupMenu(); AppendMenuW(m, 0, ID_OPEN, L"Open Vigil"); AppendMenuW(m, MF_SEPARATOR, 0, nullptr); AppendMenuW(m, 0, ID_NEXT, L"Next eye"); AppendMenuW(m, 0, ID_SURPRISE, L"Surprise me"); AppendMenuW(m, sh.paused ? MF_CHECKED : 0, ID_PAUSE, L"Pause");
+    HMENU m = CreatePopupMenu(); AppendMenuW(m, 0, ID_OPEN, L"Open Vigil"); AppendMenuW(m, MF_SEPARATOR, 0, nullptr); AppendMenuW(m, eyeAway() ? MF_GRAYED : 0, ID_NEXT, L"Next eye"); AppendMenuW(m, 0, ID_SURPRISE, L"Surprise me"); AppendMenuW(m, sh.paused ? MF_CHECKED : 0, ID_PAUSE, L"Pause");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr); AppendMenuW(m, startsWithWindows() ? MF_CHECKED : 0, ID_START, L"Start with Windows"); AppendMenuW(m, 0, ID_QUIT, L"Quit Vigil"); SetMenuDefaultItem(m, ID_OPEN, FALSE); POINT p; GetCursorPos(&p); SetForegroundWindow(mainWnd); TrackPopupMenu(m, TPM_RIGHTBUTTON, p.x, p.y, 0, mainWnd, nullptr); PostMessageW(mainWnd, WM_NULL, 0, 0); DestroyMenu(m);
 }
 

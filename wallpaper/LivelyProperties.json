@@ -58,6 +58,110 @@
   },
   "h1": {
     "type": "label",
+    "value": "LIVING WORLDS"
+  },
+  "world": {
+    "type": "dropdown",
+    "value": 0,
+    "text": "Living world",
+    "items": [
+      "Classic Vigil (just the eye)",
+      "Emerald Dragon",
+      "Crimson Web",
+      "Gravity Nebula",
+      "Storm Beacon",
+      "Parting Falls",
+      "Dandelion Field",
+      "Night Scorpion"
+    ]
+  },
+  "eye_show": {
+    "type": "checkbox",
+    "value": false,
+    "text": "Show the eye in living worlds"
+  },
+  "world_col": {
+    "type": "dropdown",
+    "value": 1,
+    "text": "World colours",
+    "items": [
+      "Your colour theme",
+      "The world's own"
+    ]
+  },
+  "world_size": {
+    "type": "slider",
+    "value": 100,
+    "text": "World size (%)",
+    "min": 50,
+    "max": 200,
+    "step": 5
+  },
+  "world_speed": {
+    "type": "slider",
+    "value": 100,
+    "text": "World speed (%)",
+    "min": 0,
+    "max": 300,
+    "step": 10
+  },
+  "world_detail": {
+    "type": "slider",
+    "value": 100,
+    "text": "World detail (%)",
+    "min": 50,
+    "max": 150,
+    "step": 10
+  },
+  "bg_style": {
+    "type": "dropdown",
+    "value": 0,
+    "text": "Background",
+    "items": [
+      "Rain",
+      "Code",
+      "Web",
+      "Lighthouse",
+      "Waterfall",
+      "Galaxy",
+      "Dandelions",
+      "Desert"
+    ]
+  },
+  "companion": {
+    "type": "dropdown",
+    "value": 0,
+    "text": "Companion",
+    "items": [
+      "None",
+      "Dragon",
+      "Spider",
+      "Fireflies",
+      "Scorpion"
+    ]
+  },
+  "cursor_fx": {
+    "type": "dropdown",
+    "value": 0,
+    "text": "Cursor effect",
+    "items": [
+      "Glow",
+      "Lightning",
+      "Gravity",
+      "Wind",
+      "Parting"
+    ]
+  },
+  "noise": {
+    "type": "slider",
+    "value": 40,
+    "text": "Background strength (%)",
+    "min": 0,
+    "max": 100,
+    "step": 5
+  },
+  "h2": {
+    "type": "label",
     "value": "GRAPHICS"
   },
   "gfx": {
@@ -134,7 +238,7 @@
     "value": false,
     "text": "Show FPS counter"
   },
-  "h2": {
+  "h3": {
     "type": "label",
     "value": "LOOK"
   },
@@ -274,7 +378,7 @@
     "max": 100,
     "step": 5
   },
-  "h3": {
+  "h4": {
     "type": "label",
     "value": "IRIS"
   },
@@ -345,7 +449,7 @@
     "value": true,
     "text": "Include when clicking through"
   },
-  "h4": {
+  "h5": {
     "type": "label",
     "value": "DIAL"
   },
@@ -411,7 +515,7 @@
     "value": true,
     "text": "Include when clicking through"
   },
-  "h5": {
+  "h6": {
     "type": "label",
     "value": "CIRCUIT"
   },
@@ -470,7 +574,7 @@
     "value": true,
     "text": "Include when clicking through"
   },
-  "h6": {
+  "h7": {
     "type": "label",
     "value": "GALAXY"
   },
@@ -537,7 +641,7 @@
     "value": true,
     "text": "Include when clicking through"
   },
-  "h7": {
+  "h8": {
     "type": "label",
     "value": "EVENT HORIZON"
   },
@@ -596,9 +700,9 @@
     "value": true,
     "text": "Include when clicking through"
   },
-  "h8": {
+  "h9": {
     "type": "label",
-    "value": "EYE AND BACKGROUND"
+    "value": "EYE"
   },
   "scale": {
     "type": "slider",
@@ -640,14 +744,6 @@
     "max": 100,
     "step": 5
   },
-  "noise": {
-    "type": "slider",
-    "value": 40,
-    "text": "Background characters (%)",
-    "min": 0,
-    "max": 100,
-    "step": 5
-  },
   "lashes": {
     "type": "checkbox",
     "value": true,
@@ -658,42 +754,7 @@
     "value": true,
     "text": "Squint when hovered"
   },
-  "bg_style": {
-    "type": "dropdown",
-    "value": 0,
-    "text": "Background",
-    "items": [
-      "Rain",
-      "Code",
-      "Web",
-      "Waves",
-      "Waterfall"
-    ]
-  },
-  "cursor_fx": {
-    "type": "dropdown",
-    "value": 0,
-    "text": "Cursor effect",
-    "items": [
-      "Glow",
-      "Lightning",
-      "Gravity",
-      "Wind",
-      "Parting"
-    ]
-  },
-  "companion": {
-    "type": "dropdown",
-    "value": 0,
-    "text": "Companion",
-    "items": [
-      "None",
-      "Dragon",
-      "Spider",
-      "Fireflies"
-    ]
-  },
-  "h9": {
+  "h10": {
     "type": "label",
     "value": "SETTINGS CODE"
   },

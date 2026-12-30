@@ -22,8 +22,17 @@ uniform float uViewScale;
 uniform vec4 uSpine[16];
 uniform vec4 uTrail[8];
 uniform vec4 uPart[24];
+uniform vec4 uHead[6];  // three dandelions: x, y, size, how grown; then which way the seeds were blown, and for how long
+uniform vec4 uWorld;    // a world unit in eye units, half the screen in world units
+uniform float uEye, uOwn, uAct, uWt, uDet; // eye drawn, scene's own colours, cursor in use, the worlds' clock, detail
 
 const float PI=3.14159265, TAU=6.2831853;
+#ifndef BG // the page builds one shader for each scene, as Windows browsers take very long over all of them at once. The apps build this one shader for everything
+#define BG uBgStyle
+#define COMP uCompanion
+#define CFX uCursorFx
+#define EYE (uEye>.5)
+#endif
 float h1(float n){return fract(sin(n*127.1)*43758.5453);}
 float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -254,176 +263,335 @@ vec3 fHole(vec2 u,float r,float a,vec2 par){
   return c+rim;
 }
 
-// ---- Living Worlds helpers (original designs)
+// ---- Living worlds (original designs). They are drawn in world units: 0,0 is the middle of the screen and its shorter half is 1, so every scene fills any screen
+float cq, nearC=9.;     // the width of a character, and the distance to the companion
+vec2 E2;                // half the screen
+vec2 toW(vec2 p){return (p-vec2(0,uPosY))/uWorld.x;}
+vec3 K(vec3 own,vec3 th){return mix(th,own,uOwn);}                       // the scene's own colour, or one from the theme
+float ln(float d,float w){return rstep(w+cq*.85,w*.45,d);}               // a line, never thinner than a character
 float bolt(vec2 p,vec2 a,vec2 b,float seed,float w){
   vec2 d=b-a; float len=length(d); if(len<.01)return 0.;
   vec2 t=d/len, n=vec2(-t.y,t.x), q0=a; float m=9.;
-  for(int i=1;i<=7;i++){
-    float f=float(i)/7.;
-    float j=i==7?0.:(h1(seed*13.7+float(i)*7.3)-.5)*.30*len*sin(f*PI);
+  for(int i=1;i<=9;i++){
+    float f=float(i)/9.;
+    float j=i==9?0.:(h1(seed*13.7+float(i)*7.3)-.5)*.26*len*sin(f*PI);
     vec2 q1=mix(a,b,f)+n*j;
     m=min(m,seg(p,q0,q1)); q0=q1;
   }
   return rstep(w*3.2,0.,m)*.55+rstep(w,0.,m);
 }
-vec3 codeBg(vec2 p,vec2 g){
-  float fade=smoothstep(.55,1.45,length(p*vec2(.78,1.18)));
+float burst(vec2 d,float age,float seed,float grav){ // drops thrown out of a splash
+  if(age>1.3||length(d)>1.1)return 0.; float s=0.;
+  for(int i=0;i<16;i++){float f=float(i),a=h1(seed+f*3.7)*TAU,v=.22+.62*h1(seed+f*9.1);
+    vec2 q=vec2(cos(a),sin(a)*.8+.35)*v*age-vec2(0,grav*age*age); s+=rstep(cq*1.5,cq*.4,length(d-q));}
+  return min(1.,s)*(1.-age/1.3);
+}
+float dendrite(vec2 d,float age,float seed){ // sparks that branch like nerves: the plane is folded, so each fold adds a fork
+  float r=length(d), life=2.8; if(age>life||r>.95)return 0.;
+  float a=at2(d.y,d.x)/TAU*6.+seed, id=floor(a), k=h1(mod(id,6.)*5.3+seed*17.), th=(fract(a)-.5-.35*(k-.5))*TAU/6.;
+  float x=r*cos(th), y=r*sin(th), len=(.45+.45*k)*min(1.,age*4.5), w=.011;
+  y+=.030*sin(x*17.+k*20.)*smoothstep(0.,.2,x)+.014*sin(x*43.+k*50.);
+  for(int i=0;i<3;i++){float at=.10+.14*float(i)+.10*h1(k*9.+float(i)),sl=.62-.12*float(i);
+    if(x>at){y=abs(y)-min(x-at,.20)*sl*.62; w*=.74;} y+=.010*sin(x*60.+float(i)*2.+k*9.);}
+  return rstep(w+cq*.9,w*.3,abs(y))*rstep(len,len*.75,x)*rstep(life,life*.45,age)+rstep(.06,0.,r)*rstep(1.2,0.,age);
+}
+
+vec3 codeBg(vec2 q,vec2 m,vec2 g){
   float col=floor(max(0.,g.x)/18.);
   float per=floor(220.+h1(col*3.7)*260.);
-  float row=float((int(floor(g.y*.5+uT*per/3600.))+int(per))%int(per));
-  float ln=h2(vec2(col,row));
+  int yy=max(0,int(g.y)+2*int(per))+int(floor(uWt*per*2./3600.)); float row=float((yy/2)%int(per));
+  float ln_=h2(vec2(col,row));
   float ind=floor(h1(col*9.1+row*2.3)*4.)*3.;
   float lx=float(int(max(0.,g.x))%18);
   float len=4.+floor(h1(col*5.3+row*1.7)*11.);
-  float on=step(ind,lx)*step(lx,ind+len)*step(.22,ln);
-  float gap=step(.28,h2(vec2(floor(g.x),row*1.3+col*7.)));
+  float on=step(ind,lx)*step(lx,ind+len)*step(.22,ln_)*float(1-(yy&1));
+  float gap=step(.16,h2(vec2(floor(g.x),row*1.3+col*7.)));
   float tok=h2(vec2(floor(lx/3.),row+col*13.));
-  float pv=fract(-row*.05+uT*floor(360.)/3600.+h1(col+5.)); pv=pv*pv; pv=pv*pv*pv;
-  vec3 tc=mix(uA*.48,uB*.95,step(.78,tok)+pv*.65);
-  float cur=step(abs(lx-(ind+len)),.9)*step(.5,fract(uT*1.6+col));
-  return (tc*on*gap*.55+uB*cur*.40)*(.55+.45*h2(g+vec2(row*3.1,col*7.3)))*fade;
+  float pv=fract(-row*.05+uWt*floor(360.)/3600.+h1(col+5.)); pv=pv*pv; pv=pv*pv*pv;
+  bool ice=COMP==4; float lit=exp(-max(0.,nearC)*4.2)*1.5*smoothstep(-.02,.09,nearC)+uAct*exp(-length(q-m)*4.5)*.8; // the code wakes up around the creature and the cursor
+  vec3 c1=K(ice?vec3(.13,.24,.95):vec3(.05,.72,.46),uA), c2=K(ice?vec3(.62,.78,1.):vec3(.66,1.,.80),uB);
+  float block=smoothstep(.38,.62,h2(vec2(col*3.1,floor(row/9.))));      // whole blocks are written, others left empty
+  vec3 tc=mix(c1*.48,c2*.95,min(1.,step(.78,tok)+pv*.65+lit*.5));
+  float cur=float(1-(yy&1))*step(abs(lx-(ind+len)),.9)*step(.5,fract(uWt*1.6+col));
+  return (tc*on*gap*(.40+.20*block+lit*.95)+c2*cur*(.22+.5*lit))*(EYE?1.:min(1.,.16+.84*block+lit*.6))*(.55+.45*h2(g+vec2(row*3.1,col*7.3)));
 }
-vec3 drawWeb(vec2 p,vec2 ms,float cw){
-  vec2 wp=p-vec2(0,.02);
-  vec2 md=wp-ms; float ml=length(md);
-  wp-=md*exp(-ml*ml*4.2)*.10*sin(uT*hr(1.4)+ml*4.)*clamp(uLight+.25,0.,1.);
-  float r=length(wp), a=at2(wp.y,wp.x);
-  float mask=smoothstep(.82,1.22,length(p*vec2(.90,1.12)));
-  float spokes=14., sa=a/TAU*spokes, sid=floor(sa+.5), af=abs(fract(sa+.5)-.5)/spokes*TAU*r;
-  float spk=rstep(cw*1.25,cw*.25,af);
-  float dro=.045*(1.-4.*sqr(fract(sa+.5)-.5));
-  float rg=r-dro*(.35+.55*min(1.,r*.55));
-  float ring=rstep(cw*1.20,cw*.25,abs(fract(rg*3.2)-.5)/3.2);
-  float node=rstep(cw*1.7,cw*.3,length(vec2(af,(fract(rg*3.2)-.5)/3.2)));
-  float shimmer=.65+.35*sin(uT*hr(.7)+sid*1.7+r*3.);
-  float dew=step(.82,h2(vec2(sid,floor(rg*3.2))))*node*(.5+.5*sin(uT*hr(2.5)+sid*5.));
-  return (uA*(spk*.58+ring*.46)*shimmer+uB*dew*.95)*mask;
+vec3 drawWeb(vec2 q,vec2 m){
+  vec2 w=q-vec2(.10*E2.x,.07*E2.y), d=q-m; float l=length(d);
+  w+=d*exp(-l*l*8.)*.50*uAct;                                            // the threads are drawn to the cursor
+  for(int i=0;i<4;i++){vec4 s=uShock[i];if(s.w<.5)continue;vec2 e=q-toW(s.xy);float r=length(e); // a touch sends a shiver through it
+    w+=e/max(r,.02)*sin(r*30.-s.z*15.)*exp(-r*1.8-s.z*1.9)*.030;}
+  w+=.007*vec2(sin(uWt*hr(1.1)+q.y*3.),cos(uWt*hr(.9)+q.x*3.));
+  float r=length(w), a=at2(w.y,w.x); a+=.09*sin(a*3.+1.)+.05*sin(a*5.+2.4);
+  float N=floor(18.*uDet+.5), s=a/TAU*N, f=fract(s+.5)-.5, id=mod(floor(s+.5)+N,N), sp=mod(floor(s)+N,N);
+  float af=abs(f)/N*TAU*r, spk=ln(af,.0018);
+  float sag=1.+.17*(1.-sqr(1.-2.*abs(f))), k=6.2*uDet, v=pow(r*sag,.80)*k, x=abs(fract(v)-.5)/(.8*k*pow(max(r,.05),-.2)*sag), n=floor(v);
+  float ring=ln(x,.0012)*step(.07,r)*step(.05,h2(vec2(sp,n)));
+  float hd=h2(vec2(id,n+3.)), dew=rstep(.0065+cq*1.1,cq*.25,length(vec2(af,x)))*step(.34,hd)*step(.10,r)*(.60+.40*sin(uWt*hr(1.+2.*hd)+hd*40.));
+  float hm=h2(vec2(floor(s*4.),n+9.)), bead=rstep(cq*1.2,cq*.2,length(vec2((fract(s*4.)-.5)/N/4.*TAU*r,x)))*step(.80,hm)*.55;
+  float lit=exp(-max(0.,nearC)*4.);
+  vec3 silk=mix(K(vec3(.50,.56,.68),mix(uA,uW,.35)),K(vec3(1.,.12,.24),uB),min(1.,lit*1.5));
+  float shine=.62+.38*sin(uWt*hr(.5)+id*1.7+r*2.5);
+  return silk*(spk*.52+ring*.38)*(shine+lit*1.2)+K(vec3(.94,.97,1.),uB)*(dew*1.15+bead);
 }
-vec3 drawWaves(vec2 p,vec2 ms,float cw){
-  vec3 c=vec3(0);
-  float sky=smoothstep(.12,.85,p.y);
-  float mist=smoothstep(.42,.80,n3(vec3(p.x*1.6-uT*.08,p.y*3.2,1.7),ivec3(288,4096,4096)))*sky*.22*smoothstep(.75,1.45,length(p*vec2(.72,1.10)));
-  c+=uA*mist;
-  float ba=.25*sin(uT*hr(.42))+.10;
-  vec2 bd=vec2(cos(ba),sin(ba)), q=vec2(abs(p.x),p.y-.04);
-  float proj=dot(q,bd), perp=abs(q.x*bd.y-q.y*bd.x);
-  float beam=rstep(.08+max(0.,proj)*.34,0.,perp)*step(0.,proj)*exp(-max(0.,proj)*.65);
-  c+=mix(uA,uB,.35)*beam*.18*smoothstep(.75,1.45,length(p*vec2(.72,1.10)));
-  for(int i=0;i<5;i++){
-    float fi=float(i), depth=fi/4., base=-.38-fi*.16, freq=1.6+fi*.35;
-    float spd=((i&1)==1?-1.:1.)*floor(360.+fi*115.)*TAU/3600.;
-    float y=base+.065*sin(p.x*freq+uT*spd+fi*2.1)+.03*sin(p.x*freq*2.3-uT*hr(spd*1.4)+fi*4.3);
-    float md=abs(p.x-ms.x);
-    y-=.05*exp(-md*md*5.)*clamp(1.-abs(ms.y-y)*1.8,0.,1.)*uLight;
-    float dy=p.y-y;
-    float crest=rstep(cw*1.4,0.,abs(dy));
-    float body=step(dy,0.)*exp(-max(0.,-dy)*(2.5+depth*1.2))*(.14+.12*depth);
-    float fd=floor(spd*2520.+.5); // cells of foam an hour
-    float foam=rstep(.022,0.,abs(dy))*step(.52,n3(vec3(p.x*5.+uT*fd/3600.,fi*3.,uT*.25),ivec3(abs(int(fd)),4096,900)));
-    c+=uA*(crest*.38+body)+uB*foam*.52;
+vec3 drawSea(vec2 q,vec2 m,vec2 g){
+  float T=uWt, y0=-.34*E2.y, lx=.50*E2.x; vec3 c=vec3(0);
+  vec3 blue=K(vec3(.14,.30,1.),uA), ice=K(vec3(.62,.88,1.),uB), gold=K(vec3(1.,.78,.34),mix(uB,uW,.4)), red=K(vec3(1.,.13,.22),uA), wht=K(vec3(.93,.95,1.),uW);
+  float k=floor(T/5.), t=T-k*5.-2.*h1(k+9.), fl=step(.40,h1(k+3.))*step(0.,t)*exp(-t*4.5)*(.7+.3*sin(t*70.)), bx=(h1(k+5.)*1.5-.98)*E2.x; // lightning of its own accord
+  float hit=0., hx=0.; for(int i=0;i<4;i++){vec4 s=uShock[i];if(s.w<.5)continue;float e=exp(-s.z*4.);if(e>hit){hit=e;hx=toW(s.xy).x;}}
+  float gl=h2(g+floor(uT*3.)), cy=smoothstep(.40*E2.y,.86*E2.y,q.y);
+  if(cy>0.){                                                             // storm clouds, made of loose dots
+    float n=n3(vec3(q.x*1.9+T*.04,q.y*4.2,T*.05),ivec3(144,4096,180))*.62+n3(vec3(q.x*5.2-T*.05,q.y*8.,T*.10),ivec3(180,4096,360))*.38;
+    float cl=smoothstep(.62-.34*cy,.86-.34*cy,n), f=fl*exp(-abs(q.x-bx)*1.6)+hit*exp(-abs(q.x-hx)*1.6);
+    c+=mix(blue,ice,min(1.,cl*cl*.45+f))*cl*(.26+.74*gl)*(.62+1.7*f);
   }
-  return c;
-}
-vec3 drawWaterfall(vec2 pw,vec2 p,vec2 ms,float cw){
-  vec3 c=vec3(0);
-  float side=smoothstep(.65,1.25,abs(pw.x)+max(0.,pw.y-.35)*.2);
-  float strm=floor(pw.x*22.), sh=h1(strm*3.17+1.9);
-  float spd=floor(420.+sh*560.)/3600.;
-  float fy=fract(pw.y*.75+uT*spd+sh*7.);
-  float dr=1.-fy; float drop=dr*dr*dr;
-  float rd=floor(spd*9000.+.5); // cells of water an hour
-  float ribbon=smoothstep(.25,.65,n3(vec3(pw.x*9.,pw.y*1.4+uT*rd/3600.,sh*4.),ivec3(4096,int(rd),4096)));
-  float streak=rstep(.48,.10,abs(fract(pw.x*22.)-.5));
-  float fall=(ribbon*.55+drop*.65)*streak*side;
-  float md=length(p-ms), rim=exp(-sqr((md-.28)*9.))*uLight*side;
-  c+=mix(uA*.65,uB*1.15,clamp(drop*.75+rim*.9,0.,1.))*(fall*.72+rim*.42);
-  if(abs(p.x)>.62&&p.y>-.25){
-    float vid=floor(p.x*9.), vh=h1(vid*5.7+3.3), vl=.55+.65*vh, top=1.35;
-    float vxoff=p.x-(vid+.5)/9.+.045*sin(p.y*3.2+uT*hr(.9)+vh*6.)*rstep(top,top-.9,p.y);
-    float vin=rstep(cw*1.4,0.,abs(vxoff))*step(top-vl,p.y)*step(p.y,top);
-    float leaf=step(.55,fract(p.y*8.+vh*4.))*rstep(cw*3.8,0.,abs(vxoff))*step(top-vl,p.y)*step(p.y,top);
-    c+=mix(uA*.9,uB*.85,leaf)*max(vin*.75,leaf*.48);
-  }
-  float mist=exp(-abs(p.y+1.05)*2.4)*(.45+.55*n3(vec3(pw.x*3.,uT*.4,2.1),ivec3(4096,1440,4096)));
-  c+=mix(uA,uB,.4)*mist*.28;
-  return c;
-}
-vec3 drawCompanion(vec2 p,float cw){
-  vec3 c=vec3(0);
-  if(uCompanion==1){
-    float rid=0., aura=0.;
-    for(int i=0;i<15;i++){
-      vec2 a=uSpine[i].xy, b=uSpine[i+1].xy;
-      float w=mix(uSpine[i].w,uSpine[i+1].w,.5);
-      float d=seg(p,a,b);
-      float body=rstep(w+cw*.9,w*.15,d);
-      float sc=.62+.38*sin(float(i)*1.9-uT*hr(5.5));
-      float core=rstep(w*.62+cw*.35,0.,d);
-      c=max(c,mix(uA*.85,uB*1.25,core*sc)*body);
-      aura+=exp(-max(0.,d-w)*7.5)*.08;
-      vec2 dd=a-b; float dl=length(dd); vec2 t=dl>1e-4?dd/dl:vec2(1.,0.), n=vec2(-t.y,t.x);
-      if(i==4||i==10){
-        float sw=.12*sin(uT*hr(4.5)+float(i));
-        for(float sd=-1.;sd<=1.;sd+=2.){
-          vec2 knee=a+n*(sd*.14)-t*(.06+sw*sd), claw=knee+n*(sd*.10)-t*.09;
-          float ld=min(seg(p,a,knee),seg(p,knee,claw));
-          c=max(c,mix(uA,uB,.45)*rstep(cw*1.45,cw*.2,ld));
-        }
-      }
-      vec2 mid=(a+b)*.5;
-      rid=max(rid,rstep(cw*1.15,cw*.2,seg(p,mid,mid+n*(w*1.55+.025))));
-    }
-    vec2 hd=uSpine[0].xy; float ang=uSpine[0].z; vec2 fwd=vec2(cos(ang),sin(ang)), n=vec2(-fwd.y,fwd.x);
-    c=max(c,mix(uA,uB,.9)*rstep(cw*2.6,cw*.4,seg(p,hd,hd+fwd*.13)));
-    for(float sd=-1.;sd<=1.;sd+=2.){
-      c=max(c,uB*rstep(cw*1.3,cw*.2,seg(p,hd+n*sd*.035,hd-fwd*.13+n*sd*.09)));
-      vec2 w1=hd+fwd*.11+n*sd*.04, w2=w1+fwd*.10+n*sd*(.07+.03*sin(uT*hr(5.)+sd));
-      c=max(c,mix(uA,uB,.65)*rstep(cw*.9,cw*.15,seg(p,w1,w2))*.85);
-      c+=uB*1.2*rstep(cw*1.15,0.,length(p-(hd+fwd*.04+n*sd*.032)));
-    }
-    vec2 tl=uSpine[15].xy; float ta=uSpine[15].z; vec2 tf=-vec2(cos(ta),sin(ta));
-    float flk=.75+.25*sin(uT*hr(16.)+p.x*14.);
-    c+=uB*rstep(.065,0.,seg(p,tl,tl+tf*(.16+.06*flk)))*flk*1.15;
-    vec2 gg=floor(gl_FragCoord.xy/uSub);
-    c+=uA*min(.32,aura)*(.45+.55*h2(gg+floor(uT*5.)))+uB*rid*.72;
-  }else if(uCompanion==2){
-    vec2 bp=uSpine[0].xy, an=uSpine[1].xy; float ang=uSpine[0].z, wp=uSpine[0].w;
-    vec2 fwd=vec2(cos(ang),sin(ang)), n=vec2(-fwd.y,fwd.x);
-    c+=uW*.38*rstep(cw*.9,cw*.15,seg(p,an,bp-fwd*.09));
-    for(int i=0;i<4;i++){
-      float fi=float(i);
-      for(float side=-1.;side<=1.;side+=2.){
-        float ph=wp+fi*1.57+(side<0.?PI:0.);
-        float stepF=sin(ph)*.065, lift=max(0.,cos(ph))*.028;
-        vec2 root=bp+fwd*((1.5-fi)*.022)+n*(side*.045);
-        vec2 knee=root+n*(side*.15)+fwd*((1.5-fi)*.065+stepF)+vec2(0,lift);
-        vec2 foot=root+n*(side*.27)+fwd*((1.5-fi)*.115+stepF*1.3);
-        c=max(c,mix(uA*.85,uB,.55)*rstep(cw*1.45,cw*.25,min(seg(p,root,knee),seg(p,knee,foot))));
-        c+=uB*.35*rstep(cw*1.05,0.,length(p-knee));
+  float rx=q.x*30.+q.y*5., ri=floor(rx), rk=h1(ri*1.7+.3), ry=1.-fract(q.y*.8+T*floor(3400.+900.*rk)/3600.+rk*7.); // rain
+  c+=blue*step(.80,rk)*pow(ry,12.)*.55*step(y0,q.y);
+  if(fl>.03)c+=mix(blue,wht,.75)*bolt(q,vec2(bx,.80*E2.y),vec2(bx+(h1(k+7.)-.5)*.5,y0),k,.009)*fl*1.5;
+  for(int i=0;i<8;i++){                                                  // the sea, far to near
+    float fi=float(i), z=fi/7.;
+    if(i==2){                                                            // the rock and the lighthouse stand between two waves
+      float e=q.x-lx, ry_=y0-.05+.25*exp(-e*e*7.5)+.035*n3(vec3(q.x*13.,3.,1.)), in_=step(q.y,ry_)*step(y0-.14,q.y);
+      c=mix(c,blue*(.10+.34*gl*smoothstep(-.12,.0,q.y-ry_))+ice*.10*step(.86,gl),in_); c+=blue*ln(abs(q.y-ry_),.004)*step(y0-.10,q.y)*.9;
+      float b=y0+.16, h=(q.y-b)/.86, w=mix(.098,.066,h), u=e/w;
+      if(abs(e)<.36&&q.y>b-.02){
+        float lit=.40+.75*sqrt(max(0.,1.-sqr(u*.8+.25)));
+        float a=step(abs(u),1.)*step(h,1.)*step(0.,h); vec3 tw=mix(wht*.92,red,step(.5,fract(h*2.5+.0)))*lit;
+        tw*=1.-.85*step(abs(u+.1),.17)*step(abs(fract(h*2.5+.25)-.5),.13)*step(h,.95); c=mix(c,tw,a);
+        float v=q.y-b-.86; vec2 r=abs(vec2(e,v-.012))-vec2(.105,.014); c=mix(c,wht*.80,step(max(r.x,r.y),0.)); // the gallery
+        float room=step(abs(e),.056)*step(.026,v)*step(v,.135); c=mix(c,mix(gold,vec3(1),.55)*(1.15-.5*step(.80,fract(e*36.+.5))),room);
+        float roof=step(abs(e),.088*(1.-(v-.135)/.115))*step(.135,v)*step(v,.25); c=mix(c,red*(.55+.55*sqrt(max(0.,1.-sqr(e/.09)))),roof); c+=wht*ln(length(vec2(e,v-.275)),.006);
+        vec2 hq=vec2(e-.215,q.y-y0-.105); float hut=step(abs(hq.x),.062)*step(abs(hq.y),.045); c=mix(c,wht*.45,hut); c=mix(c,gold,step(length(hq-vec2(-.01,0)),.018)); // the keeper's hut
+        float hr_=step(abs(hq.x),.085*(1.-(hq.y-.045)/.065))*step(.045,hq.y)*step(hq.y,.11); c=mix(c,red*.95,hr_);
       }
     }
-    vec2 abd=bp-fwd*.105; float ab=length(p-abd)/.095, th=length(p-bp)/.058;
-    float body=max(rstep(1.05,.62,ab),rstep(1.05,.62,th));
-    float chev=rstep(.022,0.,abs(length(p-abd)-.048))*step(.5,sin(dot(p-abd,fwd)*48.));
-    c=max(c,mix(uA*.95,uB*1.1,chev*.85+.15)*body);
-    for(float side=-1.;side<=1.;side+=2.)
-      c+=uB*1.2*rstep(cw*1.05,0.,length(p-(bp+fwd*.048+n*side*.018)));
-    vec2 gg=floor(gl_FragCoord.xy/uSub);
-    c+=uA*exp(-max(0.,length(p-bp)-.12)*6.5)*.22*(.5+.5*h2(gg+floor(uT*4.)));
-  }else if(uCompanion==3){
-    for(int i=0;i<16;i++){
-      vec4 f=uSpine[i]; float d=length(p-f.xy), br=f.z, sz=max(.015,f.w);
-      c+=mix(uA,uB,rstep(sz*1.8,0.,d))*(rstep(sz,0.,d)*1.15+exp(-max(0.,d)/sz*2.2)*.42)*br;
+    float base=mix(y0,-.93*E2.y,pow(z,1.25)), am=mix(.010,.060,z), fr=mix(9.,2.6,z), sp=((i&1)==1?-1.:1.)*(.55+.35*z);
+    float y=base+am*(sin(q.x*fr+T*hr(sp)+fi*2.1)+.45*sin(q.x*fr*2.3-T*hr(sp*1.4)+fi*4.3));
+    float mx=q.x-m.x; y+=.09*exp(-mx*mx*9.)*exp(-sqr((m.y-base)*3.))*uAct;     // it swells under the cursor
+    for(int j=0;j<4;j++){vec4 s=uShock[j];if(s.w<.5)continue;vec2 e=toW(s.xy);float dx=abs(q.x-e.x);y+=.055*sin(dx*22.-s.z*11.)*exp(-dx*2.4-s.z*1.8);}
+    float dy=q.y-y, under=step(dy,0.), n=n3(vec3(q.x*mix(10.,4.,z)+T*sign(sp)*.30,fi*3.7,T*.25),ivec3(1080,4096,900));
+    c*=1.-.90*under;
+    float foam=smoothstep(.46,.72,n), dash=smoothstep(.56,.70,n3(vec3(q.x*mix(13.,5.,z)-T*sign(sp)*.20,dy*mix(60.,24.,z),fi*5.),ivec3(720,4096,4096)));
+    c+=under*(blue*(.05+.13*exp(dy*9.))+mix(blue,ice,foam)*dash*.42*exp(dy*5.));
+    c+=mix(blue*1.1,ice,foam)*ln(abs(dy),mix(.003,.010,z))*(.42+.75*foam);
+  }
+  vec2 L=vec2(lx,y0+1.10), v=vec2(cos(PI+.16+.36*sin(T*hr(.35))),0.); v.y=-sqrt(max(0.,1.-v.x*v.x))*sign(sin(T*hr(.35))+.44); // the beam sweeps, or follows the cursor
+  vec2 tm=m-L; v=normalize(mix(v,tm/max(length(tm),.05),uAct*.98)+vec2(1e-4)); vec2 d=q-L; float al=dot(d,v), pe=abs(d.x*v.y-d.y*v.x), dust=h2(g*1.3+floor(uT*7.));
+  float beam=rstep(.030+al*.125,.012+al*.05,pe)*step(.05,al)*exp(-al*.62);
+  c+=gold*beam*(.16+.95*step(.52,dust)*dust)+gold*exp(-length(d)*9.)*.75;
+  for(int i=0;i<4;i++){vec4 s=uShock[i];if(s.w<.5)continue;vec2 e=q-toW(s.xy);c+=ice*burst(e,s.z,float(i)*7.+3.,.55)+wht*exp(-length(e)*7.-s.z*5.);}
+  return c;
+}
+vec3 drawFalls(vec2 q,vec2 m,vec2 g){
+  float T=uWt, top=.76*E2.y, bot=-.60*E2.y, hw=min(.46,E2.x*.52), ax=abs(q.x); vec3 c=vec3(0);
+  vec3 sea=K(vec3(.03,.46,.80),uA), ice=K(vec3(.66,.97,1.),uB), leaf=K(vec3(.12,.92,.42),uA), stone=K(vec3(.22,.32,.62),uA*.7), pink=K(vec3(.95,.35,.75),uB);
+  float gl=h2(g+3.), wob=.035*n3(vec3(q.y*7.,1.,sign(q.x)*4.+5.));
+  if(ax>hw-.02){                                                         // the cave walls
+    vec2 v=vor(vec2(q.x,q.y*1.25)*6.+7.); float o=ax-hw, sh=exp(-max(0.,o)*1.5);
+    c+=stone*(rstep(.10,.01,v.y)*.55+.16*gl)*sh*step(q.y,top)*(.55+.45*step(.35,h2(floor(q*6.))));
+    c+=leaf*step(.66,n3(vec3(q*vec2(16.,12.),2.)))*exp(-max(0.,o)*9.)*step(q.y,top-.1)*(.35+.65*gl);
+  }
+  float lip=top+.030*n3(vec3(q.x*6.,4.,2.))-.015; c+=stone*step(lip,q.y)*(.07+.50*step(.88,gl))*exp(-(q.y-lip)*5.); if(ax>hw)c+=mix(stone,leaf,.45)*ln(abs(q.y-lip),.008)*(.5+.5*gl);
+  float R=0., hole=1., rim=0.; vec2 w=q;                                 // the water opens around whatever the cursor points at
+  float inF=rstep(hw+.12,hw-.05,abs(m.x))*step(m.y,top+.1)*step(bot-.05,m.y); R=.155*uAct*inF;
+  if(R>.01){vec2 d=vec2(q.x-m.x,max(0.,q.y-m.y));float l=length(d);if(l<1.2)w.x=m.x+d.x*sqrt(max(0.,l*l-R*R))/max(l,1e-3);hole*=smoothstep(R*.93,R*1.03,l);rim=exp(-sqr((l-R*1.08)*26.));}
+  for(int i=0;i<8;i++){vec4 s=uTrail[i];if(s.w<.05)continue;float r=.13*max(0.,1.-s.z/.65)*inF;if(r<.02)continue;vec2 e=toW(s.xy),d=vec2(q.x-e.x,max(0.,q.y-e.y));float l=length(d);hole*=smoothstep(r*.8,r*1.05,l);rim=max(rim,exp(-sqr((l-r*1.1)*24.))*.6);}
+  float in_=rstep(hw+.004,hw-.012,ax+wob)*step(bot,q.y)*step(q.y,top+.03);
+  if(in_>0.){
+    float f=0., hi=0.;
+    for(int i=0;i<2;i++){float n=(i==0?38.:74.)*uDet, x=w.x*n+float(i)*9.3, id=floor(x), h=h1(id*3.17+1.9+float(i)*50.);
+      float ph=fract(q.y*(i==0?.85:1.5)+T*floor((i==0?3300.:5200.)*(.75+.5*h))/3600.+h*7.), tl=1.-ph, a=rstep(.56,.16,abs(fract(x)-.5));
+      f+=a*(.20+.55*tl*tl); hi+=a*tl*tl*tl*tl*tl;}
+    float br=.75+.35*n3(vec3(w.x*9.,q.y*2.2+T*1.4,3.),ivec3(4096,5040,4096));
+    c=mix(c,vec3(0),in_*.92); c+=in_*hole*br*(sea*f*.95+ice*hi*.85); c+=in_*ice*rim*.95; c+=ice*in_*exp(-sqr((q.y-top+.02)*22.))*.8*hole;
+  }
+  float ms=exp(-abs(q.y-bot)*9.)*rstep(hw+.26,hw-.15,ax); c+=mix(sea,ice,.6)*ms*(.25+.9*step(.42,h2(g+floor(uT*9.))))*n3(vec3(q.x*6.,T*.8,2.),ivec3(4096,2880,4096))*1.5; // spray
+  if(q.y<bot){                                                           // the pool, seen at a slant
+    float z=.30/(bot-q.y+.07), x=q.x*z*3.; vec2 r=vec2(q.x,(q.y-bot+.02)*3.2);
+    float wv=sin(length(r)*30.-T*hr(5.)), ti=rstep(.16,.03,min(abs(fract(x*1.6)-.5),abs(fract(z*2.6)-.5)));
+    for(int i=0;i<4;i++){vec4 s=uShock[i];if(s.w<.5)continue;vec2 e=toW(s.xy);float d=length(vec2(q.x-e.x,(q.y-min(e.y,bot-.05))*3.));wv+=1.6*sin(d*34.-s.z*17.)*exp(-d*1.6-s.z*1.6);}
+    float fd=exp(-max(0.,ax-hw*.6)*1.7); c+=sea*(.13+.26*ti+.34*smoothstep(.25,1.,wv))*fd+ice*smoothstep(1.0,1.7,wv)*.5+ice*smoothstep(.75,1.,wv)*.40*rstep(hw+.1,0.,ax)*(.4+.6*gl);
+  }
+  float vx=q.x*8., vi=floor(vx), vh=h1(vi*5.7+3.3), len=(.26+.62*vh)*E2.y, y=lip-q.y;     // hanging vines
+  if(ax>hw+.05&&y>0.&&y<len&&vh>.22){
+    float o=(fract(vx)-.5-.25*(vh-.5))/8.+.030*sin(q.y*5.+T*hr(.9)+vh*6.)*y/len, lf=fract(y*13.+vh*4.), sd=(fract(y*6.5+vh*2.)<.5)?1.:-1.;
+    c+=leaf*ln(abs(o),.003)*.55+leaf*rstep(.020+cq*.8,.004,length(vec2(o-sd*.020,(lf-.5)/13.)*vec2(1.,1.5)))*(.65+.45*vh);
+    c+=pink*rstep(.022+cq*.5,.004,length(vec2(o,y-len+.03)))*step(.62,h1(vi+8.));
+  }
+  float gx=q.x*17., gi=floor(gx), gh=h1(gi*2.3+.7), bh=(.10+.26*gh*gh)*smoothstep(hw,hw+.45,ax), gy=q.y+E2.y; // ferns in the corners
+  if(gy<bh){float o=fract(gx)-.5-.35*sin(gi*3.)*gy/max(bh,.01)-.1*sin(T*hr(1.2)+gi)*gy/max(bh,.01);c=mix(c,leaf*(.35+.75*gy/bh),rstep(.34*(1.-gy/bh)+.16,.05,abs(o)));}
+  for(int i=0;i<4;i++){vec4 s=uShock[i];if(s.w<.5)continue;vec2 e=toW(s.xy);c+=ice*burst(q-e,s.z,float(i)*7.+3.,.9);}
+  return c;
+}
+vec3 drawGalaxy(vec2 q){
+  bool tall=E2.y>E2.x; float T=uWt, sc=min(max(E2.x,E2.y)*.94,tall?1.50:1.62), z=tall?1.55:1.95; vec2 sq=q-vec2(-.05*E2.x,.02), d=rot(tall?-1.15:-.34)*sq; d.y*=z; d/=sc; float r=length(d), th=at2(d.y,d.x);
+  vec3 blue=K(vec3(.30,.46,1.),uA), vio=K(vec3(.80,.32,1.),mix(uA,uB,.55)), wht=K(vec3(.93,.94,1.),mix(uB,uW,.5)), c=vec3(0);
+  float pat=T*hr(.05);                                                   // the arms turn as one, and the stars drift through them
+  if(r<1.35)for(int i=0;i<4;i++){
+    float fi=float(i), n=(15.+9.*fi)*uDet, an=-T*hr(.028+.010*fi)-fi; vec2 s=rot(an)*d*n, c0=floor(s); float h=h2(c0+fi*37.), h_=h2(c0+fi*91.+5.);
+    vec2 o=c0+.22+.56*vec2(h_,h2(c0+fi*13.+9.)), w=o*rot(an)/n; float R=length(w), t=at2(w.y,w.x);
+    float arm=max(0.,.5+.5*cos(2.*t+5.6*log(R+.09)+pat*2.)), de=(pow(arm,2.8)*1.30+.05)*exp(-R*1.05)*rstep(1.12,.80,R)+exp(-R*R*46.);
+    if(h>de*1.05)continue;
+    vec2 e=(s-o)*rot(an)/n*sc; e.y/=z; float b=.45+.55*h_*h_, tw=.78+.22*sin(T*hr(1.+3.*h_)+h_*50.);
+    c+=mix(mix(blue,vio,step(.56,fract(h_*7.3))),wht,step(.80,fract(h_*3.7))*.8+exp(-R*5.)*.5)*rstep(cq*(.95+.65*h_),cq*.25,length(e))*b*tw*1.25;
+  }
+  float arm=max(0.,.5+.5*cos(2.*th+5.6*log(r+.09)+pat*2.)); c+=mix(blue,vio,smoothstep(.2,.8,r))*pow(arm,3.)*exp(-r*2.6)*.20;
+  c+=wht*exp(-r*r*120.)*1.5+blue*exp(-r*6.5)*.42;
+  vec2 s=sq*13.+40., i0=floor(s); float h=h2(i0); c+=wht*step(.90,h)*rstep(cq*13.*.8,.02,length(fract(s)-.2-.6*vec2(h2(i0+3.),h2(i0+8.))))*(.35+.30*sin(T*hr(1.4)+h*90.)); // far stars
+  return c;
+}
+float tuft(vec2 v,float s){float l=length(v);if(l>s)return 0.;return rstep(s*.42,0.,l)+.55*rstep(s,s*.2,l)*sqr(cos(3.*at2(v.y,v.x)));}
+vec3 drawMeadow(vec2 q,vec2 m,vec2 g){
+  float T=uWt, fl=q.y+E2.y; vec3 c=vec3(0);
+  vec3 pale=K(vec3(.66,.84,1.),mix(uB,uW,.4)), hot=K(vec3(.95,.99,1.),uW), gr=K(vec3(.10,.82,.50),uA), gr2=K(vec3(.55,1.,.62),uB);
+  vec2 s0=q*9.+30., i0=floor(s0); float sh=h2(i0); c+=pale*step(.93,sh)*rstep(cq*9.*.8,.02,length(fract(s0)-.5))*(.28+.22*sin(T*hr(1.2)+sh*90.));
+  int n=int(84.*uDet);
+  for(int k=0;k<3;k++){
+    vec4 H=uHead[k], D=uHead[k+3]; float fk=float(k), R=H.z; vec2 am=H.xy-m;
+    vec2 hd=H.xy+vec2(.022*sin(T*hr(.8)+fk*2.)+.05*exp(-dot(am,am)*5.)*sign(am.x+1e-4)*uAct,0.);
+    float t=clamp((q.y+E2.y)/(hd.y+E2.y),0.,1.), bx=H.x-.10*sign(H.x)*(1.-.4*fk), x=mix(bx,hd.x,t*t*(3.-2.*t));      // the stem
+    float st=rstep(.013+cq*.7,.005,abs(q.x-x))*step(q.y,hd.y); c=mix(c,mix(gr,gr2,.35+.4*sin(q.y*40.)*.5)*(.55+.45*t),st);
+    vec2 d=q-hd; float l=length(d), gw=H.w;
+    c+=mix(gr2,hot,.4)*rstep(.034,.010,l);
+    float fly=D.z;                                                       // seconds since it was blown, or below zero
+    if(fly<0.&&l>R*1.3||fly>=0.&&l>R+.35+fly*.62)continue;
+    if(fly<0.||gw>.01)c+=pale*rstep(R*gw*1.05,R*gw*.5,l)*.09;
+    float sz=R*.17;
+    for(int i=0;i<n;i++){                                                // seeds spread evenly over a ball
+      float f=float(i), z=1.-2.*(f+.5)/float(n), a=f*2.39996+fk+.25*sin(T*hr(.3)), h=h1(f+fk*70.), rr=sqrt(1.-z*z); vec2 o=vec2(cos(a)*rr,sin(a)*rr)*R; float br=.40+.60*(z*.5+.5);
+      if(gw>.01){vec2 v=d-o*gw;float lv=length(v);if(lv<sz)c+=mix(pale,hot,.5*br)*tuft(v,sz*(.75+.25*br))*br*.80*gw;
+        if(z>-.2)c+=pale*rstep(cq*.7,0.,seg(d,vec2(0),o*gw))*.11*gw;}
+      if(fly>=0.){float u=fly-.55*h*(1.-.6*dot(o/R,D.xy));               // the near side lets go first
+        vec2 v; float fade=1.; if(u<=0.)v=o; else{float e=1.-exp(-u*1.5);v=o*(1.+.7*e)+D.xy*e*(.35+.45*h)+vec2(.10*u*(.6+h),.050*u*(.4+h))+.045*min(u,1.)*vec2(sin(u*2.1+h*9.),cos(u*1.7+h*20.));fade=rstep(7.5,3.5+2.*h,u);}
+        v=d-v; if(dot(v,v)<sz*sz*1.2)c+=mix(pale,hot,.6)*tuft(v,sz*.85)*br*fade*1.05;}
     }
   }
+  for(int j=0;j<2;j++){                                                  // grass
+    float fj=float(j), dn=(19.+12.*fj)*uDet, x=q.x*dn+fj*5., id=floor(x), h=h1(id*1.9+fj*31.), bh=(.10+.25*h*h)*(1.-.25*fj)*(E2.y>1.3?1.35:1.); if(fl>bh)continue;
+    float y=fl/bh, sw=(.30*sin(T*hr(1.3)+id*.7+q.x*2.)+.55*(h-.5)+uAct*.8*exp(-sqr((q.x-m.x)*4.))*exp(-abs(m.y+E2.y)*2.5)*sign(q.x-m.x))*y*y;
+    c=mix(c,mix(gr*.45,mix(gr,gr2,h),y)*(1.-.35*fj),rstep(.30*(1.-y)+cq*dn*.35,.05,abs(fract(x)-.5-sw)));
+  }
   return c;
+}
+
+float dune(float x,int i,float z,out float s,out float h){ // height of one row of dunes: a long slope up, a sharp crest, a short slope down
+  float fi=float(i), u=x*mix(.62,.34,z)+fi*.37+.18, id=floor(u); s=fract(u); h=s<.66?pow(s/.66,1.55):pow((1.-s)/.34,1.35);
+  return mix(-.12*E2.y,-.90*E2.y,pow(z,1.15))+h*mix(.13,.34,z)*(.62+.38*h1(id*3.1+fi*7.7));
+}
+vec3 drawDesert(vec2 q,vec2 m,vec2 g){
+  float T=uWt, hz=-.12*E2.y, gl=h2(g+5.), s, h; vec3 c=vec3(0);
+  vec3 sand=K(vec3(1.,.56,.22),uA), pale=K(vec3(1.,.90,.68),mix(uB,uW,.4)), dusk=K(vec3(.34,.24,.86),uA*.7), star=K(vec3(.80,.86,1.),uW), leaf=K(vec3(.16,.62,.42),uA*.7);
+  if(q.y>hz-.05){                                                        // the sky
+    vec2 s0=q*9.+40., i0=floor(s0); float sh=h2(i0), al=q.y-hz; c+=star*step(.88,sh)*rstep(cq*9.*.8,.02,length(fract(s0)-.5))*(.60+.40*sin(T*hr(1.1)+sh*90.));
+    c+=dusk*(exp(-max(0.,al)*2.4)*.40+.05)*(.35+.65*gl);
+    float k=floor(T/9.), t=T-k*9.-5.*h1(k+2.); vec2 a=vec2((h1(k+4.)*1.4-.5)*E2.x,.92*E2.y), v=normalize(vec2(-1.,-.42)); if(t>0.&&t<.9){float w=dot(q-a,v)-t*1.5; c+=star*ln(abs(dot(q-a,vec2(v.y,-v.x))),.004)*step(w,0.)*exp(w*5.)*(1.-t/.9)*1.3;} // a shooting star now and then
+    vec2 d=q-vec2(-.46*E2.x,.40*E2.y); float l=length(d), R=.27;          // the moon
+    float cr=smoothstep(.40,.60,n3(vec3(d*8.+20.,2.)))*.62+smoothstep(.50,.70,n3(vec3(d*19.+9.,5.)))*.24; cr*=rstep(R*.96,R*.66,l);
+    c=mix(c,pale*(.62-.50*cr)*(.55+.45*sqrt(max(0.,1.-l*l/(R*R)))),rstep(R+cq*.4,R-cq*.4,l)); c+=pale*exp(-max(0.,l-R)*4.5)*.16*(.4+.6*gl)*step(R,l);
+    for(int i=0;i<2;i++){                                                // table mountains, far away
+      float mx=(i==0?.70:.20)*E2.x, w=i==0?.34:.17, tp=(i==0?.34:.19)+.02*n3(vec3(q.x*9.,float(i),1.)), e=abs(q.x-mx)+.05*n3(vec3(q.y*14.,q.x*3.,4.)), y=tp*rstep(w,w*.62,e);
+      if(al<y)c=mix(dusk*.10,dusk*(.20+.42*step(.55,n3(vec3(q.x*2.5,q.y*34.,3.)))),step(q.x,mx+.04))*(.6+.4*gl)+dusk*ln(abs(al-y),.004)*.8;
+    }
+  }
+  for(int i=0;i<5;i++){                                                  // the dunes, far to near
+    float fi=float(i), z=fi/4., y=dune(q.x,i,z,s,h), dy=q.y-y, blow=n3(vec3(q.x*6.-T*2.,dy*46.,fi*7.),ivec3(7200,4096,4096));
+    if(i==3)for(int j=0;j<3;j++){                                        // cactuses between two rows
+      float cx=(j==0?.80:j==1?.34:-.86)*E2.x, sz=j==0?1.:j==1?.62:.74, a,b; vec2 v=(q-vec2(cx,dune(cx,2,.5,a,b)-.05))/sz; if(abs(v.x)>.2||v.y>.7||v.y<-.1)continue;
+      float d=min(seg(v,vec2(0),vec2(0,.50))-.036,min(min(seg(v,vec2(0,.20),vec2(.115,.22)),seg(v,vec2(.115,.22),vec2(.115,.37)))-.024,min(seg(v,vec2(0,.13),vec2(-.10,.15)),seg(v,vec2(-.10,.15),vec2(-.10,.27)))-.022)), k=cq/sz;
+      c=mix(c,leaf*(.10+.30*step(.5,fract(v.x*46.))),rstep(k*.5,-k*.3,d)); c+=mix(leaf,pale,.55)*rstep(k*1.1,0.,abs(d+.006))*step(v.x,.10*step(.1,abs(v.x)))*.75;
+    }
+    if(dy<0.){
+      vec2 e=q-m; float cu=exp(-dot(e,e)*7.)*uAct, wv=0.;                // the sand ripples, and rings run through it after a click
+      for(int j=0;j<4;j++){vec4 k=uShock[j];if(k.w<.5)continue;vec2 r=q-toW(k.xy);r.y*=2.2;float l=length(r);wv+=2.4*sin(l*24.-k.z*12.)*exp(-l*1.7-k.z*1.7);}
+      float a,b; dune(q.x-dy*.55-.05*sin(dy*13.+fi*2.)*min(1.,-dy*6.),i,z,a,b); // which side of the crest: the light comes from the moon
+      float lit=rstep(.68,.63,a)*smoothstep(-.12,.10,a), far=mix(74.,30.,z), rp=.5+.5*sin(dy*far+q.x*mix(9.,5.,z)+2.6*n3(vec3(q.x*3.+fi*5.,dy*5.,T*.1),ivec3(4096,4096,360))+wv+cu*5.);
+      c=sand*(.05+lit*(.20+.62*rp*rp)+(1.-lit)*.10*rp)*(.35+.65*exp(dy*mix(5.,2.4,z)))*(.72+.28*gl)*mix(.62,1.,z);
+      c+=pale*(rp*rp*rp*(.55*cu+.22*max(0.,wv))+.10*lit*rp*rp);
+      c+=mix(sand,pale,.55*lit)*ln(abs(dy),mix(.003,.006,z))*(.28+.72*h);
+    }else if(dy<.16)c+=mix(sand,pale,.35)*smoothstep(.52,.80,blow)*exp(-dy*17.)*h*h*step(.30,s)*(.45+.55*gl)*.75; // sand blowing off the crests
+  }
+  for(int i=0;i<4;i++){vec4 k=uShock[i];if(k.w<.5)continue;vec2 e=toW(k.xy);c+=mix(sand,pale,.5)*burst(q-e,k.z,float(i)*7.+3.,.8);}
+  return c;
+}
+
+// ---- companions: colour, and how much they cover
+vec4 over(vec4 a,vec3 c,float k){k=clamp(k,0.,1.);return vec4(mix(a.rgb,c,k),max(a.a,k));}
+vec2 leg(vec2 q,vec2 a,vec2 b,vec2 fwd,float h){ // a leg with two knees, bowed towards fwd: distance to the thigh, distance to the shin
+  vec2 v=b-a,p=vec2(-v.y,v.x);p*=(dot(p,fwd)<0.?-h:h)/max(length(v),1e-3);vec2 j=a+v*.34+p,k=a+v*.74+p*.85;return vec2(min(seg(q,a,j),seg(q,j,k)),seg(q,k,b));}
+vec4 drawDragon(vec2 q){
+  float T=uWt; vec3 dk=K(vec3(.02,.42,.24),uA*.55), gn=K(vec3(.10,.95,.52),uA), lt=K(vec3(.74,1.,.80),uB), au=K(vec3(1.,.72,.18),mix(uB,uW,.45)), fire=K(vec3(1.,.40,.10),uB);
+  vec4 o=vec4(0); float best=9.,bs=0.,bv=0.,bw=.05;
+  for(int i=0;i<15;i++){vec2 a=uSpine[i].xy,e=uSpine[i+1].xy-a,v=q-a;float h=clamp(dot(v,e)/max(dot(e,e),1e-6),0.,1.),w=mix(uSpine[i].w,uSpine[i+1].w,h),d=length(v-e*h)-w;
+    if(d<best){best=d;bs=float(i)+h;bw=w;bv=(e.x*v.y-e.y*v.x)/max(length(e),1e-4);}}
+  nearC=best; vec2 hd=uSpine[0].xy; float ha=uSpine[0].z; vec2 f=vec2(cos(ha),sin(ha)), n=vec2(-f.y,f.x), l=vec2(dot(q-hd,f),dot(q-hd,n))/1.22; float ay=abs(l.y), sd=l.y<0.?-1.:1.;
+  if(best>.75&&length(l)>.9)return o;
+  vec2 tl=uSpine[15].xy, tf=normalize(tl-uSpine[14].xy+1e-5), t=vec2(dot(q-tl,tf),dot(q-tl,vec2(-tf.y,tf.x))); // the flame at the end of the tail
+  float ft=t.x/.30, fw=.105*sin(clamp(ft,0.,1.)*PI*.86+.30)*(.72+.28*cos(t.y*70.+T*hr(9.)+t.x*22.)); if(ft>-.1&&ft<1.)o=over(o,mix(mix(lt,au,.7),fire,smoothstep(.0,.9,ft+abs(t.y)*3.)),rstep(fw,fw*.45,abs(t.y))*rstep(1.,.75,ft)*1.1);
+  for(int k=0;k<2;k++){int i=k==0?4:10;vec2 a=uSpine[i].xy,e=normalize(uSpine[i-1].xy-uSpine[i+1].xy+1e-5),p=vec2(-e.y,e.x);float w=uSpine[i].w; // four legs with claws
+    for(float s=-1.;s<=1.;s+=2.){float sw=.075*sin(T*hr(3.)+s*1.6+float(k)*2.);vec2 r=a+p*s*w*.6,kn=r+p*s*.125+e*(.055+sw),ft=kn+p*s*.050+e*(.115+sw*.5);
+      o=over(o,mix(gn,lt,.35),rstep(.030+cq*.5,.016,min(seg(q,r,kn),seg(q,kn,ft)))); for(float c=-1.;c<=1.;c++)o=over(o,mix(lt,au,.35),ln(seg(q,ft,ft+rot(-c*.62)*(e*.8+p*s*.4)*.075),.006));}}
+  float u=bv/bw, rib=.5+.5*cos((bs*2.+u*u*.42)*TAU), hull=rstep(cq*.6,-cq*.4,best), sh=sqrt(max(0.,1.-u*u)); // the body: ribs, a bright belly line and fins
+  float fin=rstep(.050*(1.-fract(bs*2.))+cq*.3,0.,best)*step(0.,best)*step(.6,bs); o=over(o,au*.95,fin*.95*step(bs,14.6));
+  o=over(o,mix(dk,mix(gn,lt,rib*sh*.75),.12+.88*rib*(.35+.65*sh)),hull);
+  float cr=abs(u)+abs(fract(bs*2.+.5)-.5)*1.1; o=over(o,mix(au,vec3(1),.25),rstep(.46,.26,cr)*hull*.95);
+  if(length(l)<.50){                                                     // the head, seen from above
+    float mn=0.; for(int i=0;i<5;i++){float fi=float(i),a=2.05+fi*.24,len=.17+.05*sin(fi*2.3)+.018*sin(T*hr(4.)+fi*1.7+sd);mn=max(mn,rstep(.020+cq*.4,.004,seg(vec2(l.x+.03,ay),vec2(0,.05),vec2(cos(a),sin(a)*.72)*len)));} o=over(o,mix(au,gn,.35),mn*.95);
+    float h1_=min(seg(vec2(l.x,ay),vec2(-.02,.045),vec2(-.13,.115)),seg(vec2(l.x,ay),vec2(-.13,.115),vec2(-.27,.105))); h1_=min(h1_,seg(vec2(l.x,ay),vec2(-.13,.115),vec2(-.17,.175))); o=over(o,mix(au,vec3(1),.35),ln(h1_,.013));
+    float w1=min(seg(vec2(l.x,ay),vec2(.17,.035),vec2(.16+.02*sin(T*hr(2.5)+sd),.13)),seg(vec2(l.x,ay),vec2(.16+.02*sin(T*hr(2.5)+sd),.13),vec2(-.02,.215+.03*sin(T*hr(2.)+sd)))); o=over(o,mix(lt,au,.4),ln(w1,.004)*.9);
+    vec2 h=vec2(l.x,ay); float sn=mix(.070,.036,smoothstep(.02,.20,l.x)), sk=max(length(vec2(max(0.,l.x-.17)*1.1+max(0.,-l.x-.01)*.9,ay))-sn,-.2); // a long muzzle, flared at the nose, on a broad skull
+    sk=min(min(sk,length((h-vec2(.175,.022))*vec2(.9,1.))-.024),length((h-vec2(-.005,.045))*vec2(.72,1.))-.046);
+    float in_=rstep(cq*.6,-cq*.4,sk), sc=.5+.5*cos((l.x*26.-ay*9.)*3.); o=over(o,mix(lt,mix(dk,gn,.35+.45*sc*step(l.x,.12)),smoothstep(.004,.024,-sk)),in_);
+    o=over(o,au,ln(ay,.005)*in_*step(l.x,.13)*step(-.05,l.x)); o=over(o,lt,ln(seg(h,vec2(.10,.030),vec2(-.045,.088)),.010)); // crest and brows
+    o=over(o,mix(au,vec3(1),.35),ln(seg(h,vec2(-.01,.082),vec2(-.085,.125)),.007)); o=over(o,dk*.35,rstep(.011+cq*.2,.003,length(h-vec2(.182,.017))));
+    o=over(o,dk*.2,rstep(.027,.018,length((h-vec2(.040,.044))*vec2(.75,1.)))); o=over(o,vec3(1,.98,.85),rstep(.015+cq*.4,.004,length(h-vec2(.044,.044))));
+  }
+  o.rgb+=gn*exp(-max(0.,best)*9.)*.16*(1.-o.a); return o;
+}
+vec4 drawSpider(vec2 q){
+  vec2 b=uSpine[0].xy; float ba=uSpine[0].z; vec2 f=vec2(cos(ba),sin(ba)), n=vec2(-f.y,f.x), l=vec2(dot(q-b,f),dot(q-b,n)); vec4 o=vec4(0); nearC=length(q-b)-.13; if(nearC>.75)return o;
+  vec3 red=K(vec3(1.,.08,.20),uA), hot=K(vec3(1.,.60,.62),uB); float nl=9.;
+  for(int i=0;i<8;i++){float s=i<4?1.:-1.;int k=i%4;vec4 F=uSpine[1+i];vec2 r=b+f*(.045-.028*float(k))+n*s*.040,g=leg(q,r,F.xy,k<2?f:-f,.075+.02*F.z); // eight jointed legs that really step
+    nl=min(nl,min(g.x,g.y));o=over(o,mix(red,hot,.15+.6*F.z),max(ln(g.x,.015),ln(g.y,.008)));}
+  vec2 ab=vec2(l.x+.150,l.y); float A=length(ab/vec2(.128,.098)), H=length(vec2(l.x,l.y)/vec2(.070,.058)), wd=length(vec2(l.x+.045,l.y))-.022;
+  o=over(o,mix(red*.75,hot,.55*sqrt(max(0.,1.-A*A))),rstep(1.08,.90,A)); float ch=rstep(.30,.12,abs(fract(ab.x*24.-abs(ab.y)*14.)-.5))*step(A,.86); o=over(o,mix(hot,vec3(1),.45),ch*.8*rstep(.085,.045,abs(ab.y)));
+  o=over(o,mix(red,hot,.45),rstep(cq*.6,0.,wd)); o=over(o,mix(red,hot,.35+.4*sqrt(max(0.,1.-H*H))),rstep(1.1,.9,H));
+  for(float s=-1.;s<=1.;s+=2.){o=over(o,hot,ln(seg(l,vec2(.055,s*.022),vec2(.105,s*.030+.006*sin(uWt*hr(4.)+s))),.007));o=over(o,vec3(1),rstep(.011+cq*.35,.003,length(l-vec2(.045,s*.018))));}
+  o.rgb+=red*(exp(-nl*11.)*.26+exp(-max(0.,nearC)*7.)*.20)*(1.-o.a); return o;
+}
+vec4 drawScorpion(vec2 q){
+  const float Z=1.32; cq/=Z; q=uSpine[0].xy+(q-uSpine[0].xy)/Z;
+  vec2 b=uSpine[0].xy; float ba=uSpine[0].z, st=uSpine[9].z, T=uWt; vec2 f=vec2(cos(ba),sin(ba)), n=vec2(-f.y,f.x), l=vec2(dot(q-b,f),dot(q-b,n)); vec4 o=vec4(0); nearC=length(vec2(max(0.,abs(l.x)-.16),l.y))-.12; nearC*=Z; if(length(q-b)>.85){cq*=Z;return o;}
+  vec3 dp=K(vec3(.10,.18,.85),uA), md=K(vec3(.32,.48,1.),mix(uA,uB,.35)), hi=K(vec3(.80,.90,1.),uB); float nl=9.;
+  for(int i=0;i<8;i++){float s=i<4?1.:-1.;int k=i%4;vec4 F=uSpine[1+i];vec2 r=b+f*(.070-.055*float(k))+n*s*.055,g=leg(q,r,b+(F.xy-b)/Z,k<2?f:-f,.045);nl=min(nl,min(g.x,g.y));o=over(o,mix(dp,md,.35+.6*F.z),max(ln(g.x,.012),ln(g.y,.006)));}
+  float side=uSpine[9].w; vec2 p=vec2(-.225,0.); float an=PI, bd=.040;    // the tail curls over, and straightens to strike
+  for(int i=0;i<8;i++){float fi=float(i);an-=side*mix(.10+.075*fi,.02+.02*fi,st)+.03*sin(T*hr(1.6)+fi*.8);vec2 e=p+vec2(cos(an),sin(an))*.082;float w=mix(.043,.024,fi/7.);
+    float d=length(l-(p+e)*.5)-w; d=min(d,seg(l,p,e)-w*.70); nl=min(nl,max(0.,d)); if(i<7){o=over(o,mix(dp,md,.75),rstep(cq*.6,-.006,d));o=over(o,hi,rstep(w*.75,w*.2,length(l-(p+e)*.5))*.75);}
+    else{o=over(o,hi,rstep(cq*.6,-.006,length(l-p)-.034));vec2 v=e-p;o=over(o,vec3(1),ln(seg(l,p,p+v*.9+vec2(v.y,-v.x)*side*.35),.007));} p=e;}
+  for(float s=-1.;s<=1.;s+=2.){                                          // arms and pincers
+    float wv=.03*sin(T*hr(1.9)+s*1.3), op=.30+.16*sin(T*hr(2.3)+s)+.30*st; vec2 L=vec2(l.x,l.y*s),a=vec2(.105,.060),e=vec2(.185+wv,.185),h=vec2(.300+wv*1.6,.165-.03*st);
+    float d=min(seg(L,a,e),seg(L,e,h)); nl=min(nl,d); o=over(o,mix(md,hi,.25),ln(d,.020)); o=over(o,hi,ln(length(L-e),.020));
+    vec2 k=rot(.42)*(L-h); float pm=length((k-vec2(.040,0.))/vec2(.074,.054)); o=over(o,mix(md,hi,.15+.5*sqrt(max(0.,1.-pm*pm))),rstep(1.1,.85,pm));
+    for(float j=-1.;j<=1.;j+=2.){vec2 g0=vec2(.080,j*.030),g1=g0+vec2(cos(op),j*sin(op))*.062,g2=g1+vec2(cos(op*.4),-j*sin(op*.4+.18))*.078;float c=min(seg(k,g0,g1),seg(k,g1,g2));nl=min(nl,c);o=over(o,mix(md,hi,.45),ln(c,mix(.024,.006,smoothstep(.09,.21,k.x))));}
+  }
+  float bx=clamp((l.x+.24)/.375,0.,1.), bw=mix(.044,.082,smoothstep(0.,.75,bx))*(1.-.35*smoothstep(.86,1.,bx)), in_=step(l.x,.135)*step(-.24,l.x)*rstep(bw+cq*.5,bw-cq*.3,abs(l.y)); // plated back
+  float u=l.y/bw, pl=fract((l.x+.03*u*u)*19.), sh=sqrt(max(0.,1.-u*u)); o=over(o,mix(dp,mix(md,hi,.65*sh),smoothstep(.02,.45,pl)*(.35+.65*sh)),in_); o=over(o,hi,in_*rstep(.20,.06,abs(u))*step(.35,pl)*.85);
+  for(float s=-1.;s<=1.;s+=2.)o=over(o,vec3(1),rstep(.011+cq*.35,.003,length(l-vec2(.095,s*.020))));
+  o.rgb+=dp*(exp(-nl*13.)*.30)*(1.-o.a); cq*=Z; return o;
+}
+vec4 drawCompanion(vec2 q){
+  if(COMP==1)return drawDragon(q);
+  if(COMP==2)return drawSpider(q);
+  if(COMP==4)return drawScorpion(q);
+  vec3 c=vec3(0), a=K(vec3(.35,.90,.30),uA), b=K(vec3(1.,.95,.55),uB);   // fireflies
+  for(int i=0;i<16;i++){vec4 f=uSpine[i];float d=length(q-f.xy);c+=mix(a,b,rstep(f.w*1.8,0.,d))*(rstep(f.w+cq*.4,0.,d)*1.15+exp(-d/f.w*2.2)*.42)*f.z;}
+  return vec4(c,0.);
 }
 
 void main(){
   float vs=uViewScale>0.?uViewScale:1.;
   vec2 p=(gl_FragCoord.xy/uRes*uPx-uPx*.5)/uS*vs+uViewOff; p.y+=uPosY; // where the eye sits on screen
   vec3 add=vec3(0);
-  for(int i=0;i<4;i++){ vec4 s=uShock[i]; if(s.w<.5)continue;
+  bool scene=!EYE&&(BG>1||COMP>0);               // a scene answers a click in its own way
+  for(int i=0;i<4;i++){ vec4 s=uShock[i]; if(s.w<.5||s.z>1.15||scene)continue;
     vec2 d=p-s.xy; float l=length(d), k=(l-s.z*2.3)*19., f=max(0.,1.-s.z/1.15), g=exp(-k*k)*f;
     add+=mix(uA,uB,g)*g*.85; p-=d/max(l,.001)*g*.09*sign(k+.001);
   }
@@ -433,12 +601,13 @@ void main(){
   vec3 c=vec3(0);
   float x=p.x, in_=step(abs(x),1.), line=-.10*(1.-min(1.,x*x))+x*.045;
   float U=mix(line,upLid(x),uOpen), L=mix(line,loLid(x),min(1.,uOpen*.75+.25*step(.02,uOpen)));
-  float cw=max(uCell*vs,.0075);
+  float cw=max(uCell*vs,.0075); cq=uCell*vs/uWorld.x; E2=uWorld.yz;
+  vec4 cr=COMP>0?drawCompanion(toW(p)):vec4(0);
 
   vec2 pw=p; float wakeRim=0.;
-  if(uCursorFx==4||uBgStyle==4){
+  if(CFX==4&&BG!=4){                                  // the falls open around the cursor by themselves
     vec2 md=pw-uMouse; float ml=length(md);
-    float push=exp(-ml*ml*4.2)*.26*(uBgStyle==4?max(.45,uLight):uLight);
+    float push=exp(-ml*ml*4.2)*.26*uLight;
     if(ml>.001)pw-=md/ml*push;
     wakeRim=exp(-sqr((ml-.24)*10.))*uLight;
     for(int i=0;i<8;i++){ vec4 tr=uTrail[i]; if(tr.w<.05)continue;
@@ -446,14 +615,14 @@ void main(){
       if(tl>.001){ pw-=td/tl*exp(-tl*tl*7.5)*.11*f*tr.w; wakeRim=max(wakeRim,exp(-sqr((tl-.18)*11.))*f*.55); }
     }
   }
-  if(uCursorFx==2){
+  if(CFX==2){
     vec2 md=pw-uMouse; float ml=length(md);
     float pull=exp(-ml*ml*3.8)*.16*uLight;
     if(ml>.001)pw=uMouse+rot(pull*2.8)*md*(1.-pull*.45);
   }
 
   // eyeball
-  if(in_>.5 && p.y<U && p.y>L){
+  if(EYE && in_>.5 && p.y<U && p.y>L){
     float R=1.14; vec3 n=vec3(p,sqrt(max(0.,R*R-dot(p,p))))/R;
     vec3 q=n; q.yz=rot(uGaze.y)*q.yz; q.xz=rot(uGaze.x)*q.xz;
     float ir=.36; vec2 u=q.xy/ir; float r=length(u);
@@ -491,6 +660,7 @@ void main(){
     c*=.14+.86*smoothstep(-.01,.24,du)*(.90+.10*smoothstep(.2,.5,du)); c*=.50+.50*smoothstep(0.,.07,dl);
     c+=uB*.30*rstep(.022,.0,dl)*in_;           // wet lower rim
   } else {
+    if(EYE){
     float du=p.y-U, dl=L-p.y;
     if(in_>.5&&du>0.){
       float k=1.-x*x;
@@ -530,25 +700,30 @@ void main(){
       float br=step(.35,h2(floor(vec2(f+n,p.y/uCell*.6))+floor(uT*4.)));
       c+=in2*(1.-ph*.8)*(uB*1.2*rstep(cw*2.2,0.,abs(up))+uA*.75*br*step(0.,up)*exp(-max(0.,up)/tl*2.6));
     }
+    }
     // living background
     if(uNoise>0.){
+      float ef=EYE?smoothstep(.62,1.40,length(p*vec2(.80,1.18))):1.; // it keeps clear of the eye
       vec2 g=floor((gl_FragCoord.xy+(pw-p)*uS/vs*uRes/uPx)/uSub); // which character, once the cursor has bent the space
       float bgK=clamp(uNoise*2.1,0.,1.35);
-      if(uBgStyle==0){
+      if(BG==0){
         float cx=h1(g.x*.37+2.);
         float fl=fract(g.y/60.*(.6+cx)+uT*floor(108.+324.*cx)/3600.+cx*13.);
-        c+=uA*uNoise*step(.60,h1(g.x*1.3))*pow(1.-fl,9.)*.36*(.5+.5*h2(g+floor(uT*5.)))*smoothstep(.5,1.5,length(p*vec2(.8,1.25)));
-      }else if(uBgStyle==1) c+=codeBg(pw,g)*bgK;
-      else if(uBgStyle==2) c+=drawWeb(pw,uMouse,cw)*bgK;
-      else if(uBgStyle==3) c+=drawWaves(pw,uMouse,cw)*bgK;
-      else if(uBgStyle==4) c+=drawWaterfall(pw,p,uMouse,cw)*bgK;
+        c+=uA*uNoise*step(.60,h1(g.x*1.3))*pow(1.-fl,9.)*.36*(.5+.5*h2(g+floor(uT*5.)))*(EYE?smoothstep(.5,1.5,length(p*vec2(.8,1.25))):1.);
+      }else if(BG==1) c+=codeBg(toW(pw),toW(uMouse),g)*bgK*ef;
+      else{
+        vec2 q=toW(pw), m=toW(uMouse), gc=floor(gl_FragCoord.xy/uSub); vec3 w;
+        if(BG==2)w=drawWeb(q,m); else if(BG==3)w=drawSea(q,m,gc); else if(BG==4)w=drawFalls(q,m,gc); else if(BG==5)w=drawGalaxy(q); else if(BG==6)w=drawMeadow(q,m,gc); else w=drawDesert(q,m,gc);
+        c+=max(w,0.)*min(bgK,1.)*ef;
+      }
     }
   }
+  c=mix(c,cr.rgb,cr.a)+cr.rgb*(1.-cr.a);                          // the companion walks in front
   // cursor effects
-  if(uCursorFx==0&&uLight>0.){ // characters surface around the cursor
+  if(CFX==0&&uLight>0.){ // characters surface around the cursor
     vec2 g=floor(gl_FragCoord.xy/uSub); float d=length(p-uMouse), k=exp(-d*d*9.);
     c+=uLight*k*(uA*.16*(.35+.65*h2(g+floor(uT*3.)))+c*.45);
-  }else if(uCursorFx==1){ // lightning strikes on click + subtle micro-arc
+  }else if(CFX==1){ // lightning strikes on click + subtle micro-arc
     float d=length(p-uMouse);
     if(uLight>0.)c+=uLight*exp(-d*d*10.)*(uA*.10+c*.28);
     if(uLight>.15){
@@ -557,12 +732,12 @@ void main(){
     }
     for(int i=0;i<4;i++){ vec4 s=uShock[i]; if(s.w<.5||s.z>.45)continue;
       float f=max(0.,1.-s.z/.45); float sd=length(s.xy);
-      vec2 anc=sd>.25?s.xy/sd*.68*vec2(1.,.7):vec2(0.,0.);
+      vec2 anc=!EYE?vec2(s.x+(h1(float(i)+floor(s.x*50.))-.5)*.5,uPosY+E2.y*uWorld.x):sd>.25?s.xy/sd*.68*vec2(1.,.7):vec2(0.,0.); // from the sky, or from the eye
       float tk=floor(uT*18.)+float(i)*17.;
       c+=mix(uA,uB,f)*bolt(p,anc,s.xy,tk,.014)*f*1.45;
       c+=uB*bolt(p,mix(anc,s.xy,.5),s.xy+vec2(sin(tk)*.25,cos(tk*1.3)*.22),tk+31.,.009)*f*.9;
     }
-  }else if(uCursorFx==2){ // gravity halo + 4-point star flare on click
+  }else if(CFX==2){ // gravity halo + 4-point star flare on click
     if(uLight>0.){
       float d=length(p-uMouse), ring=exp(-sqr((d-.20)*13.))*uLight;
       c+=mix(uA,uB,.45)*ring*.42+uA*exp(-d*d*6.)*uLight*.14;
@@ -573,27 +748,30 @@ void main(){
       float dia=rstep(.16*(.4+s.z),0.,q.x+q.y);
       c+=mix(uA,uB,.85)*(sp*.75+dia*1.15)*f;
     }
-  }else if(uCursorFx==3){ // wind breeze + dandelion seeds/embers
-    if(uLight>0.){ float d=length(p-uMouse); c+=uA*exp(-d*d*7.)*uLight*.16; }
+  }else if(CFX==3){ // wind breeze + dandelion seeds/embers
+    if(uLight>0.&&EYE){ float d=length(p-uMouse); c+=uA*exp(-d*d*7.)*uLight*.16; }
     for(int i=0;i<24;i++){ vec4 pt=uPart[i]; if(pt.z<=0.||pt.w>=.5)continue;
+      if(!EYE){c+=K(vec3(.80,.92,1.),mix(uA,uB,.7))*tuft(toW(p)-toW(pt.xy),.040)*pt.z*.8;continue;}
       float d=length(p-pt.xy);
       float puff=rstep(.045,0.,d)*(.5+.5*sin(float(i)*3.1+uT*hr(7.)));
       float ray=rstep(.012,0.,min(abs(p.x-pt.x),abs(p.y-pt.y)))*rstep(.065,0.,d);
       c+=mix(uA,uB,.7)*(puff+ray*.65)*pt.z;
     }
-  }else if(uCursorFx==4){ // parting fluid slipstream rim + wake droplets
+  }else if(CFX==4){ // parting fluid slipstream rim + wake droplets
     c+=mix(uA,uB,.65)*wakeRim*.55;
     for(int i=0;i<8;i++){ vec4 tr=uTrail[i]; if(tr.w<.05)continue;
       float f=max(0.,1.-tr.z/.65);
       c+=uB*rstep(.038,0.,length(p-tr.xy))*f*tr.w*.45;
     }
   }
-  // companion + dragon fire sparks
-  if(uCompanion>0)c+=drawCompanion(p,cw);
-  if(uCompanion==1){
+  if(COMP==1){                                              // dragon sparks
+    vec2 q=toW(p);
     for(int i=0;i<24;i++){ vec4 pt=uPart[i]; if(pt.z<=0.||pt.w<.5)continue;
-      float d=length(p-pt.xy);
-      c+=mix(uA,uB,pt.z)*rstep(.055,0.,d)*pt.z*1.35;
+      c+=K(mix(vec3(1.,.30,.06),vec3(1.,.86,.40),pt.z),mix(uA,uB,pt.z))*rstep(.030+.022*pt.z,0.,length(q-toW(pt.xy)))*pt.z*1.35;
+    }
+  }else if(COMP==4){
+    for(int i=0;i<4;i++){ vec4 s=uShock[i]; if(s.w<.5)continue;
+      c+=K(vec3(.42,.56,1.),mix(uA,uB,.5))*dendrite(toW(p)-toW(s.xy),s.z,h1(float(i)+floor(s.x*40.)))*1.15;
     }
   }
   o=vec4(clamp(c+add,0.,1.),1);

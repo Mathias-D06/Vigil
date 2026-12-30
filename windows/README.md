@@ -4,7 +4,7 @@ A live wallpaper that needs nothing else installed. Windows 10 or 11, 64-bit, Op
 
 ## How it works
 - `src/eye.hpp`: behaviour. No Windows or graphics code in it.
-- `src/painter.hpp`: four drawing passes. The eye, then one pixel per character, then the glow, then the screen.
+- `src/painter.hpp`: four drawing passes. The eye or living world, then one pixel per character, then the glow, then the screen.
 - `src/desktop.hpp`: finds the layer behind the icons (both the old layout and the Windows 11 24H2 one) and notices when it is covered.
 - `src/webview.hpp`, `ui.src.html`: the settings window. It only uses memory while it is open.
 - `src/main.cpp`: tray, settings, frame pacing, automatic quality.

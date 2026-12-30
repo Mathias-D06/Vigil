@@ -20,7 +20,7 @@ public final class VigilWallpaper extends WallpaperService {
         private EGLDisplay dpy; private EGLContext ctx; private EGLConfig cfg; private EGLSurface surf;
         private Painter painter; private Eye eye; private Settings S;
         private int w, h, asked = -1; private int badSwaps; private boolean visible, running, dirty = true, failed; private volatile boolean dead;
-        private long last, next; private long lastTap; private float tapX, tapY;
+        private long last, next, rebuilt; private long lastTap; private float tapX, tapY;
         private SensorManager sensors; private Sensor tilt; private final float[] raw = new float[9], rot = new float[9], base = new float[3]; private Display screen; private int turned; private boolean based, listening;
         private int bad, count, slow, from, tried; private float good, wait = 1.5f, sum, fast, pace, hold = 120f; private int top = 4; private float disp; private final float[] gaps = new float[45];
 
@@ -102,9 +102,9 @@ public final class VigilWallpaper extends WallpaperService {
             float dx = rot[6] - base[0], dy = base[2] * rot[7] - base[1] * rot[8]; for (int i = 0; i < 3; i++) base[i] += (rot[6 + i] - base[i]) * .006f;
             eye.tiltX = Eye.clamp(dx, -.8f, .8f); eye.tiltY = Eye.clamp(dy, -.8f, .8f);
         }
-        /** The sensor runs only while the eye is on screen and follows the tilt. Without it the eye looks straight ahead. */
+        /** The sensor runs only while the eye is on screen, not put away for a living world, and follows the tilt. Without it the eye looks straight ahead. */
         private void listen() {
-            boolean want = visible && tilt != null && S.f("ph_tilt") > 0; if (want == listening) return; listening = want; based = false;
+            boolean want = visible && tilt != null && S.f("ph_tilt") > 0 && eye.eyeOn; if (want == listening) return; listening = want; based = false;
             if (want) sensors.registerListener(this, tilt, SensorManager.SENSOR_DELAY_GAME, gl); else { sensors.unregisterListener(this); eye.tiltX = eye.tiltY = 0; }
         }
         @Override public void onAccuracyChanged(Sensor s, int a) { }
@@ -124,10 +124,11 @@ public final class VigilWallpaper extends WallpaperService {
                 if (!EGL14.eglMakeCurrent(dpy, surf, surf, ctx)) {
                     int err = EGL14.eglGetError(); if (err == EGL14.EGL_CONTEXT_LOST && !fresh) { again(); return; } throw new RuntimeException("EGL current: " + err);
                 }
-                if (painter == null) painter = new Painter(Settings.asset(VigilWallpaper.this, "scene.glsl"), Settings.asset(VigilWallpaper.this, "ascii.glsl"));
+                if (painter == null) painter = new Painter(asset("scene"), asset("cells"), asset("bloom"), asset("compose"));
                 failed = false; badSwaps = 0;
             } catch (RuntimeException e) { failed = true; Log.e("Vigil", "Could not start OpenGL", e); dropSurface(); }
         }
+        private String asset(String name) { return Settings.asset(VigilWallpaper.this, name + ".glsl"); }
         private void open() { Surface s = getSurfaceHolder().getSurface(); if (failed) again(); else if (s != null && s.isValid()) surface(s); start(); }
         private RuntimeException broken(String what) { return new RuntimeException("EGL " + what + ": " + EGL14.eglGetError()); }
         private void dropSurface() {
@@ -160,10 +161,13 @@ public final class VigilWallpaper extends WallpaperService {
             if (S.i("gfx") == 0) adapt(gap, cap);
             try {
                 if (dirty) { painter.layout(S, w, h); dirty = false; }
-                eye.update(Math.min(.05f, gap), painter.posY(S)); painter.draw(eye);
+                float s = painter.size(S); eye.update(Math.min(.05f, gap), painter.posY(S), painter.W / 2f / s, painter.H / 2f / s); painter.draw(eye);
                 if (EGL14.eglSwapBuffers(dpy, surf)) badSwaps = 0;
                 else { int err = EGL14.eglGetError(); Log.w("Vigil", "swap failed " + err); if (err == EGL14.EGL_CONTEXT_LOST || ++badSwaps > 30) { badSwaps = 0; again(); } } // one bad frame can pass by itself
-            } catch (RuntimeException e) { Log.e("Vigil", "Drawing stopped", e); failed = true; stop(); }
+            } catch (RuntimeException e) {
+                Log.e("Vigil", "Drawing stopped", e); // graphics memory can run out for a moment, so build everything again, but not over and over
+                if (rebuilt == 0 || t - rebuilt > 60000000000L) { rebuilt = t; again(); } else { failed = true; stop(); }
+            }
         }
 
         /** Ask for a display mode that suits the limit. Surface.setFrameRate exists from Android 11. */
