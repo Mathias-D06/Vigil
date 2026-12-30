@@ -3,6 +3,7 @@ package app.vigil.eye;
 import android.app.WallpaperManager;
 import android.content.*;
 import android.hardware.*;
+import android.hardware.display.DisplayManager;
 import android.opengl.*;
 import android.os.*;
 import android.service.wallpaper.WallpaperService;
@@ -18,10 +19,10 @@ public final class VigilWallpaper extends WallpaperService {
         private HandlerThread thread; private Handler gl;
         private EGLDisplay dpy; private EGLContext ctx; private EGLConfig cfg; private EGLSurface surf;
         private Painter painter; private Eye eye; private Settings S;
-        private int w, h, asked = -1; private boolean visible, running, dirty = true, failed; private volatile boolean dead;
+        private int w, h, asked = -1; private int badSwaps; private boolean visible, running, dirty = true, failed; private volatile boolean dead;
         private long last, next; private long lastTap; private float tapX, tapY;
-        private SensorManager sensors; private Sensor tilt; private final float[] rot = new float[9]; private float baseX, baseY; private boolean based;
-        private int bad, count; private float good, wait = 1.5f, sum, fast; private int top = 4; private float disp; private final float[] gaps = new float[45];
+        private SensorManager sensors; private Sensor tilt; private final float[] raw = new float[9], rot = new float[9], base = new float[3]; private Display screen; private int turned; private boolean based, listening;
+        private int bad, count, slow, from, tried; private float good, wait = 1.5f, sum, fast, pace, hold = 120f; private int top = 4; private float disp; private final float[] gaps = new float[45];
 
         @Override public void onCreate(SurfaceHolder holder) {
             super.onCreate(holder); setTouchEventsEnabled(true);
@@ -29,20 +30,23 @@ public final class VigilWallpaper extends WallpaperService {
             S = new Settings(Settings.tables(VigilWallpaper.this), Settings.load(VigilWallpaper.this)); eye = new Eye(S, System.nanoTime());
             getSharedPreferences(Settings.FILE, 0).registerOnSharedPreferenceChangeListener(this);
             sensors = (SensorManager) getSystemService(SENSOR_SERVICE); tilt = sensors == null ? null : sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
+            DisplayManager dm = (DisplayManager) getSystemService(DISPLAY_SERVICE); screen = dm == null ? null : dm.getDisplay(Display.DEFAULT_DISPLAY);
         }
 
         @Override public void onSharedPreferenceChanged(SharedPreferences p, String key) {
+            if (!Settings.STAMP.equals(key)) return; // fires once per save(), even when the JSON string is identical
             final String json = Settings.load(VigilWallpaper.this);
+            final int clear = p.getInt(Settings.CLEAR, 0);
             gl.post(new Runnable() { public void run() {
                 Settings n = new Settings(Settings.tables(VigilWallpaper.this), json); n.autoLevel = S.autoLevel;
-                if (n.i("gfx") != S.i("gfx") || n.i("fps") != S.i("fps")) { n.autoLevel = 3; top = 4; bad = count = 0; good = sum = 0; wait = 1.5f; }
-                S = n; eye.settings(n); dirty = true; asked = -1;
+                if (n.i("gfx") != S.i("gfx") || n.i("fps") != S.i("fps")) { n.autoLevel = 3; top = 4; bad = count = slow = tried = 0; good = sum = disp = 0; wait = 1.5f; hold = 120f; }
+                S = n; eye.settings(n, clear); dirty = true; asked = -1; listen();
             }});
         }
 
-        @Override public void onSurfaceChanged(final SurfaceHolder holder, int format, final int width, final int height) {
+        @Override public void onSurfaceChanged(SurfaceHolder holder, int format, final int width, final int height) {
             super.onSurfaceChanged(holder, format, width, height);
-            gl.post(new Runnable() { public void run() { w = width; h = height; dirty = true; asked = -1; surface(holder.getSurface()); start(); } });
+            gl.post(new Runnable() { public void run() { w = width; h = height; dirty = true; asked = -1; open(); } });
         }
 
         @Override public void onSurfaceDestroyed(SurfaceHolder holder) { // wait, so nothing draws to a surface that has gone
@@ -53,16 +57,15 @@ public final class VigilWallpaper extends WallpaperService {
 
         @Override public void onVisibilityChanged(final boolean v) {
             gl.post(new Runnable() { public void run() {
-                visible = v;
-                if (v) { eye.wake(); based = false; if (tilt != null && S.f("ph_tilt") > 0) sensors.registerListener(EyeEngine.this, tilt, SensorManager.SENSOR_DELAY_GAME, gl); start(); }
-                else { stop(); if (tilt != null) sensors.unregisterListener(EyeEngine.this); }
+                visible = v; listen(); if (!v) { stop(); return; }
+                eye.wake(); if ((surf == null || failed) && w > 0) open(); else start(); // another try, if the last one came at a bad moment
             }});
         }
 
         @Override public void onDestroy() {
             dead = true; getSharedPreferences(Settings.FILE, 0).unregisterOnSharedPreferenceChangeListener(this);
             gl.post(new Runnable() { public void run() {
-                stop(); if (tilt != null) sensors.unregisterListener(EyeEngine.this); dropSurface();
+                stop(); visible = false; listen(); dropSurface();
                 if (ctx != null) { EGL14.eglDestroyContext(dpy, ctx); ctx = null; }
                 if (dpy != null) { EGL14.eglReleaseThread(); }
             }});
@@ -89,35 +92,51 @@ public final class VigilWallpaper extends WallpaperService {
 
         // ---- tilt: the eye keeps looking at you, measured from however the phone is usually held
         @Override public void onSensorChanged(SensorEvent e) {
-            SensorManager.getRotationMatrixFromVector(rot, e.values); 
-            // rot[6..8] is "up" as the phone sees it. This stays steady even when the phone is held upright
-            float rx = rot[6], ry = -(float) Math.atan2(rot[8], rot[7]); if (!based) { baseX = rx; baseY = ry; based = true; }
-            float dx = rx - baseX, dy = wrap(ry - baseY); baseX += dx * .006f; baseY = wrap(baseY + dy * .006f);
+            if (!listening) return; SensorManager.getRotationMatrixFromVector(raw, e.values); int turn = screen == null ? Surface.ROTATION_0 : screen.getRotation(); if (turn != turned) { turned = turn; based = false; }
+            int x = turn == Surface.ROTATION_90 ? SensorManager.AXIS_Y : turn == Surface.ROTATION_180 ? SensorManager.AXIS_MINUS_X : turn == Surface.ROTATION_270 ? SensorManager.AXIS_MINUS_Y : SensorManager.AXIS_X;
+            int y = turn == Surface.ROTATION_90 ? SensorManager.AXIS_MINUS_X : turn == Surface.ROTATION_180 ? SensorManager.AXIS_MINUS_Y : turn == Surface.ROTATION_270 ? SensorManager.AXIS_X : SensorManager.AXIS_Y;
+            SensorManager.remapCoordinateSystem(raw, x, y, rot);
+            // rot[6..8] is "up" as the screen sees it, whichever way it is turned. The vertical tilt is the turn from the usual "up" to this one, times
+            // how much of each points along the screen: with none left there is no angle to measure, and this fades to nothing where an angle would spin
+            if (!based) { System.arraycopy(rot, 6, base, 0, 3); based = true; }
+            float dx = rot[6] - base[0], dy = base[2] * rot[7] - base[1] * rot[8]; for (int i = 0; i < 3; i++) base[i] += (rot[6 + i] - base[i]) * .006f;
             eye.tiltX = Eye.clamp(dx, -.8f, .8f); eye.tiltY = Eye.clamp(dy, -.8f, .8f);
         }
-        private float wrap(float a) { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; }
+        /** The sensor runs only while the eye is on screen and follows the tilt. Without it the eye looks straight ahead. */
+        private void listen() {
+            boolean want = visible && tilt != null && S.f("ph_tilt") > 0; if (want == listening) return; listening = want; based = false;
+            if (want) sensors.registerListener(this, tilt, SensorManager.SENSOR_DELAY_GAME, gl); else { sensors.unregisterListener(this); eye.tiltX = eye.tiltY = 0; }
+        }
         @Override public void onAccuracyChanged(Sensor s, int a) { }
 
         // ---- OpenGL
         private void surface(Surface s) {
             try {
-                if (dpy == null) {
-                    dpy = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY); int[] v = new int[2]; EGL14.eglInitialize(dpy, v, 0, v, 1);
+                boolean fresh = dpy == null;
+                if (fresh) { // dpy is only kept once everything works, so a failure here starts from nothing next time
+                    EGLDisplay d = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY); int[] v = new int[2]; if (d == EGL14.EGL_NO_DISPLAY || !EGL14.eglInitialize(d, v, 0, v, 1)) throw broken("display");
                     EGLConfig[] c = new EGLConfig[1]; int[] n = new int[1];
-                    EGL14.eglChooseConfig(dpy, new int[]{EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_RENDERABLE_TYPE, EGLExt.EGL_OPENGL_ES3_BIT_KHR, EGL14.EGL_NONE}, 0, c, 0, 1, n, 0);
-                    cfg = c[0]; ctx = EGL14.eglCreateContext(dpy, cfg, EGL14.EGL_NO_CONTEXT, new int[]{EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE}, 0);
+                    if (!EGL14.eglChooseConfig(d, new int[]{EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_RENDERABLE_TYPE, EGLExt.EGL_OPENGL_ES3_BIT_KHR, EGL14.EGL_NONE}, 0, c, 0, 1, n, 0) || n[0] < 1) throw broken("config");
+                    EGLContext x = EGL14.eglCreateContext(d, c[0], EGL14.EGL_NO_CONTEXT, new int[]{EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE}, 0); if (x == null || x == EGL14.EGL_NO_CONTEXT) throw broken("context");
+                    dpy = d; cfg = c[0]; ctx = x;
                 }
-                dropSurface(); surf = EGL14.eglCreateWindowSurface(dpy, cfg, s, new int[]{EGL14.EGL_NONE}, 0); EGL14.eglMakeCurrent(dpy, surf, surf, ctx);
+                dropSurface(); EGLSurface made = EGL14.eglCreateWindowSurface(dpy, cfg, s, new int[]{EGL14.EGL_NONE}, 0); if (made == null || made == EGL14.EGL_NO_SURFACE) throw broken("surface"); surf = made;
+                if (!EGL14.eglMakeCurrent(dpy, surf, surf, ctx)) {
+                    int err = EGL14.eglGetError(); if (err == EGL14.EGL_CONTEXT_LOST && !fresh) { again(); return; } throw new RuntimeException("EGL current: " + err);
+                }
                 if (painter == null) painter = new Painter(Settings.asset(VigilWallpaper.this, "scene.glsl"), Settings.asset(VigilWallpaper.this, "ascii.glsl"));
-            } catch (RuntimeException e) { failed = true; Log.e("Vigil", "Could not start OpenGL", e); }
+                failed = false; badSwaps = 0;
+            } catch (RuntimeException e) { failed = true; Log.e("Vigil", "Could not start OpenGL", e); dropSurface(); }
         }
+        private void open() { Surface s = getSurfaceHolder().getSurface(); if (failed) again(); else if (s != null && s.isValid()) surface(s); start(); }
+        private RuntimeException broken(String what) { return new RuntimeException("EGL " + what + ": " + EGL14.eglGetError()); }
         private void dropSurface() {
             if (surf == null) return; EGL14.eglMakeCurrent(dpy, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT); EGL14.eglDestroySurface(dpy, surf); surf = null;
         }
 
         /** Android threw the graphics context away (it can after sleep or a driver restart), so build everything again. */
         private void again() {
-            Surface s = getSurfaceHolder().getSurface(); dropSurface(); EGL14.eglDestroyContext(dpy, ctx); ctx = null; dpy = null; painter = null; dirty = true;
+            Surface s = getSurfaceHolder().getSurface(); dropSurface(); if (ctx != null) EGL14.eglDestroyContext(dpy, ctx); ctx = null; dpy = null; painter = null; dirty = true;
             if (s != null && s.isValid()) surface(s); if (surf == null || failed) stop();
         }
 
@@ -129,7 +148,7 @@ public final class VigilWallpaper extends WallpaperService {
         private int limit(long t) {
             if (saverAt == 0 || t - saverAt > 2000000000L) { saverAt = t; PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE); saver = pm != null && pm.isPowerSaveMode(); }
             int c = S.fps.optInt(S.i("fps"));
-            boolean rest = S.on("gfx_idle") && eye.resting() && Math.hypot(eye.tiltX, eye.tiltY) < .06, save = S.on("ph_saver") && saver;
+            boolean rest = S.on("gfx_idle") && eye.resting() && (S.f("ph_tilt") <= 0 || Math.hypot(eye.tiltX, eye.tiltY) < .06), save = S.on("ph_saver") && saver;
             return rest || save ? (c == 0 ? 30 : Math.min(c, 30)) : c;
         }
 
@@ -142,7 +161,8 @@ public final class VigilWallpaper extends WallpaperService {
             try {
                 if (dirty) { painter.layout(S, w, h); dirty = false; }
                 eye.update(Math.min(.05f, gap), painter.posY(S)); painter.draw(eye);
-                if (!EGL14.eglSwapBuffers(dpy, surf)) { int err = EGL14.eglGetError(); Log.w("Vigil", "swap failed " + err); if (err == EGL14.EGL_CONTEXT_LOST) again(); }
+                if (EGL14.eglSwapBuffers(dpy, surf)) badSwaps = 0;
+                else { int err = EGL14.eglGetError(); Log.w("Vigil", "swap failed " + err); if (err == EGL14.EGL_CONTEXT_LOST || ++badSwaps > 30) { badSwaps = 0; again(); } } // one bad frame can pass by itself
             } catch (RuntimeException e) { Log.e("Vigil", "Drawing stopped", e); failed = true; stop(); }
         }
 
@@ -156,10 +176,26 @@ public final class VigilWallpaper extends WallpaperService {
         private void adapt(float gap, int cap) {
             if (gap > .4f || cap == 30 && S.fps.optInt(S.i("fps")) != 30) { count = 0; sum = 0; return; }
             if ((wait -= gap) > 0) return; gaps[count++] = gap; sum += gap; if (count < 45) return;
-            Arrays.sort(gaps); fast = gaps[9]; float mean = sum / 45; count = 0; sum = 0; disp = disp == 0 ? fast : Math.min(disp, fast);
+            Arrays.sort(gaps); fast = gaps[9]; float mean = sum / 45; count = 0; sum = 0;
+            if (disp == 0) disp = Math.min(fast, .020f); // no display is slower than 50 Hz until lowering the quality fails to help
+            if (fast <= disp * 1.15f) { disp = Math.min(disp, fast); slow = 0; }
+            else if (slow == 0 || Math.abs(fast - pace) > pace * .1f) { slow = 1; pace = fast; from = S.autoLevel; }
+            else if (++slow > 3 && (S.autoLevel < from || S.autoLevel == 1)) { // same pace at a lower level: the display slowed down, not the drawing
+                disp = fast; slow = bad = 0;
+                if (S.autoLevel < from) { S.autoLevel = from; top = Math.max(top, from); wait = 1.2f; dirty = true; }
+            }
             float want = Math.max(cap > 0 ? 1f / cap : 0, disp), floor = new float[]{0, 0, .020f, .011f, 0}[S.autoLevel];
-            if (mean > Math.max(want * 1.22f, floor)) { good = 0; if (++bad >= 2 && S.autoLevel > 1) { top = --S.autoLevel; bad = 0; wait = 1.2f; dirty = true; } }
-            else { bad = 0; if ((good += mean * 45) > 15 && S.autoLevel < top) { S.autoLevel++; good = 0; wait = 1.2f; dirty = true; } }
+            if (mean > Math.max(want * 1.22f, floor)) {
+                good = 0;
+                if (++bad >= 2 && S.autoLevel > 1) {
+                    S.autoLevel--; if (S.autoLevel + 1 == tried) hold = Math.min(hold * 2, 3600f);
+                    top = S.autoLevel; bad = 0; wait = 1.2f; dirty = true;
+                }
+            } else {
+                bad = 0;
+                if ((good += mean * 45) > 15 && S.autoLevel < top) { S.autoLevel++; if (slow > 0) from = Math.max(from, S.autoLevel); good = 0; wait = 1.2f; dirty = true; }
+                else if (good > hold && top < 4) { tried = ++top; } // a busy spell should not lower the quality for ever
+            }
         }
     }
 }

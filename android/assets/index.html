@@ -7,8 +7,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
 html,body{margin:0;height:100%;background:#020405;overflow:hidden}
-canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
-#err{position:fixed;inset:0;display:none;place-items:center;color:#9bb;font:16px/1.5 system-ui;text-align:center;padding:24px}
+canvas{position:fixed;top:0;left:0;width:100%;height:100%;display:block;touch-action:none}
+#err{position:fixed;top:0;right:0;bottom:0;left:0;display:none;place-items:center;color:#9bb;font:16px/1.5 system-ui;text-align:center;padding:24px}
 </style>
 </head>
 <body>
@@ -469,11 +469,12 @@ const S={
   gal_style:0, gal_arms:2, gal_twist:100, gal_tilt:45, gal_speed:100, gal_color:0, gal_on:true,
   hole_style:0, hole_size:100, hole_angle:0, hole_speed:100, hole_color:0, hole_on:true,
   scale:100, pos:0, tracking:100, glitch:100, dust:50, noise:40, lashes:true, squint:true,
+  bg_style:0, cursor_fx:0, companion:0,
   ph_tap:0, ph_tilt:100, ph_saver:true,
   code:""};
-const DEF={...S};
+const DEF=Object.assign({},S);
 const KEY=['iris','dial','chip','gal','hole'], STYLES=4;
-const LIM={form:[0,5],click:[0,3],theme:[0,6],gfx:[0,5],fps:[0,7],gfx_scale:[40,100],gfx_samp:[0,2],gfx_cols:[120,480],look:[0,10],chars:[0,11],finish:[0,6],finish_amt:[0,100],density:[120,480],contrast:[50,200],bright:[-40,40],shadows:[0,60],coverage:[40,100],backdrop:[0,100],glow:[0,120],flicker:[0,100],light:[0,100],iris_style:[0,3],iris_pupil:[0,4],iris_size:[60,150],iris_detail:[50,200],iris_tone:[0,100],iris_color:[0,7],dial_style:[0,3],dial_sec:[0,2],dial_width:[60,160],dial_glow:[0,150],dial_color:[0,7],chip_style:[0,3],chip_detail:[60,180],chip_core:[50,150],chip_speed:[0,300],chip_color:[0,7],gal_style:[0,3],gal_arms:[2,6],gal_twist:[30,200],gal_tilt:[0,100],gal_speed:[0,300],gal_color:[0,7],hole_style:[0,3],hole_size:[60,150],hole_angle:[-90,90],hole_speed:[0,300],hole_color:[0,7],scale:[50,200],pos:[-40,40],tracking:[20,200],glitch:[0,150],dust:[0,100],noise:[0,100],ph_tap:[0,2],ph_tilt:[0,200]}; // the range every number is held to, whatever a code or file asks for
+const LIM={form:[0,5],click:[0,3],theme:[0,6],gfx:[0,5],fps:[0,7],gfx_scale:[40,100],gfx_samp:[0,2],gfx_cols:[120,480],look:[0,10],chars:[0,11],finish:[0,6],finish_amt:[0,100],density:[120,480],contrast:[50,200],bright:[-40,40],shadows:[0,60],coverage:[40,100],backdrop:[0,100],glow:[0,120],flicker:[0,100],light:[0,100],iris_style:[0,3],iris_pupil:[0,4],iris_size:[60,150],iris_detail:[50,200],iris_tone:[0,100],iris_color:[0,7],dial_style:[0,3],dial_sec:[0,2],dial_width:[60,160],dial_glow:[0,150],dial_color:[0,7],chip_style:[0,3],chip_detail:[60,180],chip_core:[50,150],chip_speed:[0,300],chip_color:[0,7],gal_style:[0,3],gal_arms:[2,6],gal_twist:[30,200],gal_tilt:[0,100],gal_speed:[0,300],gal_color:[0,7],hole_style:[0,3],hole_size:[60,150],hole_angle:[-90,90],hole_speed:[0,300],hole_color:[0,7],scale:[50,200],pos:[-40,40],tracking:[20,200],glitch:[0,150],dust:[0,100],noise:[0,100],bg_style:[0,4],cursor_fx:[0,4],companion:[0,3],ph_tap:[0,2],ph_tilt:[0,200]}; // the range every number is held to, whatever a code or file asks for
 let hostFps=0;
 // ---- graphics quality. Auto moves between these levels by watching the frame rate
 const FPS=[30,60,90,120,144,165,240,0], LEVELS=[null,
@@ -582,7 +583,7 @@ const eyeSize=()=>S.scale/100*Math.min(W*.385,H*.62);
 // ---- behaviour
 const E={form:0,yaw:0,pitch:0,vy:0,vp:0,open:0,pupil:.36,slit:0,storm:0,lift:0,t:0,gt:0,ph:20,v:0,light:0};
 const over=[null,null,null,null,null];             // styles picked by clicking, until a setting changes them
-const wantStyle=f=>over[f]??S[KEY[f]+'_style'];
+const wantStyle=f=>over[f]!==null?over[f]:S[KEY[f]+'_style'];
 let mx=0,my=0,lastMove=-99,now=0,blink=-1,pending=-1,nextBlink=3,wander=[0,0],nextWander=0,wasCorner=false;
 layout(); // size everything before any mouse event can arrive
 let clicks=[],lastDown=-1,shocks=[],stormSwap=0,col=THEMES[0].a.concat(THEMES[0].b,THEMES[0].w);
@@ -633,7 +634,7 @@ function update(dt){
   E.pupil=ease(E.pupil,.25+.19*near+.012*Math.sin(now*.9),5,dt);
   E.slit=ease(E.slit,hov?1:0,8,dt);
   E.gt+=dt;
-  E.ph+=dt*(hov?2.4:1)*(S[KEY[E.form]+'_speed']??100)/100; // forms run faster while watched closely
+  E.ph+=dt*(hov?2.4:1)*(KEY[E.form]+'_speed' in S?S[KEY[E.form]+'_speed']:100)/100; // forms run faster while watched closely
   if(E.v!==wantStyle(E.form)&&blink<0)doBlink();
   E.light=ease(E.light,lastMove>-50&&now-lastMove<4?1:0,3,dt);
   E.lift=ease(E.lift,E.pitch*.22,9,dt);
@@ -642,10 +643,10 @@ function update(dt){
   if(blink>=0){
     blink+=dt;const c=.085,h=.045,o=.17;
     lid=blink<c?1-blink/c:blink<c+h?0:Math.min(1,(blink-c-h)/o);lid=lid*lid*(3-2*lid);
-    if(blink>=c){if(E.ph>3600)E.ph=20;if(E.gt>3600)E.gt=0;if(pending>=0){E.form=pending;pending=-1;}E.v=wantStyle(E.form);}
+    if(blink>=c){if(blink<c+h){if(E.ph>3600)E.ph=20;if(E.gt>3600)E.gt-=3600;}if(pending>=0){E.form=pending;pending=-1;}E.v=wantStyle(E.form);}
     if(blink>c+h+o)blink=-1;
   }
-  E.openBase=ease(E.openBase??0,(hov?.66:1)-(idle?.05:0)+E.pitch*.12,8,dt);
+  E.openBase=ease(E.openBase||0,(hov?.66:1)-(idle?.05:0)+E.pitch*.12,8,dt);
   E.open=E.openBase*lid;
   if(E.storm>0){
     E.storm=Math.max(0,E.storm-dt/1.5);
@@ -661,7 +662,7 @@ function draw(){
   gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,cols*sub[0],rows*sub[1]);gl.useProgram(P1.p);
   gl.uniform2f(u.uRes,cols*sub[0],rows*sub[1]);gl.uniform2f(u.uSub,...sub);gl.uniform1f(u.uPosY,posY());gl.uniform2f(u.uMouse,mx,my);gl.uniform1f(u.uLight,E.light*S.light/100);
   gl.uniform2f(u.uPx,cols*cw,rows*ch);
-  gl.uniform1f(u.uS,s);gl.uniform1f(u.uCell,cw/s);gl.uniform1f(u.uT,E.gt%3600);
+  gl.uniform1f(u.uS,s);gl.uniform1f(u.uCell,cw/s);gl.uniform1f(u.uT,E.gt);
   gl.uniform1f(u.uOpen,E.open);gl.uniform1f(u.uPupil,E.pupil);gl.uniform1f(u.uSlit,E.slit);
   gl.uniform1f(u.uStorm,storm);gl.uniform1f(u.uPh,E.ph);gl.uniform1f(u.uDust,S.dust/100);
   gl.uniform1f(u.uNoise,R('noise')/100);gl.uniform1f(u.uLash,S.lashes?1:0);gl.uniform1f(u.uLift,E.lift);
@@ -685,7 +686,7 @@ function draw(){
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.generateMipmap(gl.TEXTURE_2D);
   gl.uniform1i(v.uTex,0);gl.uniform1i(v.uAtlas,1);gl.uniform2f(v.uPx,W,H);gl.uniform2f(v.uGrid,cols,rows);
   gl.uniform2f(v.uCellPx,cw,ch);gl.uniform2f(v.uOff,Math.floor((W-cols*cw)/2),Math.floor((H-rows*ch)/2));
-  gl.uniform1f(v.uN,N);gl.uniform1f(v.uT,now%3600);gl.uniform1f(v.uStorm,storm);gl.uniform1f(v.uGlow,R('glow')/100);
+  gl.uniform1f(v.uN,N);gl.uniform1f(v.uT,E.gt);gl.uniform1f(v.uStorm,storm);gl.uniform1f(v.uGlow,R('glow')/100);
   gl.uniform2f(v.uSub,...sub);gl.uniform1f(v.uLod,Math.log2(sub[0]));gl.uniform1f(v.uFx,Q('gfx_fx')?1:0);gl.uniform1i(v.uOrder,set_.o||0);gl.uniform1f(v.uEdge,set_.edge?1:0);
   gl.uniform1i(v.uFinish,R('finish'));gl.uniform1f(v.uAmt,R('finish_amt')/100);
   gl.uniform1f(v.uCon,R('contrast')/100);gl.uniform1f(v.uBri,S.bright/100);gl.uniform1f(v.uShadow,S.shadows/100);
@@ -703,10 +704,10 @@ const rgb=v=>{ // Lively sends "#RRGGBB", Wallpaper Engine sends "r g b" from 0 
 const LOCAL=k=>/^(gfx|fps|ph_|code|pos)/.test(k);
 const encode=()=>{const o={};for(const k in DEF)if(!LOCAL(k)&&S[k]!==DEF[k])o[k]=S[k];
   return 'VIGIL-'+btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
-const decode=t=>{try{const o=JSON.parse(decodeURIComponent(escape(atob(String(t).trim().replace(/^VIGIL-/,'').replace(/-/g,'+').replace(/_/g,'/')))));return o&&typeof o==='object'?o:null;}catch{return null;}};
+const decode=t=>{try{const o=JSON.parse(decodeURIComponent(escape(atob(String(t).trim().replace(/^VIGIL-/,'').replace(/-/g,'+').replace(/_/g,'/')))));return o&&typeof o==='object'?o:null;}catch(e){return null;}};
 let fromCode=null;                                   // values a pasted code asked for
 function set(k,v){
-  if(!Object.hasOwn(S,k))return;
+  if(!Object.prototype.hasOwnProperty.call(S,k))return;
   if(k==='code'){
     S.code=String(v);const o=S.code.trim()?decode(S.code):null;fromCode=null;if(!o)return false;
     const all={};for(const n in DEF)if(!LOCAL(n))all[n]=n in o?o[n]:DEF[n];
@@ -722,6 +723,7 @@ function set(k,v){
   v=typeof S[k]==='boolean'?!!v:Number(v);
   if(v!==v)return;
   if(k in LIM)v=clamp(v,...LIM[k]);
+  if(k==='bg_style'||k==='cursor_fx'||k==='companion')v=clamp(Math.round(v),LIM[k][0],LIM[k][1]);
   const changed=S[k]!==v;S[k]=v;
   if(k==='look'){S.look=clamp(v|0,0,LOOKS.length-1);touched={};dirty=true;}
   else if(changed&&now>2.5)touched[k]=true;
@@ -778,7 +780,7 @@ if(!window.VIGIL_MANUAL)requestAnimationFrame(t=>{last=t;loop(t);});
 }
 </script>
 <style>
-#ui{position:fixed;inset:auto 0 0;display:flex;flex-direction:column;align-items:center;font:500 15px/1.2 ui-monospace,Consolas,Menlo,monospace;color:#cfe0df;pointer-events:none;padding-bottom:max(8px,env(safe-area-inset-bottom))}
+#ui{position:fixed;left:0;right:0;bottom:0;display:flex;flex-direction:column;align-items:center;font:500 15px/1.2 ui-monospace,Consolas,Menlo,monospace;color:#cfe0df;pointer-events:none;padding-bottom:max(8px,env(safe-area-inset-bottom))}
 #ui.open{background:#0a1112;pointer-events:auto}
 #ui button{height:44px;min-width:44px;padding:0 9px;border:0;background:none;color:#9fb0b0;font:inherit;cursor:pointer;border-radius:8px}
 #ui button[aria-pressed=true]{color:#fff;text-decoration:underline;text-underline-offset:6px}
@@ -809,18 +811,19 @@ if(!window.VIGIL_MANUAL)requestAnimationFrame(t=>{last=t;loop(t);});
 </div>
 <script>
 {
-const V=window.Vigil,SCHEMA=[["General", [["form", "Eye form", "dd", ["Changes on click", "Iris", "Dial", "Circuit", "Galaxy", "Event horizon"], 0], ["click", "What a click does", "dd", ["Next form", "Next style of this form", "Next form, random style", "Just blink"], 0], ["theme", "Colour theme", "dd", ["Aurora", "Solar", "Violet", "Ice", "Rose", "Mono", "Custom"], 0], ["cust_a", "Custom: main colour", "col", null, "#1ADBA8"], ["cust_b", "Custom: accent colour", "col", null, "#CCFFB8"], ["cust_w", "Custom: white of the eye", "col", null, "#CCEBE6"]]], ["Graphics", [["gfx", "Quality preset", "dd", ["Auto", "Low", "Medium", "High", "Ultra", "Custom (use the settings below)"], 0], ["fps", "Frame rate limit", "dd", ["30 fps", "60 fps", "90 fps", "120 fps", "144 fps", "165 fps", "240 fps", "Match display"], 7], ["gfx_idle", "Drop to 30 fps when left alone", "cb", null, true], ["gfx_scale", "Render resolution (%)", "sl", [40, 100, 5], 100], ["gfx_samp", "Edge smoothing", "dd", ["Off", "2x", "4x"], 1], ["gfx_cols", "Most characters across", "sl", [120, 480, 20], 480], ["gfx_fx", "Glow and backdrop effects", "cb", null, true], ["gfx_stats", "Show FPS counter", "cb", null, false]]], ["Look", [["look", "Ready-made look (overrides this section)", "dd", ["Use the settings below", "Terminal", "Falling glyphs", "Fine braille", "LED wall", "Print dots", "Engraving", "Fluted glass", "Thermal camera", "Oil film", "Blueprint"], 0], ["chars", "Characters", "dd", ["Classic", "Minimal", "Maths", "Binary", "Katakana", "Your own words", "Fine braille", "Dots", "Squares", "Diamonds", "Crosses", "Lines"], 0], ["own_chars", "Your own words", "tx", null, "VIGIL "], ["finish", "Finish", "dd", ["None", "CRT screen", "Colour fringe", "Fluted glass", "Thermal", "Oil film", "Blueprint"], 0], ["finish_amt", "Finish strength (%)", "sl", [0, 100, 5], 70], ["density", "Character density (columns)", "sl", [120, 480, 10], 240], ["contrast", "Contrast (%)", "sl", [50, 200, 5], 100], ["bright", "Brightness", "sl", [-40, 40, 5], 0], ["shadows", "Hide shadows (%)", "sl", [0, 60, 5], 0], ["coverage", "Coverage (%)", "sl", [40, 100, 5], 100], ["backdrop", "Soft picture behind characters (%)", "sl", [0, 100, 5], 0], ["glow", "Glow (%)", "sl", [0, 120, 5], 60], ["flicker", "Character shimmer (%)", "sl", [0, 100, 5], 15], ["light", "Cursor light (%)", "sl", [0, 100, 5], 50]]], ["Iris", [["iris_style", "Style", "dd", ["Natural", "Crystal", "Ripples", "Sunburst"], 0], ["iris_pupil", "Pupil shape", "dd", ["Round, slit on hover", "Cat", "Goat", "Star", "Heart"], 0], ["iris_size", "Pupil size (%)", "sl", [60, 150, 5], 100], ["iris_detail", "Pattern detail (%)", "sl", [50, 200, 10], 100], ["iris_tone", "Accent colour (%)", "sl", [0, 100, 5], 50], ["iris_color", "Colours", "theme", null, 0], ["iris_on", "Include when clicking through", "cb", null, true]]], ["Dial", [["dial_style", "Style", "dd", ["Classic", "Minimal", "Rings", "Digital"], 0], ["dial_sec", "Seconds", "dd", ["Smooth", "Ticking", "Hidden"], 0], ["dial_24", "24-hour time (Digital)", "cb", null, true], ["dial_width", "Hand and ring thickness (%)", "sl", [60, 160, 10], 100], ["dial_glow", "Sweep glow (%)", "sl", [0, 150, 10], 100], ["dial_color", "Colours", "theme", null, 0], ["dial_on", "Include when clicking through", "cb", null, true]]], ["Circuit", [["chip_style", "Style", "dd", ["Chip", "Honeycomb", "Radar", "Cipher wheels"], 0], ["chip_detail", "Density (%)", "sl", [60, 180, 10], 100], ["chip_core", "Core size (%)", "sl", [50, 150, 5], 100], ["chip_speed", "Speed (%)", "sl", [0, 300, 10], 100], ["chip_color", "Colours", "theme", null, 0], ["chip_on", "Include when clicking through", "cb", null, true]]], ["Galaxy", [["gal_style", "Style", "dd", ["Spiral", "Barred spiral", "Ring", "Nebula"], 0], ["gal_arms", "Spiral arms", "sl", [2, 6, 1], 2], ["gal_twist", "Twist (%)", "sl", [30, 200, 10], 100], ["gal_tilt", "Tilt (%)", "sl", [0, 100, 5], 45], ["gal_speed", "Speed (%)", "sl", [0, 300, 10], 100], ["gal_color", "Colours", "theme", null, 0], ["gal_on", "Include when clicking through", "cb", null, true]]], ["Event horizon", [["hole_style", "Style", "dd", ["Black hole", "Eclipse", "Wormhole", "Pulsar"], 0], ["hole_size", "Size (%)", "sl", [60, 150, 5], 100], ["hole_angle", "Angle (degrees)", "sl", [-90, 90, 5], 0], ["hole_speed", "Speed (%)", "sl", [0, 300, 10], 100], ["hole_color", "Colours", "theme", null, 0], ["hole_on", "Include when clicking through", "cb", null, true]]], ["Eye and background", [["scale", "Eye size (%)", "sl", [50, 200, 5], 100], ["pos", "Height on screen (%)", "sl", [-40, 40, 2], 0], ["tracking", "Tracking speed (%)", "sl", [20, 200, 5], 100], ["glitch", "Glitch power (%)", "sl", [0, 150, 5], 100], ["dust", "Falling star dust (%)", "sl", [0, 100, 5], 50], ["noise", "Background characters (%)", "sl", [0, 100, 5], 40], ["lashes", "Eyelashes", "cb", null, true], ["squint", "Squint when hovered", "cb", null, true]]], ["Phone", [["ph_tap", "Change the eye with", "dd", ["A tap on empty space", "A double tap", "Nothing"], 0], ["ph_tilt", "Follow phone tilt (%)", "sl", [0, 200, 10], 100], ["ph_saver", "30 fps in battery saver", "cb", null, true]]], ["Settings code", [["code", "Paste a code from Vigil's Copy code button", "tx", null, ""]]]],G=Object.fromEntries(SCHEMA),$=i=>document.getElementById(i),el=(t,p,x={})=>{const e=Object.assign(document.createElement(t),x);p&&p.append(e);return e;};
+const V=window.Vigil,SCHEMA=[["General", [["form", "Eye form", "dd", ["Changes on click", "Iris", "Dial", "Circuit", "Galaxy", "Event horizon"], 0], ["click", "What a click does", "dd", ["Next form", "Next style of this form", "Next form, random style", "Just blink"], 0], ["theme", "Colour theme", "dd", ["Aurora", "Solar", "Violet", "Ice", "Rose", "Mono", "Custom"], 0], ["cust_a", "Custom: main colour", "col", null, "#1ADBA8"], ["cust_b", "Custom: accent colour", "col", null, "#CCFFB8"], ["cust_w", "Custom: white of the eye", "col", null, "#CCEBE6"]]], ["Graphics", [["gfx", "Quality preset", "dd", ["Auto", "Low", "Medium", "High", "Ultra", "Custom (use the settings below)"], 0], ["fps", "Frame rate limit", "dd", ["30 fps", "60 fps", "90 fps", "120 fps", "144 fps", "165 fps", "240 fps", "Match display"], 7], ["gfx_idle", "Drop to 30 fps when left alone", "cb", null, true], ["gfx_scale", "Render resolution (%)", "sl", [40, 100, 5], 100], ["gfx_samp", "Edge smoothing", "dd", ["Off", "2x", "4x"], 1], ["gfx_cols", "Most characters across", "sl", [120, 480, 20], 480], ["gfx_fx", "Glow and backdrop effects", "cb", null, true], ["gfx_stats", "Show FPS counter", "cb", null, false]]], ["Look", [["look", "Ready-made look (overrides this section)", "dd", ["Use the settings below", "Terminal", "Falling glyphs", "Fine braille", "LED wall", "Print dots", "Engraving", "Fluted glass", "Thermal camera", "Oil film", "Blueprint"], 0], ["chars", "Characters", "dd", ["Classic", "Minimal", "Maths", "Binary", "Katakana", "Your own words", "Fine braille", "Dots", "Squares", "Diamonds", "Crosses", "Lines"], 0], ["own_chars", "Your own words", "tx", null, "VIGIL "], ["finish", "Finish", "dd", ["None", "CRT screen", "Colour fringe", "Fluted glass", "Thermal", "Oil film", "Blueprint"], 0], ["finish_amt", "Finish strength (%)", "sl", [0, 100, 5], 70], ["density", "Character density (columns)", "sl", [120, 480, 10], 240], ["contrast", "Contrast (%)", "sl", [50, 200, 5], 100], ["bright", "Brightness", "sl", [-40, 40, 5], 0], ["shadows", "Hide shadows (%)", "sl", [0, 60, 5], 0], ["coverage", "Coverage (%)", "sl", [40, 100, 5], 100], ["backdrop", "Soft picture behind characters (%)", "sl", [0, 100, 5], 0], ["glow", "Glow (%)", "sl", [0, 120, 5], 60], ["flicker", "Character shimmer (%)", "sl", [0, 100, 5], 15], ["light", "Cursor light (%)", "sl", [0, 100, 5], 50]]], ["Iris", [["iris_style", "Style", "dd", ["Natural", "Crystal", "Ripples", "Sunburst"], 0], ["iris_pupil", "Pupil shape", "dd", ["Round, slit on hover", "Cat", "Goat", "Star", "Heart"], 0], ["iris_size", "Pupil size (%)", "sl", [60, 150, 5], 100], ["iris_detail", "Pattern detail (%)", "sl", [50, 200, 10], 100], ["iris_tone", "Accent colour (%)", "sl", [0, 100, 5], 50], ["iris_color", "Colours", "theme", null, 0], ["iris_on", "Include when clicking through", "cb", null, true]]], ["Dial", [["dial_style", "Style", "dd", ["Classic", "Minimal", "Rings", "Digital"], 0], ["dial_sec", "Seconds", "dd", ["Smooth", "Ticking", "Hidden"], 0], ["dial_24", "24-hour time (Digital)", "cb", null, true], ["dial_width", "Hand and ring thickness (%)", "sl", [60, 160, 10], 100], ["dial_glow", "Sweep glow (%)", "sl", [0, 150, 10], 100], ["dial_color", "Colours", "theme", null, 0], ["dial_on", "Include when clicking through", "cb", null, true]]], ["Circuit", [["chip_style", "Style", "dd", ["Chip", "Honeycomb", "Radar", "Cipher wheels"], 0], ["chip_detail", "Density (%)", "sl", [60, 180, 10], 100], ["chip_core", "Core size (%)", "sl", [50, 150, 5], 100], ["chip_speed", "Speed (%)", "sl", [0, 300, 10], 100], ["chip_color", "Colours", "theme", null, 0], ["chip_on", "Include when clicking through", "cb", null, true]]], ["Galaxy", [["gal_style", "Style", "dd", ["Spiral", "Barred spiral", "Ring", "Nebula"], 0], ["gal_arms", "Spiral arms", "sl", [2, 6, 1], 2], ["gal_twist", "Twist (%)", "sl", [30, 200, 10], 100], ["gal_tilt", "Tilt (%)", "sl", [0, 100, 5], 45], ["gal_speed", "Speed (%)", "sl", [0, 300, 10], 100], ["gal_color", "Colours", "theme", null, 0], ["gal_on", "Include when clicking through", "cb", null, true]]], ["Event horizon", [["hole_style", "Style", "dd", ["Black hole", "Eclipse", "Wormhole", "Pulsar"], 0], ["hole_size", "Size (%)", "sl", [60, 150, 5], 100], ["hole_angle", "Angle (degrees)", "sl", [-90, 90, 5], 0], ["hole_speed", "Speed (%)", "sl", [0, 300, 10], 100], ["hole_color", "Colours", "theme", null, 0], ["hole_on", "Include when clicking through", "cb", null, true]]], ["Eye and background", [["scale", "Eye size (%)", "sl", [50, 200, 5], 100], ["pos", "Height on screen (%)", "sl", [-40, 40, 2], 0], ["tracking", "Tracking speed (%)", "sl", [20, 200, 5], 100], ["glitch", "Glitch power (%)", "sl", [0, 150, 5], 100], ["dust", "Falling star dust (%)", "sl", [0, 100, 5], 50], ["noise", "Background characters (%)", "sl", [0, 100, 5], 40], ["lashes", "Eyelashes", "cb", null, true], ["squint", "Squint when hovered", "cb", null, true]]], ["Phone", [["ph_tap", "Change the eye with", "dd", ["A tap on empty space", "A double tap", "Nothing"], 0], ["ph_tilt", "Follow phone tilt (%)", "sl", [0, 200, 10], 100], ["ph_saver", "30 fps in battery saver", "cb", null, true]]], ["Settings code", [["code", "Paste a code from Vigil's Copy code button", "tx", null, ""]]]],entries=l=>l.reduce((o,e)=>(o[e[0]]=e[1],o),{}),G=entries(SCHEMA),$=i=>document.getElementById(i),el=(t,p,x={})=>{const e=Object.assign(document.createElement(t),x);p&&p.append(e);return e;};
 const NAMES=V.FORMS,DEF=V.DEF,APP=window.VigilApp,cv=$('c');
 let view=null,open=false;                              // view: null = whichever form is showing, or 'Look' / 'Eye'
-const LK=[...new Set(V.LOOKS.flatMap(l=>l?Object.keys(l):[]))], want=i=>Object.fromEntries(LK.map(k=>[k,V.LOOKS[i]&&k in V.LOOKS[i]?V.LOOKS[i][k]:DEF[k]]));
+const LK=[...new Set([].concat(...V.LOOKS.map(l=>l?Object.keys(l):[])))], want=i=>entries(LK.map(k=>[k,V.LOOKS[i]&&k in V.LOOKS[i]?V.LOOKS[i][k]:DEF[k]]));
 const pickLook=i=>{V.set('look',0);const w=want(i);for(const k of LK)V.set(k,w[k]);save();};
 const lookIs=i=>{const w=want(i);return LK.every(k=>V.S[k]===w[k]);};
-const save=()=>{const j=JSON.stringify(V.S);try{localStorage.setItem('vigil',j);}catch{}if(APP)APP.save(j);};
+const save=clear=>{const j=JSON.stringify(V.S);try{localStorage.setItem('vigil',j);}catch(e){}if(APP)APP.save(j,clear|0);};
 const put=(k,v)=>{
   if(k==='gfx'&&V.LEVELS[v])for(const n in V.LEVELS[v])V.set(n,V.LEVELS[v][n]);
   else if(/^gfx_(scale|samp|cols|fx)$/.test(k)&&V.S.gfx!==5){const l=V.LEVELS[V.S.gfx||V.auto.level];for(const n in l)V.set(n,l[n]);V.set('gfx',5);}
-  V.set(k,v);save();};
-try{const o=JSON.parse((APP?APP.load():localStorage.getItem('vigil'))||'{}');for(const k in o)if(k in DEF)V.set(k,o[k]);}catch{}
+  V.set(k,v);const fi=k.endsWith('_style')?V.KEY.indexOf(k.split('_')[0]):-1;save(fi>=0?1<<fi:0);};
+try{const o=JSON.parse((APP?APP.load():localStorage.getItem('vigil'))||'{}');for(const k in o)if(k in DEF)V.set(k,o[k]);}catch(e){}
+const hexOf=k=>'#'+V.THEMES[6][k[5]].map(v=>Math.round(Math.min(1,Math.max(0,v))*255).toString(16).padStart(2,'0')).join('');   // a code from Wallpaper Engine holds "r g b", which a colour picker can't show
 const dot=t=>`<i style="background:rgb(${t.a.map(v=>v*255|0)})"></i>`;
 function control(p,[k,label,type,o,def]){
   const f=el('div',p,{className:'f'});
@@ -829,7 +832,7 @@ function control(p,[k,label,type,o,def]){
   if(type==='cb'){const l=el('label',f,{className:'n'});l.append(label);const i=el('input',l,{type:'checkbox',id:k,checked:V.S[k]});i.onchange=()=>put(k,i.checked);return;}
   const n=el(type==='sl'||type==='col'||type==='tx'?'label':'div',f,{className:'n',textContent:label});
   if(type==='tx'){n.htmlFor=k;const i=el('input',f,{type:'text',id:k,value:V.S[k],maxLength:64,spellcheck:false});i.oninput=()=>{
-      if(k==='code'){const ok=V.set('code',i.value);V.set('code','');if(ok){save();i.value='';i.placeholder='Loaded';sync();}else i.placeholder='';return;}
+      if(k==='code'){const ok=V.set('code',i.value);V.set('code','');if(ok){save(31);i.value='';i.placeholder='Loaded';sync();}else i.placeholder='';return;}
       put(k,i.value);put('chars',5);sync();};
     if(k==='code'){i.maxLength=4000;i.autocomplete='off';}return;}
   if(type==='sl'){
@@ -837,11 +840,11 @@ function control(p,[k,label,type,o,def]){
     const i=el('input',f,{type:'range',id:k,min:o[0],max:o[1],step:o[2]});i.value=V.S[k];
     i.oninput=()=>{b.textContent=i.value;put(k,+i.value);};return;
   }
-  if(type==='col'){n.htmlFor=k;n.style.alignItems='center';const i=el('input',n,{type:'color',id:k,value:V.S[k]});i.oninput=()=>{put(k,i.value);put('theme',6);};return;}
+  if(type==='col'){n.htmlFor=k;n.style.alignItems='center';const i=el('input',n,{type:'color',id:k,value:hexOf(k)});i.oninput=()=>{put(k,i.value);put('theme',6);};return;}
   const box=el('div',f,{className:'o'}),opts=k==='look'?['Default',...o.slice(1)]:type==='theme'?['Same as main',...V.THEMES.map(t=>t.name)]:o;
   opts.forEach((t,i)=>{
     const th=type==='theme'?V.THEMES[i-1]:k==='theme'?V.THEMES[i]:null;
-    const b=el('button',box,th&&t!=='Custom'?{innerHTML:dot(th),className:'sw',ariaLabel:t,title:t}:{textContent:t});
+    const b=el('button',box,th&&t!=='Custom'?{innerHTML:dot(th),className:'sw',title:t}:{textContent:t});if(b.title)b.setAttribute('aria-label',t);
     b.dataset.k=k;b.dataset.i=i;b.onclick=()=>{if(k==='look'){pickLook(i);const y=$('sheet').scrollTop;shown='';render();$('sheet').scrollTop=y;}else put(k,i);sync();};
   });
 }
@@ -852,15 +855,17 @@ function render(){
   (view==='Eye'?[...G.General,...G['Eye and background'],...(APP?G.Phone:[]),...G['Settings code']]:G[key].filter(c=>!(APP&&c[0]==='gfx_stats'))).forEach(c=>control(s,c));sync();
 }
 function sync(){
-  document.querySelectorAll('#sheet button').forEach(b=>{const k=b.dataset.k;const v=k.endsWith('_style')?V.wantStyle(V.KEY.indexOf(k.split('_')[0])):V.S[k];b.ariaPressed=k==='look'?lookIs(+b.dataset.i):v===+b.dataset.i;});
-  T.forEach((b,i)=>b.ariaPressed=view?b.textContent===view:V.E.form===i);
+  document.querySelectorAll('#sheet button').forEach(b=>{const k=b.dataset.k;const v=k.endsWith('_style')?V.wantStyle(V.KEY.indexOf(k.split('_')[0])):V.S[k];b.setAttribute('aria-pressed',k==='look'?lookIs(+b.dataset.i):v===+b.dataset.i);});
+  document.querySelectorAll('#sheet input').forEach(i=>{const k=i.id,v=V.S[k];if(k==='code')return;
+    if(i.type==='checkbox')i.checked=v;else if(i.type==='color')i.value=hexOf(k);else if(i.value!==String(v)){i.value=v;if(i.type==='range')i.labels[0].lastChild.textContent=v;}});
+  T.forEach((b,i)=>b.setAttribute('aria-pressed',view?b.textContent===view:V.E.form===i));
 }
 const T=[...NAMES,'Look','Eye','Graphics'].map((n,i)=>{const b=el('button',$('tabs'),{textContent:n});b.hidden=i>4;b.onclick=()=>{
   if(i>4)view=n;else{view=null;if(V.S.form>0)put('form',i+1);else V.form(i);}
   render();sync();};return b;});
 function fit(){cv.style.height=open?`calc(100% - ${$('ui').offsetHeight}px)`:'';dispatchEvent(new Event('resize'));}
-new ResizeObserver(fit).observe($('ui'));
-$('more').onclick=()=>{open=!open;$('ui').classList.toggle('open',open);$('more').textContent=open?'Done':'Customise';$('more').ariaExpanded=open;
+if(window.ResizeObserver)new ResizeObserver(fit).observe($('ui'));
+$('more').onclick=()=>{open=!open;$('ui').classList.toggle('open',open);$('more').textContent=open?'Done':'Customise';$('more').setAttribute('aria-expanded',open);
   for(const b of [T[5],T[6],T[7],$('copy'),$('reset')])b.hidden=!open;if(!open)view=null;shown='';render();sync();fit();};
 $('rand').onclick=()=>{
   const f=Math.random()*5|0,R=n=>Math.random()*n|0;
@@ -870,10 +875,10 @@ $('rand').onclick=()=>{
     else if(t==='sl'){const m=(o[0]+o[1])/2,v=m+(Math.random()-.5)*(o[1]-o[0])*.8;V.set(k,Math.round(v/o[2])*o[2]);}
   }
   pickLook(Math.random()<.25?0:1+R(V.LOOKS.length-1));
-  if(V.S.form>0)V.set('form',f+1);else V.form(f);view=null;shown='';save();};
-$('reset').onclick=()=>{for(const k in DEF)if(k!=='code')V.set(k,DEF[k]);V.form(0);save();shown='';render();};
+  if(V.S.form>0)V.set('form',f+1);else V.form(f);view=null;shown='';save(31);};
+$('reset').onclick=()=>{for(const k in DEF)if(k!=='code')V.set(k,DEF[k]);V.form(0);save(31);shown='';render();};
 $('copy').onclick=async()=>{const b=$('copy'),c=V.encode();
-  try{if(APP)APP.copy(c);else await navigator.clipboard.writeText(c);b.textContent='Copied';}catch{b.textContent="Couldn't copy";}setTimeout(()=>b.textContent='Copy code',1400);};
+  try{if(APP)APP.copy(c);else await navigator.clipboard.writeText(c);b.textContent='Copied';}catch(e){b.textContent="Couldn't copy";}setTimeout(()=>b.textContent='Copy code',1400);};
 if(APP){const b=$('set');b.hidden=false;b.onclick=()=>{save();APP.apply();};}
 setInterval(()=>{render();sync();},150);
 }

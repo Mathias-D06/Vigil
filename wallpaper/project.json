@@ -1313,33 +1313,116 @@
         "order": 186,
         "index": 86
       },
-      "e8": {
-        "type": "groupend",
-        "text": "",
-        "value": "",
+      "bg_style": {
+        "type": "combo",
+        "text": "Background",
+        "value": "0",
+        "options": [
+          {
+            "label": "Rain",
+            "value": "0"
+          },
+          {
+            "label": "Code",
+            "value": "1"
+          },
+          {
+            "label": "Web",
+            "value": "2"
+          },
+          {
+            "label": "Waves",
+            "value": "3"
+          },
+          {
+            "label": "Waterfall",
+            "value": "4"
+          }
+        ],
         "order": 187,
         "index": 87
       },
-      "g9": {
-        "type": "group",
-        "text": "Settings code",
-        "value": "",
+      "cursor_fx": {
+        "type": "combo",
+        "text": "Cursor effect",
+        "value": "0",
+        "options": [
+          {
+            "label": "Glow",
+            "value": "0"
+          },
+          {
+            "label": "Lightning",
+            "value": "1"
+          },
+          {
+            "label": "Gravity",
+            "value": "2"
+          },
+          {
+            "label": "Wind",
+            "value": "3"
+          },
+          {
+            "label": "Parting",
+            "value": "4"
+          }
+        ],
         "order": 188,
         "index": 88
       },
-      "code": {
-        "type": "textinput",
-        "text": "Paste a code from Vigil's Copy code button",
-        "value": "",
+      "companion": {
+        "type": "combo",
+        "text": "Companion",
+        "value": "0",
+        "options": [
+          {
+            "label": "None",
+            "value": "0"
+          },
+          {
+            "label": "Dragon",
+            "value": "1"
+          },
+          {
+            "label": "Spider",
+            "value": "2"
+          },
+          {
+            "label": "Fireflies",
+            "value": "3"
+          }
+        ],
         "order": 189,
         "index": 89
       },
-      "e9": {
+      "e8": {
         "type": "groupend",
         "text": "",
         "value": "",
         "order": 190,
         "index": 90
+      },
+      "g9": {
+        "type": "group",
+        "text": "Settings code",
+        "value": "",
+        "order": 191,
+        "index": 91
+      },
+      "code": {
+        "type": "textinput",
+        "text": "Paste a code from Vigil's Copy code button",
+        "value": "",
+        "order": 192,
+        "index": 92
+      },
+      "e9": {
+        "type": "groupend",
+        "text": "",
+        "value": "",
+        "order": 193,
+        "index": 93
       }
     }
   },

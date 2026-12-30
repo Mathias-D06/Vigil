@@ -27,15 +27,16 @@ inline std::vector<Monitor> monitors() {
         if (EnumDisplaySettingsW(i.szDevice, ENUM_CURRENT_SETTINGS, &d) && d.dmDisplayFrequency > 1) o.hz = d.dmDisplayFrequency; ((std::vector<Monitor>*)p)->push_back(o); return TRUE; }, (LPARAM)&v);
     return v;
 }
-inline void place(HWND h, const Layer& l, const RECT& rc) {
+inline void place(HWND h, const Layer& l, const RECT& rc, HWND above) { // above: the display placed before this one, so they stack in order under the icons
     if (!l.parent) { SetWindowPos(h, HWND_BOTTOM, rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top, SWP_NOACTIVATE | SWP_SHOWWINDOW); return; }
     LONG_PTR ex = GetWindowLongPtrW(h, GWL_EXSTYLE); if (l.raised) { SetWindowLongPtrW(h, GWL_EXSTYLE, ex | WS_EX_LAYERED); SetLayeredWindowAttributes(h, 0, 255, LWA_ALPHA); }
     SetWindowLongPtrW(h, GWL_STYLE, (GetWindowLongPtrW(h, GWL_STYLE) & ~WS_POPUP) | WS_CHILD); SetParent(h, l.parent);
     POINT a[2] = {{rc.left, rc.top}, {rc.right, rc.bottom}}; MapWindowPoints(nullptr, l.parent, a, 2);
-    SetWindowPos(h, l.icons && GetParent(l.icons) == l.parent ? l.icons : HWND_BOTTOM, a[0].x, a[0].y, a[1].x - a[0].x, a[1].y - a[0].y, SWP_NOACTIVATE | SWP_SHOWWINDOW);
-    if (l.raised && l.worker) SetWindowPos(l.worker, h, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    SetWindowPos(h, above ? above : l.icons && GetParent(l.icons) == l.parent ? l.icons : HWND_BOTTOM, a[0].x, a[0].y, a[1].x - a[0].x, a[1].y - a[0].y, SWP_NOACTIVATE | SWP_SHOWWINDOW);
 }
-inline bool isDesktop(HWND h) { for (; h; h = GetAncestor(h, GA_PARENT)) { wchar_t c[64] = L""; GetClassNameW(h, c, 64); for (auto* n : {L"Progman", L"WorkerW", L"SHELLDLL_DefView", L"VigilWallpaper"}) if (!lstrcmpW(c, n)) return true; } return false; }
+inline void sink(const Layer& l, HWND last) { if (l.raised && l.worker && last) SetWindowPos(l.worker, last, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); } // Windows' own wallpaper goes under every one of ours
+// Only the outermost window counts: File Explorer and the Open and Save dialogs have a SHELLDLL_DefView inside them too
+inline bool isDesktop(HWND h) { HWND root = GetAncestor(h, GA_ROOT); wchar_t c[64] = L""; GetClassNameW(root ? root : h, c, 64); for (auto* n : {L"Progman", L"WorkerW", L"VigilWallpaper"}) if (!lstrcmpW(c, n)) return true; return false; }
 // An icon was clicked if anything on the desktop is now selected
 inline bool iconSelected(HWND icons) { HWND lv = icons ? FindWindowExW(icons, nullptr, L"SysListView32", nullptr) : nullptr; DWORD_PTR n = 0; return lv && SendMessageTimeoutW(lv, 0x1032 /* LVM_GETSELECTEDCOUNT */, 0, 0, SMTO_ABORTIFHUNG, 100, &n) && n > 0; }
 

@@ -32,14 +32,15 @@ $tests = @(
 $n = 0
 foreach ($t in $tests) {
   $n++; Write-Host ("[{0}/{1}] {2}" -f $n, $tests.Count, $t[0]); $set = Join-Path $out ($t[0] + ".json"); $bmp = Join-Path $out ($t[0] + ".bmp"); $png = Join-Path $out ($t[0] + ".png")
-  Remove-Item -ErrorAction SilentlyContinue $bmp, $png; [IO.File]::WriteAllText($set, $t[1])
+  Remove-Item -ErrorAction SilentlyContinue $bmp, $png, $log; $p = $null; $done = $false  # nothing left over from the last test
+  [IO.File]::WriteAllText($set, $t[1])
   $p = Start-Process -FilePath $Vigil -PassThru -ArgumentList @("--test-mode", "--windowed=1280x720", "--seconds=5", ('--snapshot="{0}"' -f $bmp), "--quit-after", ('--settings="{0}"' -f $set))
-  $null = $p.Handle; $done = $p.WaitForExit(30000); if (-not $done) { $p.Kill() }
+  if ($p) { $null = $p.Handle; $done = $p.WaitForExit(30000); if (-not $done) { $p.Kill() } }
   $text = if (Test-Path $log) { Get-Content $log -Raw } else { "" }; [IO.File]::WriteAllText((Join-Path $out ($t[0] + ".log")), "$text")
   try { & ([scriptblock]::Create($toPng)) $bmp $png; if (Test-Path $png) { Remove-Item $bmp } } catch { }  # without it, the .bmp is used instead
   $pic = if (Test-Path $png) { $t[0] + ".png" } elseif (Test-Path $bmp) { $t[0] + ".bmp" } else { "none" }
   $fps = [regex]::Matches("$text", "([\d.]+) fps, (\d+x\d+)"); $last = if ($fps.Count) { $fps[$fps.Count - 1].Value } else { "none" }
-  $exit = if ($done) { $p.ExitCode } else { "hung" }
+  $exit = if (-not $p) { "did not start" } elseif ($done) { $p.ExitCode } else { "hung" }
   $rows += [pscustomobject]@{ test = $t[0]; expected = $t[2]; exit = $exit; picture = $pic; speed = $last; ok = ($done -and $p.ExitCode -eq 0 -and $pic -ne "none") }
 }
 $table = "| Test | Expected | Exit | Picture | Last speed | Ran |`n|---|---|---|---|---|---|`n" + (($rows | ForEach-Object { "| $($_.test) | $($_.expected) | $($_.exit) | $($_.picture) | $($_.speed) | $(if ($_.ok) { 'yes' } else { 'NO' }) |" }) -join "`n")

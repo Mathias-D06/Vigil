@@ -658,6 +658,41 @@
     "value": true,
     "text": "Squint when hovered"
   },
+  "bg_style": {
+    "type": "dropdown",
+    "value": 0,
+    "text": "Background",
+    "items": [
+      "Rain",
+      "Code",
+      "Web",
+      "Waves",
+      "Waterfall"
+    ]
+  },
+  "cursor_fx": {
+    "type": "dropdown",
+    "value": 0,
+    "text": "Cursor effect",
+    "items": [
+      "Glow",
+      "Lightning",
+      "Gravity",
+      "Wind",
+      "Parting"
+    ]
+  },
+  "companion": {
+    "type": "dropdown",
+    "value": 0,
+    "text": "Companion",
+    "items": [
+      "None",
+      "Dragon",
+      "Spider",
+      "Fireflies"
+    ]
+  },
   "h9": {
     "type": "label",
     "value": "SETTINGS CODE"

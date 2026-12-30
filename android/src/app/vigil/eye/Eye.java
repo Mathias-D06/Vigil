@@ -19,9 +19,13 @@ final class Eye {
 
     Eye(Settings s, long seed) { rnd = new Random(seed); S = s; form = Math.max(0, s.i("form") - 1); style = want(form); col = s.col[theme()].clone(); }
 
-    void settings(Settings s) {
+    void settings(Settings s) { settings(s, 0); }
+    void settings(Settings s, int clear) {
         Settings old = S; S = s;
-        for (int f = 0; f < 5; f++) { String k = s.key(f) + "_style"; if (old.i(k) != s.i(k)) over[f] = null; }
+        for (int f = 0; f < 5; f++) {
+            String k = s.key(f) + "_style";
+            if ((clear & (1 << f)) != 0 || old.i(k) != s.i(k)) over[f] = null;
+        }
         if (s.i("form") > 0 && form != s.i("form") - 1) blinkTo(s.i("form") - 1);
     }
 
@@ -84,7 +88,7 @@ final class Eye {
         if (blink >= 0) {
             blink += dt; float cl = .085f, hold = .045f, op = .17f;
             lid = blink < cl ? 1 - blink / cl : blink < cl + hold ? 0 : Math.min(1, (blink - cl - hold) / op); lid = lid * lid * (3 - 2 * lid);
-            if (blink >= cl) { if (ph > 3600) ph = 20; if (gt > 3600) gt = 0; if (pending >= 0) { form = pending; pending = -1; } style = want(form); }
+            if (blink >= cl) { if (blink < cl + hold) { if (ph > 3600) ph = 20; if (gt > 3600) gt -= 3600; } if (pending >= 0) { form = pending; pending = -1; } style = want(form); }
             if (blink > cl + hold + op) blink = -1;
         }
         openBase = ease(openBase, (hov ? .66f : 1) - (idle ? .05f : 0) + pitch * .12f, 8, dt);

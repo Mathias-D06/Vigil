@@ -17,7 +17,7 @@ vec3 tone(vec3 c){
 }
 vec3 S(vec2 c){return tone(textureLod(uTex,c/uGrid,0.).rgb);}
 float bayer(vec2 p){
-  ivec2 q=ivec2(mod(p,4.)); int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);
+  ivec2 q=ivec2(p)&3; int m[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);
   return (float(m[q.y*4+q.x])+.5)/16.;
 }
 void main(){
@@ -47,7 +47,7 @@ void main(){
     for(int i=0;i<6;i++){v[i]=lum(k[i]);mx=max(mx,v[i]);}
     for(int i=0;i<6;i++)v[i]=pow(v[i]/max(mx,.001),1.7)*pow(min(mx,1.),.80);
     float lo=min(min(min(v[0],v[1]),min(v[2],v[3])),min(v[4],v[5])), hi=max(max(max(v[0],v[1]),max(v[2],v[3])),max(v[4],v[5]));
-    float flat_=smoothstep(.30,.05,hi-lo), tick=h2(cell+31.)<uFlick*.5?floor(uT*(1.+3.*h2(cell+7.))+h2(cell)*20.):0.;
+    float flat_=1.-smoothstep(.05,.30,hi-lo), tick=h2(cell+31.)<uFlick*.5?floor(uT*(1.+3.*h2(cell+7.))+h2(cell)*20.):0.;
     float best=1e9, prev=floor(texelFetch(uPrev,ivec2(cell),0).a*255.+.5), dp=1e9; idx=1.;
     for(int n=1;n<int(uN);n++){
       vec4 a=texelFetch(uInk,ivec2(0,n),0), b=texelFetch(uInk,ivec2(1,n),0);
@@ -63,8 +63,8 @@ void main(){
     idx=clamp(floor((pow(min(l,1.),.82)+(h2(cell+9.)-.5)*.07*step(.12,l))*(uN-1.)+.35),1.,uN-1.);
     body=mix(.36,1.10,smoothstep(0.,.85,l));
   }else{
-    float ro=uGrid.y-1.-cell.y;
-    idx=uOrder==1?1.+floor(h2(cell+floor(uT*.35+h2(cell)*9.))*(uN-1.)):1.+mod(cell.x+ro*7.,uN-1.);
+    float ro=uGrid.y-1.-cell.y;                     // whole numbers below: on some cards mod(6.,6.) is 6
+    idx=uOrder==1?1.+floor(h2(cell+floor(uT*.35+h2(cell)*9.))*(uN-1.)):float(1+(int(cell.x)+int(ro)*7)%max(1,int(uN)-1));
     body=mix(.06,1.18,pow(min(l,1.),.9));
   }
   float fl=h2(cell+31.);                            // shimmer

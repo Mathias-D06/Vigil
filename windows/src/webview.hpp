@@ -10,8 +10,8 @@ struct WebView {
         struct V { HRESULT(STDMETHODCALLTYPE* qi)(Handler*, REFIID, void**); ULONG(STDMETHODCALLTYPE* add)(Handler*); ULONG(STDMETHODCALLTYPE* rel)(Handler*); HRESULT(STDMETHODCALLTYPE* invoke)(Handler*, void*, void*); } const* v;
         LONG n = 1; std::function<void(void*, void*)> f;
         static HRESULT STDMETHODCALLTYPE QI(Handler* h, REFIID r, void** o) {
-            if (IsEqualGUID(r, IID_IUnknown) || IsEqualGUID(r, wv::IID_EnvDone) || IsEqualGUID(r, wv::IID_CtlDone) || IsEqualGUID(r, wv::IID_Msg)) { *o = h; h->n++; return S_OK; } *o = nullptr; return E_NOINTERFACE; } static ULONG STDMETHODCALLTYPE Add(Handler* h) { return ++h->n; }
-        static ULONG STDMETHODCALLTYPE Rel(Handler* h) { ULONG k = --h->n; if (!k) delete h; return k; } static HRESULT STDMETHODCALLTYPE Inv(Handler* h, void* a, void* b) { h->f(a, b); return S_OK; }
+            if (IsEqualGUID(r, IID_IUnknown) || IsEqualGUID(r, wv::IID_EnvDone) || IsEqualGUID(r, wv::IID_CtlDone) || IsEqualGUID(r, wv::IID_Msg)) { *o = h; InterlockedIncrement(&h->n); return S_OK; } *o = nullptr; return E_NOINTERFACE; } static ULONG STDMETHODCALLTYPE Add(Handler* h) { return (ULONG)InterlockedIncrement(&h->n); }
+        static ULONG STDMETHODCALLTYPE Rel(Handler* h) { ULONG k = (ULONG)InterlockedDecrement(&h->n); if (!k) delete h; return k; } static HRESULT STDMETHODCALLTYPE Inv(Handler* h, void* a, void* b) { h->f(a, b); return S_OK; }
         explicit Handler(std::function<void(void*, void*)> g) : f(std::move(g)) { static const V t = {QI, Add, Rel, Inv}; v = &t; }
     };
     template <class... A> static HRESULT call(void* o, int slot, A... a) { using F = HRESULT(STDMETHODCALLTYPE*)(void*, A...); return ((*(F**)o)[slot])(o, a...); }

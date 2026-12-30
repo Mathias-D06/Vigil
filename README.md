@@ -25,6 +25,8 @@ A design made in one version can be copied to the others as a short code.
 - 5 eyes with 4 styles each, and 5 pupil shapes
 - 12 character sets, including braille, katakana and your own words
 - 10 ready-made looks, such as an old terminal, print dots, a thermal camera and a blueprint
+- 5 backgrounds, 5 cursor effects and 3 companions: a dragon, a spider and fireflies (not on Android)
+- 6 Living worlds that set all of those at once, and one eye stretched over several displays (Windows app only)
 - 6 colour themes, plus your own, and a separate theme for each eye if you like
 - Quality from Low to Ultra, or Auto, which adjusts to your graphics card
 - Frame rate limits from 30 to 240, or matched to your display
@@ -74,7 +76,7 @@ The Android version uses an earlier two-pass renderer.
 
 The Python tests need Playwright with Chromium. [`windows/tests/ui-scenarios.md`](windows/tests/ui-scenarios.md) lists every layer.
 
-So far the apps have been tested under Wine and in simulators, not yet on a wide range of real PCs and phones. If something looks wrong, please open an issue and attach `%LOCALAPPDATA%\Vigil\vigil.log`.
+So far the Windows app has been tested on one laptop with AMD Radeon 880M graphics and under Wine, and the Android app only in simulators, not yet on a wide range of real PCs and phones. If something looks wrong, please open an issue and attach `%LOCALAPPDATA%\Vigil\vigil.log`.
 
 ## Licence
 

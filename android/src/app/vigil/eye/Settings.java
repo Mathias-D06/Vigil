@@ -6,7 +6,7 @@ import java.io.*;
 
 /** Everything the configurator can change, with the same names and defaults as the PC version. */
 final class Settings {
-    static final String FILE = "vigil", KEY = "settings";
+    static final String FILE = "vigil", KEY = "settings", CLEAR = "clear", STAMP = "stamp";
     private static JSONObject tables;
     final JSONObject def, lim, look, level[] = new JSONObject[5];
     final JSONArray sets, themes, fps, keys;
@@ -45,8 +45,24 @@ final class Settings {
     }
 
     private static float[] hex(String h) {
-        try { int v = Integer.parseInt(h.substring(1), 16); return new float[]{(v >> 16 & 255) / 255f, (v >> 8 & 255) / 255f, (v & 255) / 255f}; }
-        catch (RuntimeException e) { return null; }
+        if (h == null) return null;
+        h = h.trim();
+        if (h.length() == 7 && h.charAt(0) == '#') {
+            for (int i = 1; i < 7; i++) if (Character.digit(h.charAt(i), 16) < 0) return null;
+            int v = Integer.parseInt(h.substring(1), 16);
+            return new float[]{(v >> 16 & 255) / 255f, (v >> 8 & 255) / 255f, (v & 255) / 255f};
+        }
+        String[] p = h.split("\\s+");
+        if (p.length != 3) return null;
+        float[] o = new float[3];
+        try {
+            for (int i = 0; i < 3; i++) {
+                float v = Float.parseFloat(p[i]);
+                if (Float.isNaN(v) || Float.isInfinite(v)) return null;
+                o[i] = Math.max(0f, Math.min(1f, v));
+            }
+            return o;
+        } catch (NumberFormatException e) { return null; }
     }
 
     private Object raw(String k) { Object o = user.opt(k); return o == null || o == JSONObject.NULL ? def.opt(k) : o; }

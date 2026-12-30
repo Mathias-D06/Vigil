@@ -771,6 +771,44 @@
     "cb",
     null,
     true
+   ],
+   [
+    "bg_style",
+    "Background",
+    "dd",
+    [
+     "Rain",
+     "Code",
+     "Web",
+     "Waves",
+     "Waterfall"
+    ],
+    0
+   ],
+   [
+    "cursor_fx",
+    "Cursor effect",
+    "dd",
+    [
+     "Glow",
+     "Lightning",
+     "Gravity",
+     "Wind",
+     "Parting"
+    ],
+    0
+   ],
+   [
+    "companion",
+    "Companion",
+    "dd",
+    [
+     "None",
+     "Dragon",
+     "Spider",
+     "Fireflies"
+    ],
+    0
    ]
   ]
  ],

@@ -139,7 +139,7 @@ final class Painter {
         glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, atlas); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, tex); glGenerateMipmap(GL_TEXTURE_2D);
         glUniform1i(u(p, "uTex"), 0); glUniform1i(u(p, "uAtlas"), 1); glUniform2f(u(p, "uPx"), W, H); glUniform2f(u(p, "uGrid"), cols, rows); glUniform2f(u(p, "uCellPx"), cw, ch);
         glUniform2f(u(p, "uOff"), (float) Math.floor((W - cols * cw) / 2f), (float) Math.floor((H - rows * ch) / 2f)); glUniform2f(u(p, "uSub"), subX, subY);
-        glUniform1f(u(p, "uLod"), subX == 4 ? 2 : subX == 2 ? 1 : 0); glUniform1f(u(p, "uFx"), S.q("gfx_fx")); glUniform1f(u(p, "uN"), N); glUniform1f(u(p, "uT"), (float) (e.now % 3600));
+        glUniform1f(u(p, "uLod"), subX == 4 ? 2 : subX == 2 ? 1 : 0); glUniform1f(u(p, "uFx"), S.q("gfx_fx")); glUniform1f(u(p, "uN"), N); glUniform1f(u(p, "uT"), (float) e.gt);
         glUniform1f(u(p, "uStorm"), storm); glUniform1f(u(p, "uGlow"), S.r("glow") / 100); glUniform1i(u(p, "uOrder"), order); glUniform1f(u(p, "uEdge"), edge ? 1 : 0);
         glUniform1i(u(p, "uFinish"), Math.round(S.r("finish"))); glUniform1f(u(p, "uAmt"), S.r("finish_amt") / 100); glUniform1f(u(p, "uCon"), S.r("contrast") / 100);
         glUniform1f(u(p, "uBri"), S.f("bright") / 100); glUniform1f(u(p, "uShadow"), S.f("shadows") / 100); glUniform1f(u(p, "uCover"), S.f("coverage") / 100);

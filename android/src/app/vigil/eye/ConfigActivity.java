@@ -23,7 +23,14 @@ public final class ConfigActivity extends Activity {
 
     final class Bridge {
         @JavascriptInterface public String load() { return Settings.load(ConfigActivity.this); }
-        @JavascriptInterface public void save(String json) { getSharedPreferences(Settings.FILE, 0).edit().putString(Settings.KEY, json).apply(); }
+        @JavascriptInterface public void save(String json) { save(json, 0); }
+        @JavascriptInterface public void save(String json, int clear) {
+            getSharedPreferences(Settings.FILE, 0).edit()
+                .putString(Settings.KEY, json)
+                .putInt(Settings.CLEAR, clear)
+                .putLong(Settings.STAMP, System.nanoTime())
+                .apply();
+        }
         @JavascriptInterface public void copy(String t) { ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Vigil", t)); }
         @JavascriptInterface public void apply() { runOnUiThread(new Runnable() { public void run() {
             try { startActivity(new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, new ComponentName(ConfigActivity.this, VigilWallpaper.class))); }

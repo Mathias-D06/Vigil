@@ -58,6 +58,12 @@ Pick a ready-made look, or choose "Use the settings below" and set the character
 finish, contrast, shimmer and cursor light yourself. If you change one of those
 while a look is on, your change wins until the wallpaper restarts.
 
+BACKGROUND, CURSOR EFFECT AND COMPANION
+Background      Rain, Code, Web, Waves, Waterfall
+Cursor effect   Glow, Lightning, Gravity, Wind, Parting
+Companion       None, Dragon, Spider, Fireflies
+"Background characters" sets how strong the background is.
+
 GRAPHICS
 Auto watches your frame rate and picks Low, Medium, High or Ultra by itself.
 "Match display" runs at your monitor's refresh rate (120, 144, 165 Hz and so on).
