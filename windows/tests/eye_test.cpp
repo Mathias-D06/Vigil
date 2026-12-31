@@ -52,6 +52,8 @@ int main() { setbuf(stdout, nullptr);
                 if (c == 2 || c == 4) for (int k = 0; k < 8; k++) gap = std::max(gap, std::hypot(e.spine[1 + k].x - e.spine[0].x, e.spine[1 + k].y - e.spine[0].y)); }
             CHECK(ok && far_ < 3.8f && gap < 1.1f, "creature %d stays whole and near a %.0f by %.0f screen for six hours (reach %.2f, longest leg %.2f)", c, hw * 10, hh * 10, far_, gap);
         }
+        { Settings s = with({{"world", 1}, {"companion", 1}}); Eye e(&s, 1); float bend = 0; for (int i = 0; i < 3600; i++) { e.look(.4f + (i & 1) * .01f, .1f); e.update(1 / 60.f, 0, 2, 1); if (i > 300) for (int k = 2; k < 16; k++) { auto &a = e.spine[k - 2], &b = e.spine[k - 1], &c = e.spine[k]; bend = std::max(bend, std::fabs(Eye::wrap(std::atan2(a.y - b.y, a.x - b.x) - std::atan2(b.y - c.y, b.x - c.x)))); } }
+          CHECK(bend > .2f && bend < .43f, "circling a still cursor the dragon curls without folding (sharpest joint %.0f degrees)", bend * 57.3f); }
         for (int c : {1, 2, 4}) { Settings s = with({{"world", 1}, {"companion", c}}); Eye e(&s, 4); int on = 0; for (int i = 0; i < 3600; i++) { e.look(9 + (i & 1) * .1f, -5); e.update(1 / 60.f, 0, 2, 1); on += i > 600 && std::fabs(e.spine[0].x) < e.ex && std::fabs(e.spine[0].y) < e.ey; }
           CHECK(on > 2700, "creature %d stays on its own screen while the cursor is on another one (%d%% of the time)", c, on * 100 / 2999); }
         { Settings s = with({{"world", 7}, {"companion", 4}}); Eye e(&s, 5); for (int i = 0; i < 60; i++) e.update(1 / 60.f, 0, 2, 1); int was = e.form; for (int i = 0; i < 4; i++) e.tap(0, 0); e.update(1 / 60.f, 0, 2, 1);
@@ -92,6 +94,9 @@ int main() { setbuf(stdout, nullptr);
     { // the eye picked in the settings window is there after a restart, and changing it moves to it
         Settings s = with({{"eye", 3}}), old = s; Eye e(&s, 1); CHECK(e.form == 3, "starts with the eye that was picked: %d", e.form); s = with({{"eye", 1}}); e.changed(old); for (int i = 0; i < 60; i++) e.update(1 / 60.f, 0, 2, 1); CHECK(e.form == 1, "picking another moves to it: %d", e.form);
         s = with({{"eye", 3}, {"form", 2}}); Eye p(&s, 1); CHECK(p.form == 1, "always show this eye still wins"); for (json v : {json(99), json(-4), json("x")}) { s = with({{"eye", v}}); Eye q(&s, 1); CHECK(q.form >= 0 && q.form < 5, "rubbish eye %s is held in range", v.dump().c_str()); }
+    }
+    { // full speed by default when the desktop is showing: no idle drop and no battery throttle
+        Settings s = with({}); CHECK(!s.c.gfx_idle && s.c.battery == 2 && s.c.fps == 7, "defaults keep full speed: idle=%d battery=%d fps=%d", s.c.gfx_idle, s.c.battery, s.c.fps);
     }
     printf("%d failed\n", bad); return bad != 0;
 }

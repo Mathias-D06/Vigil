@@ -50,6 +50,7 @@ Read the output of the Python tests, not only the exit code: some print results 
 - Test with `Vigil.exe --test-mode --settings=<a temporary file>`, so the person's own settings and startup entry are left alone.
 - `displays` in the settings file holds a look for each monitor id, complete rather than only the differences. Quality, frame rate and `app` are shared (`shared()` in `settings.hpp`, `PERF` in the settings window), so keep the two in step.
 - Hold every number from a file or a share code to its range (`LIM` in the engine, `lim` in `tables.json`).
+- A wallpaper window on the desktop must never be exactly the size of its display. The graphics driver then treats it as a fullscreen game when the desktop is clicked, and hides the icons and the taskbar.
 - Clocks and animation phases are doubles. As floats they stop after about 36 hours of running.
 - The app must cost nothing while hidden: covered, locked, display off or paused.
 - `android/vigil.keystore` is the signing key. Never commit it, print its password, or make a new one to replace it: phones only accept updates signed with the same key.

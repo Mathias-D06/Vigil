@@ -1,5 +1,12 @@
 # Changelog
 
+## Not released yet
+
+- **Fixed the wallpaper taking over the screen when you click the desktop (Windows):** the graphics driver treated the wallpaper as a fullscreen game, which hid the desktop icons and the taskbar
+- **Hide the desktop icons or the taskbar (Windows):** two switches on the Desktop page and in the tray menu. Both come back when you switch them on again or quit Vigil
+- **The dragon curls without folding flat:** its body now bends only so far at each joint, and where it crosses itself the part nearer the head lies on top
+- **Full speed whenever the desktop is showing:** "Drop to 30 fps when left alone" now starts off by default (still available as an opt-in switch in Performance), Windows defaults to "Carry on" on battery instead of slowing to 30 fps, and Show Desktop (`Win+D`) no longer leaves Vigil paused behind maximised windows
+
 ## 1.2.0 (30 December 2026)
 
 A look for each display, presets, smoother interaction and better performance, and a refined mobile UI.

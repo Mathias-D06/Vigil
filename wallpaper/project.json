@@ -438,7 +438,7 @@
       "gfx_idle": {
         "type": "bool",
         "text": "Drop to 30 fps when left alone",
-        "value": true,
+        "value": false,
         "order": 123,
         "index": 23
       },

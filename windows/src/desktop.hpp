@@ -40,20 +40,30 @@ inline void place(HWND h, const Layer& l, const RECT& rc, HWND above) { // above
     SetWindowLongPtrW(h, GWL_STYLE, (GetWindowLongPtrW(h, GWL_STYLE) & ~WS_POPUP) | WS_CHILD); SetParent(h, l.parent);
     if (l.raised) { SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) | WS_EX_LAYERED); SetLayeredWindowAttributes(h, 0, 255, LWA_ALPHA); } // only once it is inside: set before the move, Windows 11 never shows the window
     POINT a[2] = {{rc.left, rc.top}, {rc.right, rc.bottom}}; MapWindowPoints(nullptr, l.parent, a, 2);
-    SetWindowPos(h, above ? above : l.icons && GetParent(l.icons) == l.parent ? l.icons : HWND_BOTTOM, a[0].x, a[0].y, a[1].x - a[0].x, a[1].y - a[0].y, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    SetWindowPos(h, above ? above : l.icons && GetParent(l.icons) == l.parent ? l.icons : HWND_BOTTOM, a[0].x, a[0].y, a[1].x - a[0].x, a[1].y - a[0].y + 1, SWP_NOACTIVATE | SWP_SHOWWINDOW); // one row taller than the display: at exactly its size, a click on the desktop makes the graphics driver treat it as a fullscreen game, which hides the icons and the taskbar
+}
+inline void show(HWND h, bool on) { if (h && !!(GetWindowLongPtrW(h, GWL_STYLE) & WS_VISIBLE) != on) ShowWindowAsync(h, on ? SW_SHOWNA : SW_HIDE); }
+inline HWND iconList(HWND icons) { return icons ? FindWindowExW(icons, nullptr, L"SysListView32", nullptr) : nullptr; }
+// Hides the icons or the taskbar, and brings back only what Vigil itself hid. Explorer shows them again when it restarts or feels like it, so this is called often
+inline void dress(HWND icons, bool wantIcons, bool wantBar) {
+    static bool hidIcons = false, hidBar = false;
+    if (!wantIcons || hidIcons) { DWORD off = 0, n = sizeof off; if (wantIcons) RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", L"HideIcons", RRF_RT_REG_DWORD, nullptr, &off, &n); show(iconList(icons), wantIcons && !off); hidIcons = !wantIcons; } // off: Windows' own setting hides them too
+    if (!wantBar || hidBar) { show(FindWindowW(L"Shell_TrayWnd", nullptr), wantBar); for (HWND w = nullptr; (w = FindWindowExW(nullptr, w, L"Shell_SecondaryTrayWnd", nullptr));) show(w, wantBar); hidBar = !wantBar; }
 }
 inline void sink(const Layer& l, HWND last) { if (l.raised && l.worker && last) SetWindowPos(l.worker, last, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE); } // Windows' own wallpaper goes under every one of ours
 // Only the outermost window counts: File Explorer and the Open and Save dialogs have a SHELLDLL_DefView inside them too
 inline bool isDesktop(HWND h) { HWND root = GetAncestor(h, GA_ROOT); wchar_t c[64] = L""; GetClassNameW(root ? root : h, c, 64); for (auto* n : {L"Progman", L"WorkerW", L"VigilWallpaper"}) if (!lstrcmpW(c, n)) return true; return false; }
 // An icon was clicked if anything on the desktop is now selected
-inline bool iconSelected(HWND icons) { HWND lv = icons ? FindWindowExW(icons, nullptr, L"SysListView32", nullptr) : nullptr; DWORD_PTR n = 0; return lv && SendMessageTimeoutW(lv, 0x1032 /* LVM_GETSELECTEDCOUNT */, 0, 0, SMTO_ABORTIFHUNG, 100, &n) && n > 0; }
+inline bool iconSelected(HWND icons) { HWND lv = iconList(icons); DWORD_PTR n = 0; return lv && IsWindowVisible(lv) && SendMessageTimeoutW(lv, 0x1032 /* LVM_GETSELECTEDCOUNT */, 0, 0, SMTO_ABORTIFHUNG, 100, &n) && n > 0; }
 
 // For each monitor: 0 visible, 1 covered by a maximised window, 2 covered by something fullscreen
-inline std::vector<int> covered(const std::vector<Monitor>& ms, int coverMode = 0) {
-    struct Ctx { const std::vector<Monitor>& ms; std::vector<int> out; int need, done = 0; } c{ms, std::vector<int>(ms.size(), 0), coverMode == 0 ? 1 : 2};
+inline std::vector<int> covered(const std::vector<Monitor>& ms, int coverMode = 0, const Layer& lay = {}) {
+    HWND desk = lay.icons ? GetAncestor(lay.icons, GA_ROOT) : nullptr;
+    struct Ctx { const std::vector<Monitor>& ms; std::vector<int> out; int need, done = 0; HWND desk, parent; } c{ms, std::vector<int>(ms.size(), 0), coverMode == 0 ? 1 : 2, 0, desk, lay.parent};
     if (coverMode >= 2 || ms.empty()) return c.out;
     EnumWindows([](HWND h, LPARAM p) -> BOOL {
         auto& c = *(Ctx*)p; if (!IsWindowVisible(h) || IsIconic(h)) return TRUE;
+        if ((c.desk && h == c.desk) || (c.parent && h == c.parent)) return FALSE; // everything further down is behind the desktop (e.g. Win+D)
         LONG_PTR ex = GetWindowLongPtrW(h, GWL_EXSTYLE); if (ex & (WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) return TRUE;
         if (ex & WS_EX_LAYERED) { BYTE a = 255; DWORD f = 0; COLORREF k; if (GetLayeredWindowAttributes(h, &k, &a, &f) && (f & LWA_COLORKEY || a < 250)) return TRUE; }
         if (isDesktop(h)) return TRUE;

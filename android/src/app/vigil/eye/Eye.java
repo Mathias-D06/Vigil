@@ -120,7 +120,7 @@ final class Eye {
             boolean free = idle || Math.abs(qx) > ex || Math.abs(qy) > ey;
             float gx = free ? cos(wc * .23) * ex * .74f : qx, gy = free ? sin(wc * .37) * ey * .56f : qy, far = (float) Math.hypot(gx - h[0], gy - h[1]), d = wrap(Math.atan2(gy - h[1], gx - h[0]) - turn);
             turn = wrap(turn + clamp(d * 2, -1.6f, 1.6f) * dt); h[2] = turn + .34f * sin(wc * 2.2); float v = (.60f + .35f * clamp(far - .3f, 0, 1)) * dt; h[0] += cos(h[2]) * v; h[1] += sin(h[2]) * v;
-            for (int i = 1; i < 16; i++) { float[] p = spine[i - 1], c = spine[i]; float sx = p[0] - c[0], sy = p[1] - c[1], l = (float) Math.hypot(sx, sy); if (l < 1e-6f) l = .001f; c[0] = p[0] - sx / l * .155f; c[1] = p[1] - sy / l * .155f; c[2] = (float) Math.atan2(sy, sx); }
+            for (int i = 1; i < 16; i++) { float[] p = spine[i - 1], c = spine[i]; c[2] = p[2] + clamp(wrap(Math.atan2(p[1] - c[1], p[0] - c[0]) - p[2]), -.42f, .42f); c[0] = p[0] - cos(c[2]) * .155f; c[1] = p[1] - sin(c[2]) * .155f; } // each joint only bends so far, or a tight turn folds the body flat on itself
         } else if (comp == 2 || comp == 4) { // spider and scorpion: feet stay where they are put until the body has moved on
             float[] w = walk[comp];
             if (!idle) { goalX = clamp(qx, -ex, ex); goalY = clamp(qy, -ey, ey); }

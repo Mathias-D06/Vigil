@@ -26,6 +26,9 @@ public class EyeTest {
         check(stEye.want(0) == 0 && stEye.want(3) == 0, "reset clears all tapped styles");
         Settings lw = new Settings(t, "{\"bg_style\":99,\"cursor_fx\":-5,\"companion\":42}");
         check(lw.i("bg_style") == 7 && lw.i("cursor_fx") == 0 && lw.i("companion") == 4, "Living Worlds keys clamped");
+        Eye dr = new Eye(new Settings(t, "{\"world\":1,\"companion\":1}"), 1); double bend = 0;
+        for (int i = 0; i < 3600; i++) { dr.look(.4f + (i & 1) * .01f, .1f); dr.update(1 / 60f, 0, .8f, 1.7f); if (i > 300) for (int k = 2; k < 16; k++) { float[] j = dr.spine[k - 2], m = dr.spine[k - 1], n = dr.spine[k]; double d = Math.atan2(j[1] - m[1], j[0] - m[0]) - Math.atan2(m[1] - n[1], m[0] - n[0]); bend = Math.max(bend, Math.abs(Math.IEEEremainder(d, Math.PI * 2))); } }
+        check(bend > .2 && bend < .43, "circling a still finger the dragon curls without folding (" + Math.round(Math.toDegrees(bend)) + " degrees)");
         for (int k = 1; k <= 4; k++) { // three hours at triple speed on an upright phone
             Eye w = new Eye(new Settings(t, "{\"world\":1,\"world_speed\":300,\"companion\":" + k + "}"), k); boolean fine = true; float far = 0;
             for (int i = 0; i < 3 * 3600 * 30; i++) { if (i % 9000 == 0) w.tap((float) Math.sin(i * .7) * .8f, (float) Math.cos(i * .3) * 1.7f); w.update(1 / 30f, 0, .8f, 1.7f); for (float[] n : w.spine) { float v = n[0] + n[1] + n[2] + n[3]; fine &= !Float.isNaN(v) && !Float.isInfinite(v); far = Math.max(far, Math.max(Math.abs(n[0]) / w.ex, Math.abs(n[1]) / w.ey)); } }
@@ -49,6 +52,7 @@ public class EyeTest {
         check(sw.yaw > 0.05f, "pageSwipe shifts yaw even after touchDown (" + sw.yaw + ")");
         sw.wake(); sw.pageSwipe(0.0f); sw.update(1 / 60f, 0, .8f, 1.7f);
         check(sw.swipeOff == 0, "wake clears swipeOff and lastPageOff (" + sw.swipeOff + ")");
+        check(!new Settings(t, "{}").on("gfx_idle"), "gfx_idle defaults to off");
         System.out.println(bad + " failed"); if (bad > 0) System.exit(1);
     }
 }

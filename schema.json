@@ -228,7 +228,7 @@
     "Drop to 30 fps when left alone",
     "cb",
     null,
-    true
+    false
    ],
    [
     "gfx_scale",

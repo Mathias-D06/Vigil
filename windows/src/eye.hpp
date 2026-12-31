@@ -47,7 +47,7 @@ struct Eye {
             bool free = idle || std::fabs(qx) > ex || std::fabs(qy) > ey; // the cursor may be on another screen
             float gx = free ? float(std::cos(wc * .23)) * ex * .74f : qx, gy = free ? float(std::sin(wc * .37)) * ey * .56f : qy, far_ = std::hypot(gx - h.x, gy - h.y), d = wrap(std::atan2(gy - h.y, gx - h.x) - turn);
             turn = wrap(turn + std::clamp(d * 2, -1.6f, 1.6f) * dt); h.z = turn + .34f * float(std::sin(wc * 2.2)); float v = (.60f + .35f * std::clamp(far_ - .3f, 0.f, 1.f)) * dt; h.x += std::cos(h.z) * v; h.y += std::sin(h.z) * v;
-            for (int i = 1; i < 16; i++) { Node &p = spine[i - 1], &c = spine[i]; float sx = p.x - c.x, sy = p.y - c.y, l = std::hypot(sx, sy); if (l < 1e-6f) l = .001f; c.x = p.x - sx / l * .155f; c.y = p.y - sy / l * .155f; c.z = std::atan2(sy, sx); }
+            for (int i = 1; i < 16; i++) { Node &p = spine[i - 1], &c = spine[i]; c.z = p.z + std::clamp(wrap(std::atan2(p.y - c.y, p.x - c.x) - p.z), -.42f, .42f); c.x = p.x - std::cos(c.z) * .155f; c.y = p.y - std::sin(c.z) * .155f; } // each joint only bends so far, or a tight turn folds the body flat on itself
         } else if (comp == 2 || comp == 4) { // spider and scorpion: feet stay where they are put until the body has moved on
             const Walk& w = walk[comp];
             if (!idle) { goalX = std::clamp(qx, -ex, ex); goalY = std::clamp(qy, -ey, ey); }

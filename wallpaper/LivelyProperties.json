@@ -194,7 +194,7 @@
   },
   "gfx_idle": {
     "type": "checkbox",
-    "value": true,
+    "value": false,
     "text": "Drop to 30 fps when left alone"
   },
   "gfx_scale": {

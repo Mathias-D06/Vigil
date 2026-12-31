@@ -21,8 +21,8 @@ struct Settings {
         float gfx_scale = 100, gfx_cols = 480;
         int world = 0, world_col = 1, bg_style = 0, cursor_fx = 0, companion = 0, form = 0, click = 0, theme = 0;
         int dial_sec = 0, iris_pupil = 0, finish = 0, look = 0, chars = 0, gfx = 0, fps = 7, gfx_samp = 2;
-        int cover = 0, battery = 0, span = 0, clicks = 1, eye = 0; // eye: the one last picked in the settings window
-        bool eye_show = false, lashes = true, squint = true, dial_24 = true, gfx_idle = true, gfx_fx = true, gfx_shape = true;
+        int cover = 0, battery = 2, span = 0, clicks = 1, eye = 0; // eye: the one last picked in the settings window
+        bool eye_show = false, lashes = true, squint = true, dial_24 = true, gfx_idle = false, gfx_fx = true, gfx_shape = true;
         int form_style[5]{}, form_color[5]{}; bool form_on[5]{true, true, true, true, true}; float form_speed[5]{100, 100, 100, 100, 100};
         std::array<float, 4> ctrl[5]{};
     } c;
@@ -71,7 +71,7 @@ struct Settings {
         c.companion = i("companion"); c.form = i("form"); c.click = i("click"); c.theme = i("theme");
         c.dial_sec = i("dial_sec"); c.iris_pupil = i("iris_pupil"); c.finish = (int)r("finish");
         c.look = l; c.chars = (int)std::lround(r("chars")); c.gfx = i("gfx"); c.fps = i("fps");
-        c.cover = appi("cover", 0); c.battery = appi("battery", 0); c.span = appi("span", 0); c.clicks = appi("clicks", 1);
+        c.cover = appi("cover", 0); c.battery = appi("battery", 2); c.span = appi("span", 0); c.clicks = appi("clicks", 1);
         auto e = user.find("eye"); c.eye = e != user.end() && e->is_number() ? (int)std::clamp(num(*e), 0.f, 4.f) : 0;
         c.eye_show = on("eye_show"); c.lashes = on("lashes"); c.squint = on("squint"); c.dial_24 = on("dial_24"); c.gfx_idle = on("gfx_idle");
         for (int k = 0; k < 5; k++) {

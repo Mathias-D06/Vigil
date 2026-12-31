@@ -565,9 +565,9 @@ vec2 leg(vec2 q,vec2 a,vec2 b,vec2 fwd,float h){ // a leg with two knees, bowed 
   vec2 v=b-a,p=vec2(-v.y,v.x);p*=(dot(p,fwd)<0.?-h:h)/max(length(v),1e-3);vec2 j=a+v*.34+p,k=a+v*.74+p*.85;return vec2(min(seg(q,a,j),seg(q,j,k)),seg(q,k,b));}
 vec4 drawDragon(vec2 q){
   float T=uWt; vec3 dk=K(vec3(.02,.42,.24),uA*.55), gn=K(vec3(.10,.95,.52),uA), lt=K(vec3(.74,1.,.80),uB), au=K(vec3(1.,.72,.18),mix(uB,uW,.45)), fire=K(vec3(1.,.40,.10),uB);
-  vec4 o=vec4(0); float best=9.,bs=0.,bv=0.,bw=.05;
-  for(int i=0;i<15;i++){vec2 a=uSpine[i].xy,e=uSpine[i+1].xy-a,v=q-a;float h=clamp(dot(v,e)/max(dot(e,e),1e-6),0.,1.),w=mix(uSpine[i].w,uSpine[i+1].w,h),d=length(v-e*h)-w;
-    if(d<best){best=d;bs=float(i)+h;bw=w;bv=(e.x*v.y-e.y*v.x)/max(length(e),1e-4);}}
+  vec4 o=vec4(0); float best=9.,bs=0.,bv=0.,bw=.05,lap=9.;                             // from the tail up, so where it crosses itself the part nearer the head lies on top
+  for(int i=14;i>=0;i--){vec2 a=uSpine[i].xy,e=uSpine[i+1].xy-a,v=q-a;float h=clamp(dot(v,e)/max(dot(e,e),1e-6),0.,1.),w=mix(uSpine[i].w,uSpine[i+1].w,h),d=length(v-e*h)-w;
+    bool up=bs-float(i)-h>2.5; if(d<best||up&&d<0.){best=d;bs=float(i)+h;bw=w;bv=(e.x*v.y-e.y*v.x)/max(length(e),1e-4);lap=9.;}else if(up)lap=min(lap,d);} // lap: how close the part on top is, for its shadow
   nearC=best; vec2 hd=uSpine[0].xy; float ha=uSpine[0].z; vec2 f=vec2(cos(ha),sin(ha)), n=vec2(-f.y,f.x), l=vec2(dot(q-hd,f),dot(q-hd,n))/1.22; float ay=abs(l.y), sd=l.y<0.?-1.:1.;
   if(best>.75&&length(l)>.9)return o;
   vec2 tl=uSpine[15].xy, tf=normalize(tl-uSpine[14].xy+1e-5), t=vec2(dot(q-tl,tf),dot(q-tl,vec2(-tf.y,tf.x))); // the flame at the end of the tail
@@ -577,7 +577,7 @@ vec4 drawDragon(vec2 q){
       o=over(o,mix(gn,lt,.35),rstep(.030+cq*.5,.016,min(seg(q,r,kn),seg(q,kn,ft)))); for(float c=-1.;c<=1.;c++)o=over(o,mix(lt,au,.35),ln(seg(q,ft,ft+rot(-c*.62)*(e*.8+p*s*.4)*.075),.006));}}
   float u=bv/bw, rib=.5+.5*cos((bs*2.+u*u*.42)*TAU), hull=rstep(cq*.6,-cq*.4,best), sh=sqrt(max(0.,1.-u*u)); // the body: ribs, a bright belly line and fins
   float fin=rstep(.050*(1.-fract(bs*2.))+cq*.3,0.,best)*step(0.,best)*step(.6,bs); o=over(o,au*.95,fin*.95*step(bs,14.6));
-  o=over(o,mix(dk,mix(gn,lt,rib*sh*.75),.12+.88*rib*(.35+.65*sh)),hull);
+  o=over(o,mix(dk,mix(gn,lt,rib*sh*.75),.12+.88*rib*(.35+.65*sh))*mix(.25,1.,smoothstep(0.,.07,lap)),hull);
   float cr=abs(u)+abs(fract(bs*2.+.5)-.5)*1.1; o=over(o,mix(au,vec3(1),.25),rstep(.46,.26,cr)*hull*.95);
   if(length(l)<.50){                                                     // the head, seen from above
     float mn=0.; for(int i=0;i<5;i++){float fi=float(i),a=2.05+fi*.24,len=.17+.05*sin(fi*2.3)+.018*sin(T*hr(4.)+fi*1.7+sd);mn=max(mn,rstep(.020+cq*.4,.004,seg(vec2(l.x+.03,ay),vec2(0,.05),vec2(cos(a),sin(a)*.72)*len)));} o=over(o,mix(au,gn,.35),mn*.95);

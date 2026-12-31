@@ -19,8 +19,8 @@
 #include "painter.hpp"
 #include "webview.hpp"
 
-enum { WM_TRAY = WM_APP + 1, WM_STATS, WM_TAP, WM_CMD, WM_MAKE, WM_DROPALL, WM_SHOWUI };
-enum { ID_OPEN = 100, ID_NEXT, ID_SURPRISE, ID_PAUSE, ID_START, ID_QUIT };
+enum { WM_TRAY = WM_APP + 1, WM_STATS, WM_TAP, WM_CMD, WM_MAKE, WM_DROPALL, WM_SHOWUI, WM_DRESS };
+enum { ID_OPEN = 100, ID_NEXT, ID_SURPRISE, ID_PAUSE, ID_START, ID_QUIT, ID_ICONS, ID_BAR };
 static const wchar_t *APP = L"Vigil", *RUN = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 
 struct Options { bool background = false, test = false, quitAfter = false; int w = 0, h = 0, screens = 1; double seconds = 0; std::wstring snapshot, settings, bench; } opt;
@@ -65,7 +65,7 @@ static LRESULT CALLBACK hostProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             HWND x = CreateWindowExW(opt.w ? 0 : WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"VigilWallpaper", opt.w ? L"Vigil test" : L"Vigil wallpaper", WS_POPUP, mo.rc.left, mo.rc.top, mo.rc.right - mo.rc.left, mo.rc.bottom - mo.rc.top, nullptr, nullptr, inst, nullptr);
             if (!x) continue; if (opt.w) ShowWindow(x, SW_SHOWNOACTIVATE); else { desktop::place(x, layer, mo.rc, last); last = x; } mine.push_back(x); out.push_back({x, mo});
         }
-        desktop::sink(layer, last); logf("wallpaper windows: %d of %d screens, %s desktop", (int)out.size(), (int)ms.size(), opt.w ? "test" : layer.raised ? "raised" : layer.parent ? "classic" : "no"); std::lock_guard<std::mutex> g(sh.m); sh.wins = out; sh.mons = ms; sh.made = true; return (LRESULT)out.size();
+        desktop::sink(layer, last); logf("wallpaper windows: %d of %d screens, %s desktop", (int)out.size(), (int)ms.size(), opt.w ? "test" : layer.raised ? "raised" : layer.parent ? "classic" : "no"); std::lock_guard<std::mutex> g(sh.m); sh.wins = out; sh.mons = ms; sh.made = true; PostMessageW(mainWnd, WM_DRESS, 0, 0); /* the timer that hides the icons and the taskbar stops while paused */ return (LRESULT)out.size();
     }
     return DefWindowProcW(h, m, w, l);
 }
@@ -208,8 +208,9 @@ static void knowDisplays() { std::vector<std::pair<std::string, std::string>> id
 static void writeSettings() { std::wstring p = settingsPath(), t = p + L".new"; { json all = state; if (!presets.empty()) all["presets"] = presets; std::ofstream f(t.c_str(), std::ios::binary); f << all.dump(1, ' ', false, json::error_handler_t::replace); f.close(); if (!f) { logf("could not save settings"); DeleteFileW(t.c_str()); return; } }
     for (int k = 0; !MoveFileExW(t.c_str(), p.c_str(), MOVEFILE_REPLACE_EXISTING); k++) { DWORD e = GetLastError(); if (k < 5 && (e == ERROR_SHARING_VIOLATION || e == ERROR_ACCESS_DENIED)) { Sleep(30); continue; } /* a virus scanner or backup may have it open */ logf("could not save settings: error %lu", e); DeleteFileW(t.c_str()); return; } } // never leaves a half-written file
 static int appi(const char* k, int d) { auto a = state.find("app"); if (a == state.end() || !a->is_object()) return d; auto v = a->find(k); return v != a->end() && (v->is_number() || v->is_boolean()) ? (int)Settings::num(*v) : d; } // the file may say true where the window says 1
+static void dress(bool restore = false) { if (!opt.w) desktop::dress(layerNow().icons, restore || appi("icons", 1), restore || appi("taskbar", 1)); }
 static void nudge() { // something changed. While nothing can be seen, the timer that looks for covered screens stops too
-    static bool ticking = false; bool want = !(sh.paused || sh.locked || sh.dark || (sh.battery && appi("battery", 0) == 1)); if (want != ticking) { ticking = want; if (want) SetTimer(mainWnd, 1, 500, nullptr); else KillTimer(mainWnd, 1); } SetEvent(sh.wake);
+    static bool ticking = false; bool want = !(sh.paused || sh.locked || sh.dark || (sh.battery && appi("battery", 2) == 1)); if (want != ticking) { ticking = want; if (want) SetTimer(mainWnd, 1, 500, nullptr); else KillTimer(mainWnd, 1); } dress(); SetEvent(sh.wake);
 }
 static void push(int clear = 0, const std::string& to = "") { { std::lock_guard<std::mutex> g(sh.m); sh.settings = state; sh.fresh = true; if (clear) sh.clears.push_back({clear, to}); } nudge(); SetTimer(mainWnd, 2, 500, nullptr); }
 static void command(int id, const std::string& to) { { std::lock_guard<std::mutex> g(sh.m); sh.cmds.push_back({id, to}); } SetEvent(sh.wake); }
@@ -233,7 +234,7 @@ static NOTIFYICONDATAW tray;
 static void trayAdd() { tray = {}; tray.cbSize = sizeof tray; tray.hWnd = mainWnd; tray.uID = 1; tray.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP; tray.uCallbackMessage = WM_TRAY; tray.hIcon = LoadIconW(inst, MAKEINTRESOURCEW(1)); lstrcpyW(tray.szTip, L"Vigil"); Shell_NotifyIconW(NIM_ADD, &tray); }
 static void trayMenu() {
     HMENU m = CreatePopupMenu(); AppendMenuW(m, 0, ID_OPEN, L"Open Vigil"); AppendMenuW(m, MF_SEPARATOR, 0, nullptr); AppendMenuW(m, noEye() ? MF_GRAYED : 0, ID_NEXT, L"Next eye"); AppendMenuW(m, noFollower() ? MF_GRAYED : 0, ID_SURPRISE, L"Surprise me"); AppendMenuW(m, sh.paused ? MF_CHECKED : 0, ID_PAUSE, L"Pause");
-    AppendMenuW(m, MF_SEPARATOR, 0, nullptr); AppendMenuW(m, startsWithWindows() ? MF_CHECKED : 0, ID_START, L"Start with Windows"); AppendMenuW(m, 0, ID_QUIT, L"Quit Vigil"); SetMenuDefaultItem(m, ID_OPEN, FALSE); POINT p; GetCursorPos(&p); SetForegroundWindow(mainWnd); TrackPopupMenu(m, TPM_RIGHTBUTTON, p.x, p.y, 0, mainWnd, nullptr); PostMessageW(mainWnd, WM_NULL, 0, 0); DestroyMenu(m);
+    AppendMenuW(m, MF_SEPARATOR, 0, nullptr); AppendMenuW(m, appi("icons", 1) ? MF_CHECKED : 0, ID_ICONS, L"Show desktop icons"); AppendMenuW(m, appi("taskbar", 1) ? MF_CHECKED : 0, ID_BAR, L"Show taskbar"); AppendMenuW(m, startsWithWindows() ? MF_CHECKED : 0, ID_START, L"Start with Windows"); AppendMenuW(m, 0, ID_QUIT, L"Quit Vigil"); SetMenuDefaultItem(m, ID_OPEN, FALSE); POINT p; GetCursorPos(&p); SetForegroundWindow(mainWnd); TrackPopupMenu(m, TPM_RIGHTBUTTON, p.x, p.y, 0, mainWnd, nullptr); PostMessageW(mainWnd, WM_NULL, 0, 0); DestroyMenu(m);
 }
 
 // ---------------------------------------------------------------- settings window
@@ -279,11 +280,11 @@ static LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == taskbarMsg && taskbarMsg) { trayAdd(); sh.rebuild = true; SetEvent(sh.wake); return 0; } // Explorer restarted
     switch (m) {
         case WM_TRAY: if (LOWORD(l) == WM_LBUTTONUP) openUi(); else if (LOWORD(l) == WM_RBUTTONUP) trayMenu(); return 0;
-        case WM_SHOWUI: openUi(); return 0; case WM_STATS: sendStats(); return 0;
-        case WM_COMMAND: switch (LOWORD(w)) { case ID_OPEN: openUi(); break; case ID_NEXT: command(ID_NEXT, EVERY); break; case ID_SURPRISE: surprise(); sendState(); break; case ID_PAUSE: sh.paused = !sh.paused; nudge(); sendState(); break; case ID_START: startWithWindows(!startsWithWindows()); sendState(); break; case ID_QUIT: DestroyWindow(h); } return 0;
+        case WM_SHOWUI: openUi(); return 0; case WM_DRESS: dress(); return 0; case WM_STATS: sendStats(); return 0;
+        case WM_COMMAND: switch (LOWORD(w)) { case ID_OPEN: openUi(); break; case ID_NEXT: command(ID_NEXT, EVERY); break; case ID_SURPRISE: surprise(); sendState(); break; case ID_PAUSE: sh.paused = !sh.paused; nudge(); sendState(); break; case ID_START: startWithWindows(!startsWithWindows()); sendState(); break; case ID_ICONS: case ID_BAR: { const char* k = LOWORD(w) == ID_ICONS ? "icons" : "taskbar"; int on = !appi(k, 1); if (!state["app"].is_object()) state["app"] = json::object(); state["app"][k] = on; push(); sendState(); break; } case ID_QUIT: DestroyWindow(h); } return 0;
         case WM_TIMER:
-            if (w == 1) { std::vector<desktop::Monitor> ms; { std::lock_guard<std::mutex> g(sh.m); if (!sh.made) return 0; /* new windows are on their way */ bool gone = !opt.w && !layer.parent && FindWindowW(L"Progman", nullptr); /* started before Explorer was ready */ for (auto& x : sh.wins) { ms.push_back(x.second); gone = gone || !IsWindow(x.first); } if (gone) { sh.rebuild = true; SetEvent(sh.wake); return 0; } }
-                auto c = (opt.w || appi("cover", 0) >= 2) ? std::vector<int>(ms.size(), 0) : desktop::covered(ms, appi("cover", 0)); bool ch; { std::lock_guard<std::mutex> g(sh.m); ch = c != sh.cover; sh.cover = c; } if (ch) SetEvent(sh.wake); }
+            if (w == 1) { dress(); std::vector<desktop::Monitor> ms; desktop::Layer lay; { std::lock_guard<std::mutex> g(sh.m); if (!sh.made) return 0; /* new windows are on their way */ lay = layer; bool gone = !opt.w && !layer.parent && FindWindowW(L"Progman", nullptr); /* started before Explorer was ready */ for (auto& x : sh.wins) { ms.push_back(x.second); gone = gone || !IsWindow(x.first); } if (gone) { sh.rebuild = true; SetEvent(sh.wake); return 0; } }
+                auto c = (opt.w || appi("cover", 0) >= 2) ? std::vector<int>(ms.size(), 0) : desktop::covered(ms, appi("cover", 0), lay); bool ch; { std::lock_guard<std::mutex> g(sh.m); ch = c != sh.cover; sh.cover = c; } if (ch) SetEvent(sh.wake); }
             if (w == 2) { KillTimer(h, 2); writeSettings(); } if (w == 4) { static FILETIME seen; WIN32_FILE_ATTRIBUTE_DATA a; if (GetFileAttributesExW(settingsPath().c_str(), GetFileExInfoStandard, &a) && CompareFileTime(&a.ftLastWriteTime, &seen)) { bool go = seen.dwLowDateTime != 0; seen = a.ftLastWriteTime; if (go) { json j = readSettings(); if (!j.empty()) { state = j; logf("test mode: reload settings"); { std::lock_guard<std::mutex> g(sh.m); sh.settings = state; sh.fresh = true; } nudge(); } } } } if (w == 5) { ULONGLONG now = GetTickCount64() + 16; /* the clock's own step */ while (!due.empty() && due[0].first <= now) { PostMessageW(h, WM_TAP, due[0].second.x, due[0].second.y); due.erase(due.begin()); } if (due.empty()) KillTimer(h, 5); else SetTimer(h, 5, (UINT)(due[0].first + 16 - now), nullptr); } if (w == 3) { KillTimer(h, 3); knowDisplays(); { std::lock_guard<std::mutex> g(sh.m); sh.settings = state; } sh.rebuild = true; SetEvent(sh.wake); sendState(); } return 0;
         case WM_DISPLAYCHANGE: SetTimer(h, 3, 700, nullptr); return 0;
         case WM_SETTINGCHANGE: if (w == SPI_SETWORKAREA) { auto now = desktop::monitors(); std::lock_guard<std::mutex> g(sh.m); for (auto& x : sh.wins) for (auto& q : now) if (q.name == x.second.name) x.second.work = q.work; } return 0; /* the taskbar moved or hid itself */ case WM_POWERBROADCAST: if (w == PBT_POWERSETTINGCHANGE) { auto* p = (POWERBROADCAST_SETTING*)l; if (p->DataLength == 4) sh.dark = *(DWORD*)p->Data == 0; } power(); return TRUE;
@@ -294,7 +295,7 @@ static LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             if (b & (swapped ? RI_MOUSE_RIGHT_BUTTON_UP : RI_MOUSE_LEFT_BUTTON_UP)) { bool still = std::abs(p.x - from.x) <= 6 && std::abs(p.y - from.y) <= 6; if (mine && still && desktop::isDesktop(WindowFromPoint(p))) { due.push_back({GetTickCount64() + 120, p}); if (due.size() == 1) SetTimer(h, 5, 120, nullptr); } mine = false; } } return DefWindowProcW(h, m, w, l); }
         case WM_TAP: if (appi("clicks", 1) && !desktop::iconSelected(layerNow().icons)) { std::lock_guard<std::mutex> g(sh.m); sh.taps.push_back({(LONG)w, (LONG)l}); SetEvent(sh.wake); } return 0;
         case WM_ENDSESSION: if (w) writeSettings(); return 0;
-        case WM_DESTROY: if (uiWnd) DestroyWindow(uiWnd); Shell_NotifyIconW(NIM_DELETE, &tray); writeSettings(); PostQuitMessage(0); return 0;
+        case WM_DESTROY: KillTimer(h, 1); dress(true); if (uiWnd) DestroyWindow(uiWnd); Shell_NotifyIconW(NIM_DELETE, &tray); writeSettings(); PostQuitMessage(0); return 0;
     }
     return DefWindowProcW(h, m, w, l);
 }
@@ -302,6 +303,7 @@ static LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
 int WINAPI wWinMain(HINSTANCE i, HINSTANCE, LPWSTR, int) {
     inst = i; int n; LPWSTR* a = CommandLineToArgvW(GetCommandLineW(), &n); for (int k = 1; k < n; k++) { std::wstring s = a[k]; auto val = [&](const wchar_t* p) { return s.rfind(p, 0) == 0 ? s.substr(lstrlenW(p)) : std::wstring(); };
         if (s == L"--background") opt.background = true; if (s == L"--test-mode") opt.test = true; if (s == L"--quit-after") opt.quitAfter = true; if (auto v = val(L"--windowed="); !v.empty()) swscanf(v.c_str(), L"%dx%d", &opt.w, &opt.h); if (auto v = val(L"--snapshot="); !v.empty()) opt.snapshot = v; if (auto v = val(L"--screens="); !v.empty()) opt.screens = std::clamp(_wtoi(v.c_str()), 1, 4); if (auto v = val(L"--seconds="); !v.empty()) opt.seconds = _wtof(v.c_str()); if (auto v = val(L"--settings="); !v.empty()) opt.settings = v; }
+    SetUnhandledExceptionFilter([](EXCEPTION_POINTERS*) -> LONG { desktop::dress(layer.icons, true, true); return EXCEPTION_CONTINUE_SEARCH; }); // a crash must not leave the desktop hidden
     HANDLE one = CreateMutexW(nullptr, TRUE, opt.test ? L"VigilTest" : L"VigilWallpaperApp");
     if (GetLastError() == ERROR_ALREADY_EXISTS) {
         bool owned = false;

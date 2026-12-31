@@ -36,6 +36,7 @@ The settings window is titled **Vigil**. Open it by running `Vigil.exe --test-mo
 16. Close the window. Expect the eye to keep running and the browser processes to disappear.
 
 ## Never press
+- Show desktop icons and Show taskbar, unless Vigil was started with `--windowed`: otherwise they hide the real ones
 - Start with Windows (outside test mode it changes a startup entry)
 - Open settings folder (opens File Explorer)
 - Quit Vigil, until the last step
@@ -44,6 +45,7 @@ The settings window is titled **Vigil**. Open it by running `Vigil.exe --test-mo
 - Two real displays: give each its own world, unplug one and plug it back in, and swap which is the main display. Each should keep its own look
 - Span across displays with two or more displays: the eye, and then a living world, should run across the join without a break
 - Clicking empty desktop and clicking an icon, to check only the first changes the eye
+- Click empty desktop, then look at the screen itself: the icons and the taskbar must stay. An ordinary screenshot shows them even when the graphics driver has hidden them. Desktop duplication (`ffmpeg -f lavfi -i ddagrab`) shows what is really there
 - The tray icon and its menu
 - Starting a fullscreen game or video: GPU use for Vigil should fall to 0% in Task Manager
 - Locking the PC, unplugging the laptop, plugging in a second monitor
