@@ -2,7 +2,7 @@
 
 An eye drawn entirely in text characters that lives behind your desktop icons and watches your cursor.
 
-![Vigil's iris eye with a slit pupil, drawn in green text characters](docs/hero.jpg)
+![Vigil's eye following a cursor and blinking between iris, clock dial, galaxy and black hole forms in text characters](docs/hero.webp)
 
 Click the desktop and it blinks into something else: an iris, a working clock, a circuit, a galaxy or a black hole.
 It squints when you hover over it, its pupil tightens as you get close, and three quick clicks set off a glitch storm.
@@ -33,9 +33,13 @@ A design made in one version can be copied to the others as a short code.
 - Quality from Low to Ultra, or Auto, which adjusts to your graphics card
 - Frame rate limits from 30 to 240, or matched to your display
 
-![The Windows settings window, on the World page, with the Storm Beacon lighthouse behind it](docs/settings.jpg)
+![Living worlds in action: Storm Beacon lightning, Parting Falls parting around the cursor, and Night Scorpion sparks](docs/worlds.webp)
 
-*The settings window, with the Storm Beacon world.*
+*Living worlds: Storm Beacon, Parting Falls and Night Scorpion.*
+
+![The 1.2.0 Windows settings window switching between living worlds, showing live character-count guidance, and bringing back the clock dial eye](docs/settings.webp)
+
+*The Windows settings window: switching worlds, live character-count guidance and picking an eye from the dock.*
 
 ## Download
 
