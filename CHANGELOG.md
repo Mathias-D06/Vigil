@@ -1,6 +1,8 @@
 # Changelog
 
-## Not released yet
+## 1.2.1 (31 December 2026)
+
+Desktop click fix, icon and taskbar switches, cleaner dragon coils, and full speed whenever the desktop is showing.
 
 - **Fixed the wallpaper taking over the screen when you click the desktop (Windows):** the graphics driver treated the wallpaper as a fullscreen game, which hid the desktop icons and the taskbar
 - **Hide the desktop icons or the taskbar (Windows):** two switches on the Desktop page and in the tray menu. Both come back when you switch them on again or quit Vigil
