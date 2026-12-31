@@ -78,5 +78,20 @@ int main() { setbuf(stdout, nullptr);
         float ex2 = (-540.f / m2Eye) * s2.viewScale + s2.viewOffX, ey2 = (540.f / m2Eye) * s2.viewScale + s2.viewOffY + s2.posY;
         CHECK(std::fabs(ex1 - ex2) < 1e-4f && std::fabs(ey1 - ey2) < 1e-4f, "spanSlice seam matches across landscape+portrait (dx %.6f, dy %.6f)", ex1 - ex2, ey1 - ey2);
     }
+    { // a look for each display: its own settings, everybody's quality, and nothing left over from the look for all displays
+        json all = {{"world", 4}, {"bg_style", 4}, {"chars", 3}, {"gfx", 2}, {"fps", 1}, {"app", {{"battery", 1}}}, {"displays", {{"B", {{"world", 5}, {"bg_style", 5}, {"gfx", 4}}}, {"C", json::object()}}}};
+        json a = lookFor(all, "A"), b = lookFor(all, "B"), c = lookFor(all, "C");
+        CHECK(!ownLook(all, "A") && a["world"] == 4 && a["chars"] == 3 && !a.contains("displays"), "a display that was never changed follows the look for all displays");
+        CHECK(ownLook(all, "B") && b["world"] == 5 && !b.contains("chars") && b["gfx"] == 2 && b["fps"] == 1 && b["app"]["battery"] == 1, "a display's own look replaces the shared one, but not quality, frame rate or app settings");
+        CHECK(ownLook(all, "C") && !c.contains("world") && c["gfx"] == 2, "an empty look of its own is the original eye, not the shared look");
+        all["app"]["span"] = 1; CHECK(!ownLook(all, "B") && lookFor(all, "B")["world"] == 4, "one picture across every display uses the shared look");
+        for (json bad_ : {json(5), json::array(), json("x"), json{{"B", 7}}}) { json j = {{"world", 4}, {"displays", bad_}}; CHECK(!ownLook(j, "B") && lookFor(j, "B")["world"] == 4, "rubbish in place of display looks is ignored: %s", bad_.dump().c_str()); }
+        json old = {{"app", {{"off", {"\\\\.\\DISPLAY2", "elsewhere"}}}}}; stableIds(old, {{"\\\\.\\DISPLAY1", "mon-one"}, {"\\\\.\\DISPLAY2", "mon-two"}}); CHECK(old["app"]["off"] == json({"mon-two", "elsewhere"}), "a display switched off by an older Vigil stays off: %s", old["app"]["off"].dump().c_str());
+        json none = {{"app", {{"off", 3}}}}; stableIds(none, {{"x", "y"}}); json empty = json::object(); stableIds(empty, {{"x", "y"}}); CHECK(none["app"]["off"] == 3 && empty.empty(), "and a file without that list is left alone");
+    }
+    { // the eye picked in the settings window is there after a restart, and changing it moves to it
+        Settings s = with({{"eye", 3}}), old = s; Eye e(&s, 1); CHECK(e.form == 3, "starts with the eye that was picked: %d", e.form); s = with({{"eye", 1}}); e.changed(old); for (int i = 0; i < 60; i++) e.update(1 / 60.f, 0, 2, 1); CHECK(e.form == 1, "picking another moves to it: %d", e.form);
+        s = with({{"eye", 3}, {"form", 2}}); Eye p(&s, 1); CHECK(p.form == 1, "always show this eye still wins"); for (json v : {json(99), json(-4), json("x")}) { s = with({{"eye", v}}); Eye q(&s, 1); CHECK(q.form >= 0 && q.form < 5, "rubbish eye %s is held in range", v.dump().c_str()); }
+    }
     printf("%d failed\n", bad); return bad != 0;
 }

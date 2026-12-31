@@ -53,8 +53,10 @@ void main(){
       vec4 a=texelFetch(uInk,ivec2(0,n),0), b=texelFetch(uInk,ivec2(1,n),0);
       vec4 p=vec4(v[0],v[1],v[2],v[3])-a; vec2 q=vec2(v[4],v[5])-b.xy;
       float d=dot(p,p)+dot(q,q);
-      d+=flat_*b.z*.17*(.35+hi);                       // thin upright characters would line up into stripes
-      d+=flat_*(.022+.050*hi)*h2(cell*.731+vec2(float(n)*1.37,float(n)*.61+tick*3.7)); // even areas get a varied texture, not stripes
+      if(flat_>.001){
+        d+=flat_*b.z*.17*(.35+hi);                       // thin upright characters would line up into stripes
+        d+=flat_*(.022+.050*hi)*h2(cell*.731+vec2(float(n)*1.37,float(n)*.61+tick*3.7)); // even areas get a varied texture, not stripes
+      }
       if(float(n)==prev)dp=d; if(d<best){best=d;idx=float(n);}
     }
     if(dp<best*1.25+.006*uKeep)idx=prev;            // hold on to a character that still fits, so nothing jitters

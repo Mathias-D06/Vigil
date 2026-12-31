@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.2.0 (30 December 2026)
+
+A look for each display, presets, smoother interaction and better performance, and a refined mobile UI.
+
+- **Fixed the wallpaper not showing on Windows 11 (24H2 and later layout):** Vigil could say it was running while the desktop kept its old wallpaper, on every display. This also affected 1.1.0
+- **Fixed Vigil failing to reopen after quitting on Windows:** a hidden-window paint request could trap the drawing thread and leave the old copy stuck half-closed while blocking new launches. Vigil now clears those paint requests cleanly, checks for quit while draining messages, and waits briefly when relaunched right as an older copy is closing
+- **A look for each display (Windows):** with two or more displays, pick one at the top of the settings window and give it its own world, eye, colours or text. Displays you have not changed follow "All displays". Quality and frame rate stay shared. Vigil now remembers the monitor itself, so looks and switched-off displays stay with the right screen when Windows renumbers them
+- **Presets (Windows, web and phone):** save up to 24 looks on the World page, then use, rename, replace or delete them. On Windows a preset can also hold every display at once
+- **Quick reset and undo everywhere:** the Windows settings window has a Reset button beside Undo, and the web page and phone app now have Undo beside theirs. A reset never deletes presets
+- **The eye you pick stays picked:** it is there again after a restart, and an eye picked in the phone app now shows on the wallpaper
+- **Smoother tap, click and swipe animations:** smoothed cursor/touch light and ripple following across Windows, Android and web, softened cursor-light fade-in and fade-out, fixed fake swipe velocity spikes between distant phone taps, smoothly woke the eyelid when showing the eye again in a living world, coalesced Android touch-move events without allocating per move, and added gentle gaze response to home-screen page swipes on Android
+- **Refined mobile app UI:** kept the canvas full-screen while opening the settings sheet (lifting the eye smoothly with zero graphics reallocation), added live theme tinting with accessible button contrast, a single-row scrollable tab strip with a gliding highlight pill, a swipe-down bottom drawer with a grab handle, 2-column living world cards with colour dots, custom sliders and pill toggles, a floating toast pill, uniform inline SVG icons, `#04080a` Android system bars with overscroll disabled, and full `prefers-reduced-motion` support
+- **More natural worlds:** Storm Beacon has rounded, lit storm clouds and thin, forked lightning that runs from the clouds to the sea and lights the clouds around it. The water in Parting Falls breaks into ragged edges, loose drops and foam around the cursor, then falls back together. The sparks in Night Scorpion are about a third of the size and gone in under a second. The Lightning cursor effect uses the new bolts everywhere
+- **Lighter background work on Windows:** cached per-frame settings and uniform locations, switched the Windows app to per-scene shader compilation with an LRU cache (matching Android and web), skipped redundant context switches on single-display setups, exited window-coverage checks early, and stopped rebuilding the character atlas on unrelated slider drags
+- **Smoother Android live wallpaper:** removed per-frame string, array and calendar allocations, added memoised settings lookups, cached the frame-rate hint reflection call, added `glInvalidateFramebuffer` hints for mobile tile GPUs, stopped rebuilding the atlas on unrelated setting changes, and removed unused `ascii.glsl`
+- **Lower memory bandwidth on Windows and Android:** moved the scene and bloom downsample buffers to `RGB10_A2`
+- **Lighter phone defaults:** new phone installs default to 60 fps and cap Ultra quality at 2×2 sampling (existing saves are untouched)
+- **Faster shared shaders:** skipped sclera noise inside the iris, bounded the falling star-dust loop, skipped wave noise well above the waterline, moved desert wind noise inside the crest band, and skipped flat-area hashing on sharp character edges
+- **Quieter settings windows and web panel:** stopped the idle orbit animation in the Windows settings window, relaxed its live preview when idle or unfocused, stopped unnecessary `panel.html` polling and resize relayouts while closed, and reused typed arrays and numeric scene keys in WebGL 2
+
 ## 1.1.0 (30 December 2026)
 
 The first public version.

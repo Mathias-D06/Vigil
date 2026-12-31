@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+  <color name="obsidian">#04080a</color>
   <string name="desc">An ASCII eye that watches your touch and your phone\'s tilt</string>
   <style name="App" parent="android:Theme.Material.NoActionBar">
-    <item name="android:windowBackground">@android:color/black</item>
-    <item name="android:statusBarColor">@android:color/black</item>
-    <item name="android:navigationBarColor">@android:color/black</item>
+    <item name="android:windowBackground">@color/obsidian</item>
+    <item name="android:statusBarColor">@color/obsidian</item>
+    <item name="android:navigationBarColor">@color/obsidian</item>
   </style>
 </resources>

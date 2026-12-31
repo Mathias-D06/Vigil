@@ -10,23 +10,33 @@ import static android.opengl.GLES30.*;
 /** Draws the eye with OpenGL ES 3, using the same four passes as the PC version: picture, characters, glow, screen. */
 final class Painter {
     private static final class Target { final int t, f; int w, h; Target(int t, int f) { this.t = t; this.f = f; } }
-    private final String sceneSrc; private final Map<String, Integer> scenes = new LinkedHashMap<>(16, .75f, true); private final int cells, bloom, compose, copy, atlas, ink; private final boolean half; private int flip;
+    private static final class Prog {
+        final int id; final Map<String, Integer> u = new HashMap<>();
+        Prog(int id) { this.id = id; }
+        int u(String n) { Integer v = u.get(n); if (v == null) u.put(n, v = glGetUniformLocation(id, n)); return v; }
+    }
+    private static final int[] ATT0 = {GL_COLOR_ATTACHMENT0};
+    private final String sceneSrc; private final Map<Integer, Prog> scenes = new LinkedHashMap<>(16, .75f, true);
+    private int lastSceneKey = -1; private Prog lastScene;
+    private final Prog cells, bloom, compose, copy; private final int atlas, ink; private final boolean half; private int flip;
     private final Target pic, out, cell[] = new Target[2], down[] = new Target[5], up[] = new Target[4];
-    private final Map<String, Integer> loc = new HashMap<>();
+    private final float[] bufShock = new float[16], bufHead = new float[24], bufSpine = new float[64], bufTrail = new float[32], bufPart = new float[96];
+    private TimeZone tz = TimeZone.getDefault(); private long tzAt;
     int sw, sh, W, H, cw, ch, cols, rows, N, subX = 2, subY = 2, order; boolean shape, ok;
 
     Painter(String sceneSrc, String cellsSrc, String bloomSrc, String composeSrc) {
-        this.sceneSrc = sceneSrc; cells = program(cellsSrc); bloom = program(bloomSrc); compose = program(composeSrc);
-        copy = program("#version 300 es\nprecision highp float;uniform sampler2D uTex;uniform vec2 uPx;out vec4 o;void main(){o=texture(uTex,gl_FragCoord.xy/uPx);}");
+        this.sceneSrc = sceneSrc; cells = new Prog(program(cellsSrc)); bloom = new Prog(program(bloomSrc)); compose = new Prog(program(composeSrc));
+        copy = new Prog(program("#version 300 es\nprecision highp float;uniform sampler2D uTex;uniform vec2 uPx;out vec4 o;void main(){o=texture(uTex,gl_FragCoord.xy/uPx);}"));
         int[] t = new int[15], f = new int[13]; glGenTextures(15, t, 0); glGenFramebuffers(13, f, 0); Target[] all = new Target[13]; for (int i = 0; i < 13; i++) all[i] = new Target(t[i], f[i]);
         pic = all[0]; out = all[1]; System.arraycopy(all, 2, cell, 0, 2); System.arraycopy(all, 4, down, 0, 5); System.arraycopy(all, 9, up, 0, 4); atlas = t[13]; ink = t[14];
         glGenVertexArrays(1, t, 0); glBindVertexArray(t[0]);
         String e = glGetString(GL_EXTENSIONS); boolean can = e != null && (e.contains("GL_EXT_color_buffer_float") || e.contains("GL_EXT_color_buffer_half_float")); // 16-bit colour avoids banding
-        if (can) { size(pic, 4, 4, true, true); can = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE; } half = can;
+        if (can) { size(pic, 4, 4, true, GL_RGBA16F); can = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE; } half = can;
     }
 
-    private static void size(Target o, int w, int h, boolean linear, boolean half) {
-        o.w = w; o.h = h; bind(0, o.t); glTexImage2D(GL_TEXTURE_2D, 0, half ? GL_RGBA16F : GL_RGBA8, w, h, 0, GL_RGBA, half ? GL_HALF_FLOAT : GL_UNSIGNED_BYTE, null); param(linear ? GL_LINEAR : GL_NEAREST);
+    private static void size(Target o, int w, int h, boolean linear, int fmt) {
+        int type = fmt == GL_RGBA16F ? GL_HALF_FLOAT : fmt == GL_RGB10_A2 ? GL_UNSIGNED_INT_2_10_10_10_REV : GL_UNSIGNED_BYTE;
+        o.w = w; o.h = h; bind(0, o.t); glTexImage2D(GL_TEXTURE_2D, 0, fmt, w, h, 0, GL_RGBA, type, null); param(linear ? GL_LINEAR : GL_NEAREST);
         glBindFramebuffer(GL_FRAMEBUFFER, o.f); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, o.t, 0); glClearColor(0, 0, 0, 0); glClear(GL_COLOR_BUFFER_BIT);
     }
     private static void bind(int n, int t) { glActiveTexture(GL_TEXTURE0 + n); glBindTexture(GL_TEXTURE_2D, t); }
@@ -46,16 +56,17 @@ final class Painter {
     }
 
     /** The scene shader for just the background, companion, cursor effect and eye in use: all of them in one take far longer to build. */
-    private int scene(Settings S, boolean eye) {
-        String k = "\n#define BG " + S.i("bg_style") + "\n#define COMP " + S.i("companion") + "\n#define CFX " + S.i("cursor_fx") + "\n#define EYE " + eye + "\n"; Integer p = scenes.get(k);
-        if (p == null) { int n = sceneSrc.indexOf('\n'); scenes.put(k, p = program(sceneSrc.substring(0, n) + k + sceneSrc.substring(n + 1)));
-            if (scenes.size() > 12) { Iterator<Integer> old = scenes.values().iterator(); glDeleteProgram(old.next()); old.remove(); loc.clear(); } } // the one used longest ago; its number can come back for another program
-        return p;
-    }
-
-    private int u(int p, String n) {
-        String k = p + n; Integer v = loc.get(k);
-        if (v == null) loc.put(k, v = glGetUniformLocation(p, n)); return v;
+    private Prog scene(Settings S, boolean eye) {
+        int key = (S.i("bg_style") & 15) | ((S.i("companion") & 15) << 4) | ((S.i("cursor_fx") & 15) << 8) | (eye ? 1 << 12 : 0);
+        if (key == lastSceneKey && lastScene != null) return lastScene;
+        Prog p = scenes.get(key);
+        if (p == null) {
+            String defs = "\n#define BG " + S.i("bg_style") + "\n#define COMP " + S.i("companion") + "\n#define CFX " + S.i("cursor_fx") + "\n#define EYE " + eye + "\n";
+            int n = sceneSrc.indexOf('\n');
+            scenes.put(key, p = new Prog(program(sceneSrc.substring(0, n) + defs + sceneSrc.substring(n + 1))));
+            if (scenes.size() > 12) { Iterator<Prog> old = scenes.values().iterator(); Prog ev = old.next(); glDeleteProgram(ev.id); old.remove(); if (ev == lastScene) { lastScene = null; lastSceneKey = -1; } }
+        }
+        lastSceneKey = key; lastScene = p; return p;
     }
 
     private static void param(int filter) {
@@ -73,10 +84,11 @@ final class Painter {
         ch = (int) Math.round(cw * set.optDouble("a", 1.62)); cols = (int) Math.ceil(W / (double) cw) + 1; rows = (int) Math.ceil(H / (double) ch) + 1;
         Bitmap b = atlasBitmap(set, S.s("own_chars"), set == S.sets.optJSONObject(0), S.q("gfx_shape") > .5f);
         bind(0, atlas); GLUtils.texImage2D(GL_TEXTURE_2D, 0, b, 0); param(GL_NEAREST); b.recycle();
-        size(pic, cols * subX, rows * subY, true, half); size(cell[0], cols, rows, false, half); size(cell[1], cols, rows, false, half);
+        int cellFmt = half ? GL_RGBA16F : GL_RGBA8;
+        size(pic, cols * subX, rows * subY, true, GL_RGB10_A2); size(cell[0], cols, rows, false, cellFmt); size(cell[1], cols, rows, false, cellFmt);
         int bw = Math.min(480, cols * subX), bh = Math.max(2, (int) Math.round(bw * (double) rows * ch / (cols * cw)));
-        for (int i = 0; i < 5; i++) { size(down[i], Math.max(2, bw >> i), Math.max(2, bh >> i), true, half); if (i < 4) size(up[i], down[i].w, down[i].h, true, half); }
-        if (W != sw || H != sh) size(out, W, H, true, false);
+        for (int i = 0; i < 5; i++) { size(down[i], Math.max(2, bw >> i), Math.max(2, bh >> i), true, GL_RGB10_A2); if (i < 4) size(up[i], down[i].w, down[i].h, true, cellFmt); }
+        if (W != sw || H != sh) size(out, W, H, true, GL_RGBA8);
         ok = true;
     }
 
@@ -152,53 +164,57 @@ final class Painter {
     float[] toEye(Settings S, float x, float y) { float s = size(S), k = W / (float) sw; return new float[]{(x * k - W / 2f) / s, (H / 2f - y * k) / s + posY(S)}; }
 
     private void pass(Target to, Target from, int add, float isUp, float keep, float more) {
-        int p = bloom; glBindFramebuffer(GL_FRAMEBUFFER, to.f); glViewport(0, 0, to.w, to.h); bind(1, add); bind(0, from.t);
-        glUniform2f(u(p, "uSize"), to.w, to.h); glUniform2f(u(p, "uPix"), 1f / from.w, 1f / from.h); glUniform1f(u(p, "uUp"), isUp); glUniform1f(u(p, "uKeepW"), keep); glUniform1f(u(p, "uAddW"), more); glDrawArrays(GL_TRIANGLES, 0, 3);
+        Prog p = bloom; glBindFramebuffer(GL_FRAMEBUFFER, to.f); glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, ATT0, 0); glViewport(0, 0, to.w, to.h); bind(1, add); bind(0, from.t);
+        glUniform2f(p.u("uSize"), to.w, to.h); glUniform2f(p.u("uPix"), 1f / from.w, 1f / from.h); glUniform1f(p.u("uUp"), isUp); glUniform1f(p.u("uKeepW"), keep); glUniform1f(p.u("uAddW"), more); glDrawArrays(GL_TRIANGLES, 0, 3);
     }
     private static final float[] KEEP = {.30f, .34f, .38f, .42f}, MORE = {.80f, .82f, .85f, .80f};
-    private static float[] flat(float[][] a) { float[] o = new float[a.length * 4]; for (int i = 0; i < a.length; i++) System.arraycopy(a[i], 0, o, i * 4, 4); return o; }
+    private static void flat(float[][] a, float[] o) { for (int i = 0; i < a.length; i++) System.arraycopy(a[i], 0, o, i * 4, 4); }
 
     void draw(Eye e) {
-        Settings S = e.S; float s = size(S), storm = e.storm * e.storm * (3 - 2 * e.storm) * S.f("glitch") / 100; int p = scene(S, e.eyeOn);
-        glBindFramebuffer(GL_FRAMEBUFFER, pic.f); glViewport(0, 0, pic.w, pic.h); glUseProgram(p);
-        glUniform2f(u(p, "uRes"), cols * subX, rows * subY); glUniform2f(u(p, "uSub"), subX, subY); glUniform2f(u(p, "uPx"), cols * cw, rows * ch);
-        glUniform1f(u(p, "uPosY"), posY(S)); glUniform2f(u(p, "uMouse"), e.mx, e.my); glUniform1f(u(p, "uLight"), e.light * S.f("light") / 100);
-        glUniform1f(u(p, "uS"), s); glUniform1f(u(p, "uCell"), cw / s); glUniform1f(u(p, "uT"), (float) e.gt);
-        glUniform1f(u(p, "uOpen"), e.open); glUniform1f(u(p, "uPupil"), e.pupil); glUniform1f(u(p, "uSlit"), e.slit); glUniform1f(u(p, "uStorm"), storm);
-        glUniform1f(u(p, "uPh"), (float) e.ph); glUniform1f(u(p, "uDust"), S.f("dust") / 100); glUniform1f(u(p, "uNoise"), S.r("noise") / 100);
-        glUniform1f(u(p, "uLash"), S.f("lashes")); glUniform1f(u(p, "uLift"), e.lift); glUniform1i(u(p, "uForm"), e.form); glUniform2f(u(p, "uGaze"), e.yaw, e.pitch);
-        Calendar c = Calendar.getInstance(); double T = Math.PI * 2, sec = c.get(Calendar.SECOND) + (S.i("dial_sec") == 1 ? 0 : c.get(Calendar.MILLISECOND) / 1000.0);
-        int h24 = c.get(Calendar.HOUR_OF_DAY), mi = c.get(Calendar.MINUTE); double min = mi + sec / 60, hr = h24 % 12 + min / 60;
-        glUniform3f(u(p, "uClock"), (float) (hr / 12 * T), (float) (min / 60 * T), (float) (sec / 60 * T));
-        int h = S.on("dial_24") ? h24 : h24 % 12 == 0 ? 12 : h24 % 12; glUniform4i(u(p, "uDig"), h / 10, h % 10, mi / 10, mi % 10);
-        glUniform1i(u(p, "uVar"), e.style); glUniform1i(u(p, "uPup"), S.i("iris_pupil")); glUniform4fv(u(p, "uK"), 1, e.controls(), 0);
-        glUniform3f(u(p, "uA"), e.col[0], e.col[1], e.col[2]); glUniform3f(u(p, "uB"), e.col[3], e.col[4], e.col[5]); glUniform3f(u(p, "uW"), e.col[6], e.col[7], e.col[8]);
-        float[] q = new float[16]; for (int i = 0; i < 4; i++) { float[] k = e.shocks[i]; q[i * 4] = k[0]; q[i * 4 + 1] = k[1]; q[i * 4 + 2] = (float) (e.now - e.shockTime[i]); q[i * 4 + 3] = k[2]; }
-        glUniform4fv(u(p, "uShock"), 4, q, 0);
-        glUniform1i(u(p, "uBgStyle"), S.i("bg_style")); glUniform1i(u(p, "uCursorFx"), S.i("cursor_fx")); glUniform1i(u(p, "uCompanion"), S.i("companion")); glUniform2f(u(p, "uViewOff"), 0, 0); glUniform1f(u(p, "uViewScale"), 1);
-        glUniform4f(u(p, "uWorld"), e.wu, e.ex, e.ey, 0); glUniform1f(u(p, "uEye"), e.eyeOn ? 1 : 0); glUniform1f(u(p, "uOwn"), S.i("world") > 0 && S.i("world_col") > 0 ? 1 : 0); glUniform1f(u(p, "uAct"), e.light); glUniform1f(u(p, "uWt"), (float) (e.wc % 3600)); glUniform1f(u(p, "uDet"), S.f("world_detail") / 100);
-        float[] hd = new float[24], pt = new float[96];
-        for (int i = 0; i < 3; i++) { float[] a = e.heads[i], b = e.puffs[i], v = {a[0] * e.ex, a[1] * e.ey, a[2], b[3], b[0], b[1], b[2], 0}; System.arraycopy(v, 0, hd, i * 4, 4); System.arraycopy(v, 4, hd, 12 + i * 4, 4); }
-        for (int i = 0; i < 24; i++) { float[] a = e.parts[i]; pt[i * 4] = a[0]; pt[i * 4 + 1] = a[1]; pt[i * 4 + 2] = a[4] > 0 ? Eye.clamp(a[4] / Math.max(a[5], .01f), 0, 1) : 0; pt[i * 4 + 3] = a[6]; }
-        glUniform4fv(u(p, "uHead"), 6, hd, 0); glUniform4fv(u(p, "uSpine"), 16, flat(e.spine), 0); glUniform4fv(u(p, "uTrail"), 8, flat(e.trail), 0); glUniform4fv(u(p, "uPart"), 24, pt, 0); glDrawArrays(GL_TRIANGLES, 0, 3);
+        Settings S = e.S; float s = size(S), storm = e.storm * e.storm * (3 - 2 * e.storm) * S.f("glitch") / 100; Prog p = scene(S, e.eyeOn);
+        glBindFramebuffer(GL_FRAMEBUFFER, pic.f); glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, ATT0, 0); glViewport(0, 0, pic.w, pic.h); glUseProgram(p.id);
+        int l;
+        glUniform2f(p.u("uRes"), cols * subX, rows * subY); glUniform2f(p.u("uSub"), subX, subY); glUniform2f(p.u("uPx"), cols * cw, rows * ch);
+        glUniform1f(p.u("uPosY"), posY(S)); glUniform2f(p.u("uMouse"), e.smx, e.smy); glUniform1f(p.u("uLight"), e.light * S.f("light") / 100);
+        glUniform1f(p.u("uS"), s); glUniform1f(p.u("uCell"), cw / s); glUniform1f(p.u("uT"), (float) e.gt);
+        glUniform1f(p.u("uOpen"), e.open); glUniform1f(p.u("uPupil"), e.pupil); glUniform1f(p.u("uSlit"), e.slit); glUniform1f(p.u("uStorm"), storm);
+        glUniform1f(p.u("uPh"), (float) e.ph); glUniform1f(p.u("uDust"), S.f("dust") / 100); glUniform1f(p.u("uNoise"), S.r("noise") / 100);
+        glUniform1f(p.u("uLash"), S.f("lashes")); glUniform1f(p.u("uLift"), e.lift); glUniform1i(p.u("uForm"), e.form); glUniform2f(p.u("uGaze"), e.yaw, e.pitch);
+        long nowMs = System.currentTimeMillis(); if (tzAt == 0 || nowMs - tzAt > 2000L || nowMs < tzAt) { tz = TimeZone.getDefault(); tzAt = nowMs; }
+        long local = nowMs + tz.getOffset(nowMs), dayMs = local % 86400000L; if (dayMs < 0) dayMs += 86400000L;
+        int h24 = (int) (dayMs / 3600000L), mi = (int) ((dayMs / 60000L) % 60L), si = (int) ((dayMs / 1000L) % 60L), ms = (int) (dayMs % 1000L);
+        double T = Math.PI * 2, sec = si + (S.i("dial_sec") == 1 ? 0 : ms / 1000.0), min = mi + sec / 60, hr = h24 % 12 + min / 60;
+        glUniform3f(p.u("uClock"), (float) (hr / 12 * T), (float) (min / 60 * T), (float) (sec / 60 * T));
+        int h = S.on("dial_24") ? h24 : h24 % 12 == 0 ? 12 : h24 % 12; glUniform4i(p.u("uDig"), h / 10, h % 10, mi / 10, mi % 10);
+        glUniform1i(p.u("uVar"), e.style); glUniform1i(p.u("uPup"), S.i("iris_pupil")); glUniform4fv(p.u("uK"), 1, e.controls(), 0);
+        glUniform3f(p.u("uA"), e.col[0], e.col[1], e.col[2]); glUniform3f(p.u("uB"), e.col[3], e.col[4], e.col[5]); glUniform3f(p.u("uW"), e.col[6], e.col[7], e.col[8]);
+        if ((l = p.u("uShock")) >= 0) { for (int i = 0; i < 4; i++) { float[] k = e.shocks[i]; bufShock[i * 4] = k[0]; bufShock[i * 4 + 1] = k[1]; bufShock[i * 4 + 2] = (float) (e.now - e.shockTime[i]); bufShock[i * 4 + 3] = k[2]; } glUniform4fv(l, 4, bufShock, 0); }
+        if ((l = p.u("uBgStyle")) >= 0) glUniform1i(l, S.i("bg_style")); if ((l = p.u("uCursorFx")) >= 0) glUniform1i(l, S.i("cursor_fx")); if ((l = p.u("uCompanion")) >= 0) glUniform1i(l, S.i("companion"));
+        if ((l = p.u("uViewOff")) >= 0) glUniform2f(l, 0, 0); if ((l = p.u("uViewScale")) >= 0) glUniform1f(l, 1);
+        glUniform4f(p.u("uWorld"), e.wu, e.ex, e.ey, 0); if ((l = p.u("uEye")) >= 0) glUniform1f(l, e.eyeOn ? 1 : 0); glUniform1f(p.u("uOwn"), S.i("world") > 0 && S.i("world_col") > 0 ? 1 : 0); glUniform1f(p.u("uAct"), e.light); glUniform1f(p.u("uWt"), (float) (e.wc % 3600)); glUniform1f(p.u("uDet"), S.f("world_detail") / 100);
+        if ((l = p.u("uHead")) >= 0) { for (int i = 0; i < 3; i++) { float[] a = e.heads[i], b = e.puffs[i]; int o = i * 4; bufHead[o] = a[0] * e.ex; bufHead[o + 1] = a[1] * e.ey; bufHead[o + 2] = a[2]; bufHead[o + 3] = b[3]; bufHead[12 + o] = b[0]; bufHead[13 + o] = b[1]; bufHead[14 + o] = b[2]; bufHead[15 + o] = 0; } glUniform4fv(l, 6, bufHead, 0); }
+        if ((l = p.u("uSpine")) >= 0) { flat(e.spine, bufSpine); glUniform4fv(l, 16, bufSpine, 0); }
+        if ((l = p.u("uTrail")) >= 0) { flat(e.trail, bufTrail); glUniform4fv(l, 8, bufTrail, 0); }
+        if ((l = p.u("uPart")) >= 0) { for (int i = 0; i < 24; i++) { float[] a = e.parts[i]; bufPart[i * 4] = a[0]; bufPart[i * 4 + 1] = a[1]; bufPart[i * 4 + 2] = a[4] > 0 ? Eye.clamp(a[4] / Math.max(a[5], .01f), 0, 1) : 0; bufPart[i * 4 + 3] = a[6]; } glUniform4fv(l, 24, bufPart, 0); }
+        glDrawArrays(GL_TRIANGLES, 0, 3);
 
-        Target old = cell[flip], cur = cell[flip ^= 1]; p = cells; glBindFramebuffer(GL_FRAMEBUFFER, cur.f); glViewport(0, 0, cols, rows); glUseProgram(p); bind(2, old.t); bind(1, ink); bind(0, pic.t); // remembers last frame's choice so nothing jitters
-        glUniform1i(u(p, "uTex"), 0); glUniform1i(u(p, "uInk"), 1); glUniform1i(u(p, "uPrev"), 2); glUniform2f(u(p, "uGrid"), cols, rows); glUniform1f(u(p, "uN"), N); glUniform1f(u(p, "uT"), (float) e.gt); glUniform1f(u(p, "uStorm"), storm);
-        glUniform1f(u(p, "uShape"), shape ? 1 : 0); glUniform1f(u(p, "uKeep"), 1); glUniform1i(u(p, "uOrder"), order); glUniform1f(u(p, "uCon"), S.r("contrast") / 100); glUniform1f(u(p, "uBri"), S.f("bright") / 100);
-        glUniform1f(u(p, "uShadow"), S.f("shadows") / 100); glUniform1f(u(p, "uCover"), S.f("coverage") / 100); glUniform1f(u(p, "uFlick"), S.r("flicker") / 100); glDrawArrays(GL_TRIANGLES, 0, 3);
+        Target old = cell[flip], cur = cell[flip ^= 1]; p = cells; glBindFramebuffer(GL_FRAMEBUFFER, cur.f); glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, ATT0, 0); glViewport(0, 0, cols, rows); glUseProgram(p.id); bind(2, old.t); bind(1, ink); bind(0, pic.t); // remembers last frame's choice so nothing jitters
+        glUniform1i(p.u("uTex"), 0); glUniform1i(p.u("uInk"), 1); glUniform1i(p.u("uPrev"), 2); glUniform2f(p.u("uGrid"), cols, rows); glUniform1f(p.u("uN"), N); glUniform1f(p.u("uT"), (float) e.gt); glUniform1f(p.u("uStorm"), storm);
+        glUniform1f(p.u("uShape"), shape ? 1 : 0); glUniform1f(p.u("uKeep"), 1); glUniform1i(p.u("uOrder"), order); glUniform1f(p.u("uCon"), S.r("contrast") / 100); glUniform1f(p.u("uBri"), S.f("bright") / 100);
+        glUniform1f(p.u("uShadow"), S.f("shadows") / 100); glUniform1f(p.u("uCover"), S.f("coverage") / 100); glUniform1f(p.u("uFlick"), S.r("flicker") / 100); glDrawArrays(GL_TRIANGLES, 0, 3);
 
         boolean fx = S.q("gfx_fx") > .5f, glow = fx && S.r("glow") > 0, scaled = W != sw || H != sh;
         if (glow) {
-            glUseProgram(bloom); glUniform1i(u(bloom, "uTex"), 0); glUniform1i(u(bloom, "uAdd"), 1); for (int i = 0; i < 5; i++) { Target from = i > 0 ? down[i - 1] : pic; pass(down[i], from, from.t, 0, 0, 0); }
+            glUseProgram(bloom.id); glUniform1i(bloom.u("uTex"), 0); glUniform1i(bloom.u("uAdd"), 1); for (int i = 0; i < 5; i++) { Target from = i > 0 ? down[i - 1] : pic; pass(down[i], from, from.t, 0, 0, 0); }
             for (int i = 3; i >= 0; i--) pass(up[i], i == 3 ? down[4] : up[i + 1], down[i].t, 1, KEEP[i], MORE[i]);
         }
-        p = compose; glBindFramebuffer(GL_FRAMEBUFFER, scaled ? out.f : 0); glViewport(0, 0, W, H); glUseProgram(p); bind(3, pic.t); bind(2, up[0].t); bind(1, atlas); bind(0, cur.t);
-        glUniform1i(u(p, "uCells"), 0); glUniform1i(u(p, "uAtlas"), 1); glUniform1i(u(p, "uGlowTex"), 2); glUniform1i(u(p, "uTex"), 3); glUniform2f(u(p, "uPx"), W, H); glUniform2f(u(p, "uGrid"), cols, rows); glUniform2f(u(p, "uCellPx"), cw, ch);
-        glUniform2f(u(p, "uOff"), (float) Math.floor((W - cols * cw) / 2f), (float) Math.floor((H - rows * ch) / 2f)); glUniform1f(u(p, "uT"), (float) e.gt); glUniform1f(u(p, "uGlow"), glow ? S.r("glow") / 100 : 0); glUniform1f(u(p, "uFx"), fx ? 1 : 0);
-        glUniform1i(u(p, "uBraille"), order == 3 ? 1 : 0); glUniform1i(u(p, "uFinish"), Math.round(S.r("finish"))); glUniform1f(u(p, "uAmt"), S.r("finish_amt") / 100); glUniform1f(u(p, "uBack"), S.r("backdrop") / 100); glDrawArrays(GL_TRIANGLES, 0, 3);
+        p = compose; glBindFramebuffer(GL_FRAMEBUFFER, scaled ? out.f : 0); if (scaled) glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, ATT0, 0); glViewport(0, 0, W, H); glUseProgram(p.id); bind(3, pic.t); bind(2, up[0].t); bind(1, atlas); bind(0, cur.t);
+        glUniform1i(p.u("uCells"), 0); glUniform1i(p.u("uAtlas"), 1); glUniform1i(p.u("uGlowTex"), 2); glUniform1i(p.u("uTex"), 3); glUniform2f(p.u("uPx"), W, H); glUniform2f(p.u("uGrid"), cols, rows); glUniform2f(p.u("uCellPx"), cw, ch);
+        glUniform2f(p.u("uOff"), (float) Math.floor((W - cols * cw) / 2f), (float) Math.floor((H - rows * ch) / 2f)); glUniform1f(p.u("uT"), (float) e.gt); glUniform1f(p.u("uGlow"), glow ? S.r("glow") / 100 : 0); glUniform1f(p.u("uFx"), fx ? 1 : 0);
+        glUniform1i(p.u("uBraille"), order == 3 ? 1 : 0); glUniform1i(p.u("uFinish"), Math.round(S.r("finish"))); glUniform1f(p.u("uAmt"), S.r("finish_amt") / 100); glUniform1f(p.u("uBack"), S.r("backdrop") / 100); glDrawArrays(GL_TRIANGLES, 0, 3);
         if (scaled) { // stretch the smaller picture over the whole screen
-            glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, sw, sh); glUseProgram(copy); bind(0, out.t);
-            glUniform1i(u(copy, "uTex"), 0); glUniform2f(u(copy, "uPx"), sw, sh); glDrawArrays(GL_TRIANGLES, 0, 3);
+            glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, sw, sh); glUseProgram(copy.id); bind(0, out.t);
+            glUniform1i(copy.u("uTex"), 0); glUniform2f(copy.u("uPx"), sw, sh); glDrawArrays(GL_TRIANGLES, 0, 3);
         }
     }
 }

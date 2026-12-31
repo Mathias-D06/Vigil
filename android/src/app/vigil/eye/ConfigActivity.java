@@ -13,7 +13,7 @@ public final class ConfigActivity extends Activity {
     private WebView web;
 
     @Override protected void onCreate(Bundle b) {
-        super.onCreate(b); web = new WebView(this); web.setBackgroundColor(Color.BLACK); web.setFitsSystemWindows(true);
+        super.onCreate(b); web = new WebView(this); web.setBackgroundColor(Color.parseColor("#04080a")); web.setOverScrollMode(View.OVER_SCROLL_NEVER); web.setFitsSystemWindows(true);
         WebSettings s = web.getSettings(); s.setJavaScriptEnabled(true); s.setDomStorageEnabled(true); s.setAllowContentAccess(false); s.setBlockNetworkLoads(true);
         web.addJavascriptInterface(new Bridge(), "VigilApp"); setContentView(web); web.loadUrl("file:///android_asset/index.html");
     }

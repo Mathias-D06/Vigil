@@ -31,8 +31,10 @@ The two `build.sh` scripts need Linux or WSL. What to install is in `windows/REA
 
 ## Tests
 
-- Engine, web page and settings: `python3 tests/test_fixes.py`, `tests/test_wallpaper.py`, `tests/test_graphics.py`
-- Windows settings window: `python3 windows/tests/ui_test.py`
+- Engine, web page and settings: `python3 tests/test_fixes.py`, `tests/test_wallpaper.py`, `tests/test_graphics.py`. Presets, reset and undo there: `tests/test_presets.py`
+- Windows settings window: `python3 windows/tests/ui_test.py`. Looks for each display and presets: `windows/tests/displays_test.py`
+- Several displays without having them: `Vigil.exe --test-mode --windowed=560x340 --screens=2` opens one window for each. Run `Vigil.exe --test-mode` again for its settings window
+- Behind the real desktop icons, on every display: `powershell -ExecutionPolicy Bypass -File windows/tests/desktop_test.ps1`, with Vigil closed. The tests in ordinary windows cannot show a wallpaper that Windows hides, so run this after any change to `desktop.hpp` or to how the windows are made
 - Eye behaviour: `windows/tests/eye_test.cpp`, with the command on its first line
 - Android behaviour and drawing, without a phone: `bash android/tests/run.sh`
 - The real exe under Wine: `windows/tests/*.sh`
@@ -46,6 +48,7 @@ Read the output of the Python tests, not only the exit code: some print results 
 ## Rules
 
 - Test with `Vigil.exe --test-mode --settings=<a temporary file>`, so the person's own settings and startup entry are left alone.
+- `displays` in the settings file holds a look for each monitor id, complete rather than only the differences. Quality, frame rate and `app` are shared (`shared()` in `settings.hpp`, `PERF` in the settings window), so keep the two in step.
 - Hold every number from a file or a share code to its range (`LIM` in the engine, `lim` in `tables.json`).
 - Clocks and animation phases are doubles. As floats they stop after about 36 hours of running.
 - The app must cost nothing while hidden: covered, locked, display off or paused.

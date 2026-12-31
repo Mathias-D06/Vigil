@@ -106,6 +106,20 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;bac
 .look i{display:block;position:relative;overflow:hidden;aspect-ratio:1.55;border-radius:11px;margin-bottom:6px;background:#000 center/cover;box-shadow:0 0 0 1px #ffffff1a;transition:box-shadow .3s var(--out),background-size .5s var(--out)}
 .look:hover{color:var(--ink)}
 .look[aria-pressed=true]{color:var(--ink);font-weight:600}.look[aria-pressed=true] i{box-shadow:0 0 0 2px #060b0c,0 0 0 4px var(--b),0 0 22px color-mix(in srgb,var(--a) 55%,transparent)}
+/* which display is being changed */
+#who{display:grid;gap:5px;padding:0 0 9px}
+#who .opts button{padding:0 10px}
+#who button.own::after{content:"";display:inline-block;width:7px;height:7px;margin-left:6px;border-radius:50%;background:currentColor;vertical-align:1px}
+#who div:last-child{display:flex;align-items:center;gap:8px}#who p{flex:1}
+#who .btn{flex:none;height:34px;font-size:14px;padding:0 11px}
+/* presets: a picture of each saved look, side by side when there is one for each display */
+.preset{position:relative;display:grid}
+.preset .look i{display:flex;gap:2px}.preset .look u{flex:1;position:relative;background:#000 center/cover}
+.preset .look u.tint::after{content:"";position:absolute;inset:0;background:var(--ta);mix-blend-mode:color;opacity:.92}
+.preset .look b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-weight:inherit;overflow-wrap:anywhere}
+.preset .look span{font-size:13px;color:var(--dim)}
+.dots{position:absolute;right:3px;top:3px;width:28px;height:28px;border-radius:9px;display:grid;place-items:center;background:#060b0ccc;color:var(--ink);transition:background-color .2s}
+.dots:hover,.dots[aria-expanded=true]{background:var(--b);color:var(--onb)}
 /* living worlds: pictures big enough to tell the scenes apart */
 .worlds{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 9px;padding:3px 2px 1px}
 .world{align-self:start;text-align:left;display:grid;line-height:1.2}
@@ -125,7 +139,7 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;bac
 #dock hr{width:1px;height:62px;border:0;margin:0 2px 38px;background:#ffffff1f}
 #surprise{text-align:center;color:var(--dim);transition:color .2s}#surprise:hover{color:var(--ink)}
 #surprise i{display:grid;place-items:center;position:relative;border-radius:50%;background:#ffffff12;color:var(--ink)}
-#surprise i::before{animation:orbit 5s linear infinite}@keyframes orbit{to{--ang:360deg}}
+#surprise:hover i::before,#surprise:focus-visible i::before{animation:orbit 5s linear infinite}@keyframes orbit{to{--ang:360deg}}
 #surprise svg{width:24px;height:24px;transition:rotate .6s var(--spring)}#surprise:hover svg{rotate:90deg}#surprise:active svg{rotate:270deg}
 
 .field{height:42px;width:100%;border:0;border-radius:12px;background:#ffffff0d;padding:0 13px;user-select:text}.field::placeholder{color:var(--dim)}
@@ -167,7 +181,9 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 14px;margin:2px
   <div id="tools"><div id="status"></div>
     <button class="ic" id="search" aria-label="Find a setting" title="Find a setting (Ctrl K)"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg></button>
     <button class="ic" id="undo" disabled aria-label="Undo" title="Undo (Ctrl Z)"><svg viewBox="0 0 24 24"><path d="M8 5 4 9l4 4M4.5 9H14a5.5 5.5 0 0 1 0 11h-4"/></svg></button>
+    <button class="ic" id="reset" aria-label="Reset to default" title="Reset to default"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5"/><path d="M4 3.8v4.7h4.7"/><circle cx="12" cy="12" r="1.6"/></svg></button>
     <button class="ic" id="pause" aria-label="Pause" title="Pause"></button></div>
+  <div id="who" hidden><div class="opts" role="group" aria-label="Display to change"></div><div><p class="note" role="status"></p><button class="btn">Follow all</button></div></div>
   <div id="scroll"></div>
 </aside>
 <dialog id="find" class="glass" aria-label="Find a setting"><input class="field" id="q" type="text" placeholder="Find a setting" aria-label="Find a setting" role="combobox" aria-expanded="true" aria-controls="hits" aria-autocomplete="list" autocomplete="off" spellcheck="false"><div id="hits" role="listbox" aria-label="Settings found"></div><p id="none" class="note" role="status"></p></dialog>
@@ -178,6 +194,7 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 14px;margin:2px
 const V=window.Vigil, SC=Object.fromEntries(/*SCHEMA*/), TH=/*THUMBS*/, $=i=>document.getElementById(i), host=window.chrome&&chrome.webview;
 const K=V.KEY, EYES=['Iris','Dial','Circuit','Galaxy','Event horizon'], DEF=V.DEF, ALL=Object.values(SC).flat(), META=Object.fromEntries(ALL.map(c=>[c[0],c]));
 const PERF=/^(gfx|fps)/, NAMES={gfx:['Auto','Low','Medium','High','Ultra','Custom']};
+let A={}, D={}, P=[], edit='';                            // the look for all displays, displays with a look of their own, the presets, and which display is being changed ('' for all)
 let M={}, app={}, info={screens:[],start:false,paused:false}, st={}, tab='World', undo=[], calm_=matchMedia('(prefers-reduced-motion:reduce)'), undoAt=-1e9, pageKey='';
 const get=k=>k in M?M[k]:DEF[k], clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const send=o=>{if(host)host.postMessage(JSON.stringify(o));else (window.sent=window.sent||[]).push(o);};
@@ -190,15 +207,23 @@ const vars=t=>({'--ta':hex(t.a),'--tb':hex(t.b),'--tw':hex(t.w)});
 const form=()=>V.pendingForm(), own=f=>{const c=get(K[f]+'_color');return theme(c>0?c-1:get('theme'));};
 
 // ---- saving: the wallpaper updates as you drag, the file is written a moment later. Not before the saved settings have arrived, or they would be lost
-let queued=0, ready=false, clearOver=0;
-function save(){if(queued||!ready)return;queued=requestAnimationFrame(()=>{queued=0;const s={};for(const k in M)if(M[k]!==DEF[k])s[k]=M[k];if(Object.keys(app).length)s.app=app;const o={t:'save',s};if(clearOver){o.clear=clearOver;clearOver=0;}send(o);});}
-function remember(){const n=performance.now();if(n-undoAt>700)undo.push(JSON.stringify([M,app]));if(undo.length>60)undo.shift();undoAt=n;$('undo').disabled=false;}
-function set(k,v,quiet){if(!quiet)remember();M[k]=v;if(k.endsWith('_style')){const fi=K.indexOf(k.split('_')[0]);if(fi>=0)clearOver|=1<<fi;}if(!PERF.test(k)&&k!=='pos')V.set(k,v);if(k==='pos')V.set(k,v);if(!quiet)save();paint();}
-function setApp(k,v){remember();app={...app,[k]:v};save();}
-function load(m,a){const l=V.LOOKS[clamp(Math.round(m.look)||0,...V.LIM.look)];if(l)m={...m,...l,look:0}; // a look becomes plain settings, so its sliders work
-  M={...m};delete M.app;delete M.code;
-  for(const k in DEF)if(k!=='code'){const num=typeof DEF[k]==='number',v=k in m&&!(num&&isNaN(m[k]))?m[k]:DEF[k];if(!PERF.test(k))V.set(k,v);if(num&&k in m)M[k]=clamp(Math.round(v),...V.LIM[k]);} // a file can hold anything
-  app={...a};V.set('gfx',3);V.set('fps',1);V.set('gfx_idle',false);V.set('gfx_stats',false);paint();}
+let queued=0, ready=false, clearOver=0, clearTo='', shows=[], sentP=-1e9;
+const obj=o=>!!o&&typeof o==='object'&&!Array.isArray(o), only=(m,perf)=>{const o={};for(const k in m)if(PERF.test(k)===perf&&m[k]!==undefined&&m[k]!==DEF[k])o[k]=m[k];return o;}, lookOf=m=>only(m,false), perf=()=>only(M,true);
+const alike=(a,b)=>Object.keys({...a,...b}).every(k=>JSON.stringify(a[k])===JSON.stringify(b[k]));
+const stow=()=>{const l=lookOf(M);if(!edit)A=l;else if(D[edit]||!alike(l,A))D={...D,[edit]:l};}; // the first change to a display gives it a look of its own
+const wipe=(to=edit)=>{clearOver=31;clearTo=to;};
+function save(){if(!ready)return;stow();if(queued)return;queued=requestAnimationFrame(()=>{queued=0;const s={...A,...perf()};if(Object.keys(app).length)s.app=app;if(Object.keys(D).length)s.displays=D;const o={t:'save',s};if(clearOver){o.clear=clearOver;o.to=clearTo;clearOver=0;}send(o);shows.splice(0).forEach(send);});}
+const saveP=()=>{sentP=performance.now();send({t:'presets',p:P});};
+function remember(){const n=performance.now();if(n-undoAt>700)undo.push({s:JSON.stringify({A,D,M,app,edit}),P});if(undo.length>60)undo.shift();undoAt=n;$('undo').disabled=false;}
+function set(k,v,quiet){if(!quiet)remember();M[k]=v;if(k.endsWith('_style')){const fi=K.indexOf(k.split('_')[0]);if(fi>=0){clearOver|=1<<fi;clearTo=edit;}}if(!PERF.test(k)&&k!=='pos')V.set(k,v);if(k==='pos')V.set(k,v);if(!quiet)save();paint();}
+function setApp(k,v){remember();app={...app,[k]:v};if(k==='span'&&v)aim('');save();}
+const clean=m=>{const l=V.LOOKS[clamp(Math.round(m.look)||0,...V.LIM.look)];m=l?{...m,...l,look:0}:{...m};      // a look becomes plain settings, so its sliders work
+  for(const k of ['app','code','displays','presets'])delete m[k];const e=clamp(Math.round(m.eye)||0,0,4);if(e)m.eye=e;else delete m.eye;
+  for(const k in m)if(typeof DEF[k]==='number')m[k]=clamp(Math.round(isNaN(m[k])?DEF[k]:m[k]),...V.LIM[k]);return m;}; // a file can hold anything
+const cleanP=p=>(Array.isArray(p)?p:[]).filter(o=>obj(o)&&(obj(o.s)||obj(o.all)&&Array.isArray(o.d))).slice(0,MOST).map(o=>({n:String(o.n??'').slice(0,40)||'Preset',...(obj(o.s)?{s:lookOf(clean(o.s))}:{all:lookOf(clean(o.all)),d:o.d.filter(obj).slice(0,16).map(x=>({id:String(x.id),...(obj(x.s)?{s:lookOf(clean(x.s))}:{})}))})}));
+const eyeOf=l=>l.form>0?l.form-1:l.eye|0;                 // the eye a look starts with
+function load(m,a){const was=eyeOf(M);M=clean(m);for(const k in DEF)if(k!=='code'&&!PERF.test(k))V.set(k,k in M?M[k]:DEF[k]);if(eyeOf(M)!==was)V.form(eyeOf(M));
+  app={...a};V.set('gfx',3);V.set('fps',1);V.set('gfx_idle',true);V.set('gfx_stats',false);paint();}
 const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1800);};
 
 // ---- the window's colours come from the eye
@@ -254,7 +279,7 @@ const showSwitch=p=>{const b=toggle(p,'Show the eye',()=>V.eyeOn(),v=>{set('eye_
 // ---- pages: each one is a stack of cards in the inspector
 const PAGES={
   World(p){
-    let c=card(p,'Living worlds');showSwitch(c);const g=el('div',c,{className:'worlds',data:{k:'world'}});V.WORLDS.forEach((w,i)=>{const b=el('button',g,{className:'world',ariaLabel:w.name,ariaDescription:w.note},el('i',null,{style:{'background-image':`url(${TH['w'+i]})`}}),el('b',null,{textContent:w.name}),el('span',null,{textContent:w.note}));b.onclick=()=>{pickWorld(i);refresh();};const s=()=>b.ariaPressed=worldIs(i);live.push(s);s();});
+    presets(p);let c=card(p,'Living worlds');showSwitch(c);const g=el('div',c,{className:'worlds',data:{k:'world'}});V.WORLDS.forEach((w,i)=>{const b=el('button',g,{className:'world',ariaLabel:w.name,ariaDescription:w.note},el('i',null,{style:{'background-image':`url(${TH['w'+i]})`}}),el('b',null,{textContent:w.name}),el('span',null,{textContent:w.note}));b.onclick=()=>{pickWorld(i);refresh();};const s=()=>b.ariaPressed=worldIs(i);live.push(s);s();});
     if(get('world')){c=card(p,'This world');pick(c,'world_col','Colours');}else{c=card(p,'Size and speed');const d=c,s=()=>d.hidden=!get('world')&&!get('bg_style')&&!get('companion')&&!get('cursor_fx');live.push(s);s();}for(const k of ['world_size','world_speed','world_detail'])slider(c,k);
     c=card(p,'Mix your own');for(const k of ['bg_style','companion','cursor_fx'])pick(c,k);slider(c,'noise');
   },
@@ -284,7 +309,7 @@ const PAGES={
   },
   Performance(p){
     let c=card(p,'Right now');el('div',c,{className:'big'},el('b',null,{id:'fps',textContent:'0'}),el('span',null,{textContent:'frames a second'}));el('canvas',c,{id:'graph',ariaLabel:'Frame rate over the last minute'});el('dl',c,{id:'facts'});live.push(meters);
-    c=card(p,'Quality');choose(c,'',NAMES.gfx,()=>get('gfx'),i=>{remember();if(V.LEVELS[i])for(const k in V.LEVELS[i])M[k]=V.LEVELS[i][k];set('gfx',i,true);save();build();},{aria:'Quality preset',k:'gfx'});
+    c=card(p,'Quality');if(info.screens.length>1)el('p',c,{className:'note',textContent:'Shared by all your displays.'});choose(c,'',NAMES.gfx,()=>get('gfx'),i=>{remember();if(V.LEVELS[i])for(const k in V.LEVELS[i])M[k]=V.LEVELS[i][k];set('gfx',i,true);save();build();},{aria:'Quality preset',k:'gfx'});
     el('p',c,{className:'note',textContent:['Watches your graphics card and picks a level that leaves it plenty of room.','For older laptops. Fewer characters, no glow.','Balanced for built-in graphics.','Full resolution and every effect.','The most characters, for a powerful graphics card.','Set each part yourself.'][get('gfx')]});
     if(get('gfx')===5){slider(c,'gfx_scale');slider(c,'gfx_cols');pick(c,'gfx_samp');tog(c,'gfx_shape');tog(c,'gfx_fx');}
     c=card(p,'Frame rate limit');choose(c,'',[...META.fps[3].slice(0,7).map(t=>t.replace(' fps','')),'Match display'],()=>get('fps'),i=>set('fps',i),{aria:'Frame rate limit',k:'fps'});el('p',c,{className:'note',textContent:`This display runs at ${st.hz||60} Hz, so higher limits make no difference on it.`});tog(c,'gfx_idle','Slow to 30 when left alone');
@@ -294,18 +319,70 @@ const PAGES={
     let c=card(p,'Displays');const sc=info.screens,map=el('div',c,{className:'map',role:'group',ariaLabel:'Displays',data:{k:'screens'}});
     if(sc.length){const x0=Math.min(...sc.map(s=>s.x)),y0=Math.min(...sc.map(s=>s.y)),w=Math.max(...sc.map(s=>s.x+s.w))-x0,h=Math.max(...sc.map(s=>s.y+s.h))-y0,W=innerWidth<=1130?268:304,k=Math.min(W/w,150/h),off=(W-w*k)/2;map.style.setProperty('--h',h*k+'px');
       sc.forEach((s,i)=>{const b=el('button',map,{ariaLabel:`Display ${i+1}, ${s.w} by ${s.h}`,title:`${s.w} × ${s.h}, ${s.hz} Hz`,style:{left:off+(s.x-x0)*k+2+'px',top:(s.y-y0)*k+'px',width:s.w*k-4+'px',height:s.h*k-4+'px'}},el('b',null,{textContent:i+1}),s.h*k>74?el('span',null,{textContent:`${s.w} × ${s.h}`}):'',s.h*k>44?el('span',null,{textContent:`${s.hz} Hz`}):'');const show=()=>b.ariaPressed=!(app.off||[]).includes(s.id);live.push(show);show();b.onclick=()=>{const off=app.off||[];setApp('off',off.includes(s.id)?off.filter(q=>q!==s.id):[...off,s.id]);refresh();};});}
-    el('p',c,{className:'note',textContent:'Click a display to turn Vigil on or off there. They all follow the same cursor.'});
-    toggle(c,'Span across displays',()=>!!app.span,v=>setApp('span',v?1:0),'One continuous world stretched across all active displays.').dataset.k='span';
+    el('p',c,{className:'note',textContent:'Click a display to turn Vigil on or off there. They all follow the same cursor.'+(sc.length>1&&!app.span?' To give one its own look, pick its number at the top of this panel.':'')});
+    toggle(c,'Span across displays',()=>!!app.span,v=>setApp('span',v?1:0),'One continuous world stretched across all active displays. Looks of their own come back when you turn this off.').dataset.k='span';
     c=card(p,'Windows');toggle(c,'Start with Windows',()=>info.start,v=>{info.start=v;send({t:'start',on:v});},'Vigil waits quietly in the tray, near the clock.');
     c=card(p,'Share a design');el('p',c,{className:'note',textContent:'A code carries your design to another PC, your phone or the web version.'});
     el('button',c,{className:'btn',textContent:'Copy code',data:{k:'code'}}).onclick=()=>{send({t:'copy',text:V.encode()});toast('Code copied');};
-    const i=el('input',c,{className:'field',type:'text',ariaLabel:'Paste a code',placeholder:'Paste a code here'});i.oninput=()=>{if(!i.value.trim())return;const ok=V.set('code',i.value);if(!ok)return;V.flatten();remember();for(const k in DEF)if(!PERF.test(k)&&k!=='code'&&k!=='pos')M[k]=V.S[k];V.S.code='';i.value='';clearOver=31;save();tinted='';refresh();toast('Design loaded');};i.onchange=()=>{if(i.value.trim())toast('That code is not complete. Copy it again');};
-    c=card(p,'Vigil');const q=el('div',c,{className:'two'});el('button',q,{className:'btn',textContent:'Reset everything',data:{k:'reset'}}).onclick=()=>{remember();load({},{});clearOver=31;save();toast('Back to the original eye');refresh();showEye(0);};el('button',q,{className:'btn',textContent:'Quit Vigil'}).onclick=()=>send({t:'quit'});
+    const i=el('input',c,{className:'field',type:'text',ariaLabel:'Paste a code',placeholder:'Paste a code here'});i.oninput=()=>{if(!i.value.trim())return;const ok=V.set('code',i.value);if(!ok)return;V.flatten();remember();for(const k in DEF)if(!PERF.test(k)&&k!=='code'&&k!=='pos')M[k]=V.S[k];V.S.code='';i.value='';wipe();save();tinted='';refresh();toast('Design loaded');};i.onchange=()=>{if(i.value.trim())toast('That code is not complete. Copy it again');};
+    c=card(p,'Vigil');const q=el('div',c,{className:'two'});el('button',q,{className:'btn',textContent:'Reset everything',data:{k:'reset'}}).onclick=()=>{remember();D={};edit='';load({},{});wipe('*');save();toast('Back to the original eye. Presets are kept');build();turn(0,'*');};el('button',q,{className:'btn',textContent:'Quit Vigil'}).onclick=()=>send({t:'quit'});
     el('button',c,{className:'btn',textContent:'Open settings folder'}).onclick=()=>send({t:'folder'});
   }
 };
-const showEye=i=>{if(!V.eyeOn())set('eye_show',true,true),save();V.form(i);send({t:'show',form:i});later();};
-const refresh=()=>{live.forEach(f=>f());paint();dock();};
+const turn=(i,to=edit)=>{V.form(i);const o={t:'show',form:i,to};if(queued)shows.push(o);else send(o);later();};   // after the settings it belongs to
+const setEye=i=>{if(i)M.eye=i;else delete M.eye;};
+const showEye=i=>{setEye(i);if(!V.eyeOn())set('eye_show',true,true);save();turn(i);};
+const refresh=()=>{live.forEach(f=>f());paint();dock();who();};
+
+// ---- displays: change all of them, or give one a look of its own
+const several=()=>info.screens.length>1&&!app.span, many=()=>several()||!app.span&&info.screens.some(s=>D[s.id]), num=id=>info.screens.findIndex(s=>s.id===id)+1, WHO=$('who').firstChild;
+function aim(id){if(id===edit)return;edit=id;undoAt=-1e9;load({...perf(),...(D[id]||A)},app);V.form(eyeOf(M));tinted='';build();}
+function who(){
+  const sc=info.screens,ids=['',...sc.map(s=>s.id)],key=ids.join();$('who').hidden=!many();if(!many())return;
+  if(WHO.dataset.key!==key){WHO.dataset.key=key;WHO.textContent='';ids.forEach((id,i)=>{el('button',WHO,{textContent:i||'All displays'}).onclick=()=>aim(id);});}
+  const bs=[...WHO.querySelectorAll('button')],own=ids.filter(id=>D[id]).map(num),off=(app.off||[]).includes(edit);
+  bs.forEach((b,i)=>{b.ariaPressed=ids[i]===edit;b.classList.toggle('own',!!D[ids[i]]);if(i)b.ariaLabel=`Display ${i}${D[ids[i]]?', has its own look':''}`;});glide(WHO,bs[ids.indexOf(edit)]);
+  const p=$('who').querySelector('p'),t=(edit?D[edit]?'This display has its own look.':'Same as the others until you change something.':own.length===sc.length?'Every display has its own look, so changes here wait until one follows all again.':own.length?`${own.length>1?'Displays':'Display'} ${own.join(' and ')} ${own.length>1?'have their own looks':'has its own look'} and will not change.`:'Pick a number to give that display its own look.')+(off?' It is switched off on the Desktop page.':'');
+  if(p.textContent!==t)p.textContent=t;$('who').querySelector('.btn').hidden=!D[edit];
+}
+$('who').querySelector('.btn').onclick=()=>{const n=num(edit);remember();const {[edit]:gone,...rest}=D;D=rest;if(!several())edit='';load({...perf(),...A},app);wipe();save();turn(eyeOf(M));undoAt=-1e9;tinted='';build();WHO.querySelector('[aria-pressed=true]').focus();toast(`Display ${n} follows all again`);};
+$('reset').onclick=()=>{const to=edit||'*';remember();if(!edit)D={};load(perf(),app);wipe(to);save();turn(0,to);undoAt=-1e9;tinted='';build();toast(edit?`Display ${num(edit)} is back to the original eye`:'Back to the original eye');};
+
+// ---- presets
+const MOST=24, FEW=6;let menu=-1, every=false;
+const val=(l,k)=>k in l?l[k]:DEF[k], away=l=>val(l,'world')&&!val(l,'eye_show');
+const now=()=>{const l=lookOf(M);delete l.eye;if(V.eyeOn()&&!(l.form>0)&&form())l.eye=form();return l;};    // what is on show, with the eye you see
+const nameOf=l=>{const w=val(l,'world'),f=eyeOf(l);return away(l)?['bg_style','companion','cursor_fx'].every(k=>val(l,k)===V.WORLDS[w].s[k])?V.WORLDS[w].name:'Your mix':`${EYES[f]}, ${META[K[f]+'_style'][3][val(l,K[f]+'_style')]}`;};
+const picOf=l=>{const f=eyeOf(l),c=val(l,K[f]+'_color'),t=c>0?c-1:val(l,'theme');return away(l)?[TH['w'+val(l,'world')]]:[TH['s'+f+val(l,K[f]+'_style')],hex(t===6?num3(val(l,'cust_a'))||num3(DEF.cust_a):V.THEMES[t].a)];};
+const worn=o=>o.s?[o.s]:o.d.map(x=>x.s||o.all);                                                         // the look on each display
+const setNow=()=>({all:edit?A:now(),d:info.screens.map(({id})=>({id,...(D[id]?{s:id===edit?now():D[id]}:{})}))});
+const isOn=o=>o.s?alike(o.s,now()):several()&&alike(o.all,edit?A:now())&&info.screens.every(({id})=>{const x=o.d.find(x=>x.id===id);return x&&(x.s?D[id]&&alike(x.s,id===edit?now():D[id]):!D[id]);});
+function wear(o){
+  remember();if(o.s){load({...perf(),...o.s},app);wipe();save();turn(eyeOf(M));}
+  else{const d={...D},left=[...o.d],free=[],put=(x,s)=>{if(x&&x.s)d[s.id]=x.s;};for(const s of info.screens)delete d[s.id]; // by the display it was saved on, then in order, for when the displays are not the same ones
+    for(const s of info.screens){const i=left.findIndex(x=>x.id===s.id);if(i<0)free.push(s);else put(left.splice(i,1)[0],s);}for(const s of free)put(left.shift(),s);
+    A=o.all;D=d;load({...perf(),...(D[edit]||A)},app);wipe('*');save();if(app.span)turn(eyeOf(A),'*');else for(const s of info.screens)turn(eyeOf(D[s.id]||A),s.id);V.form(eyeOf(M));}
+  undoAt=-1e9;tinted='';build();toast(o.n+(o.s&&edit?` on display ${num(edit)}`:''));
+}
+function keep(o){
+  if(P.length>=MOST){toast(`${MOST} presets is the most. Delete one first`);return;}
+  remember();undoAt=-1e9;const base=[...new Set(worn(o).map(nameOf))].join(' + ').slice(0,36);let n=base,i=2;while(P.some(q=>q.n===n))n=`${base} ${i++}`;P=[{n,...o},...P];menu=0;saveP();build();toast('Saved');const f=$('pname');f.focus();f.select();
+}
+const change=(i,o)=>{P=o?P.map((q,j)=>j===i?{...q,...o}:q):P.filter((q,j)=>j!==i);saveP();};
+function presets(p){
+  const c=card(p,'Presets'),list=every?P:P.slice(0,Math.max(FEW,menu+1));if(menu>=P.length)menu=-1;
+  if(!P.length)el('p',c,{className:'note',textContent:'Save what you have now, then bring it back with one click.'});else{const g=el('div',c,{className:'looks',data:{k:'presets'}});
+    list.forEach((o,i)=>{const d=el('div',g,{className:'preset'}),b=el('button',d,{className:'look',title:o.n},el('i',null,{},...worn(o).slice(0,4).map(l=>{const [u,a]=picOf(l);return el('u',null,{className:a?'tint':'',style:{'background-image':`url(${u})`,...(a?{'--ta':a}:{})}});})),el('b',null,{textContent:o.n}),o.s?'':el('span',null,{textContent:`${o.d.length} displays`}));
+      b.onclick=()=>wear(o);const s=()=>b.ariaPressed=isOn(o);live.push(s);s();
+      const m=el('button',d,{className:'dots',ariaLabel:`Change ${o.n}`,title:'Rename, replace or delete',ariaExpanded:menu===i,innerHTML:'<svg viewBox="0 0 24 24"><path d="M6 12h.01M12 12h.01M18 12h.01" stroke-width="3"/></svg>'});m.onclick=()=>{menu=menu===i?-1:i;build();if(menu===i)$('pname').focus();};
+      if(menu===i)live.push(()=>b.children[1].textContent=P[i]?P[i].n:'');});
+    if(P.length>list.length||every&&P.length>FEW)el('button',c,{className:'btn',textContent:every?'Show fewer':`Show all ${P.length}`}).onclick=()=>{every=!every;menu=-1;build();};}
+  const o=P[menu];if(o){const i=menu,f=el('input',c,{className:'field',type:'text',id:'pname',data:{k:'pname'},ariaLabel:'Name of this preset',maxLength:40,spellcheck:false,value:o.n}),q=el('div',c,{className:'two'});
+    f.oninput=()=>{remember();change(i,{n:f.value.trim()||'Preset'});refresh();};f.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();menu=-1;build();$('scroll').querySelectorAll('.dots')[i]?.focus();}};
+    el('button',q,{className:'btn',textContent:'Replace'}).onclick=()=>{remember();undoAt=-1e9;change(i,o.s?{s:now()}:setNow());build();toast(`${P[i].n} now has this look`);};
+    el('button',q,{className:'btn',textContent:'Delete'}).onclick=()=>{remember();undoAt=-1e9;change(i);menu=-1;build();toast('Deleted. Undo brings it back');};}
+  const s=el('div',c,{className:several()?'two':'',data:{k:'keep'},style:{display:'grid'}});el('button',s,{className:'btn',textContent:edit?`Save display ${num(edit)}`:'Save this look'}).onclick=()=>keep({s:now()});if(several())el('button',s,{className:'btn',textContent:'Save all displays'}).onclick=()=>keep(setNow());
+}
 let lt=0;const later=()=>{clearTimeout(lt);lt=setTimeout(()=>{if(tab==='Eye'||tab==='World')build();else refresh();},150);};
 const FOCUS='button,input', place=()=>{                // where the keyboard is on the page, so it can go back there once the page is rebuilt
   const s=$('scroll'),a=document.activeElement;if(!s.contains(a))return ()=>{};const g=a.closest('[data-k]'),k=g&&g.dataset.k,list=g=>[...g.matches(FOCUS)?[g]:[],...g.querySelectorAll(FOCUS)],n=list(g||s).indexOf(a);
@@ -316,7 +393,7 @@ const NAV=$('nav'),TABS=Object.keys(PAGES).map(n=>{const b=el('button',NAV,{text
 function go(n){tab=n;TABS.forEach(x=>x.ariaCurrent=x.textContent===n?'page':null);glide(NAV,TABS.find(x=>x.textContent===n));build();}
 
 // ---- the dock: five eyes that swell towards the cursor
-const DOCK=EYES.map((n,i)=>{const b=el('button',$('dock'),{className:'lens',ariaLabel:n},el('i'),el('span',null,{textContent:n}));b.onclick=()=>{if(get('form')>0)set('form',i+1);else if(!V.eyeOn())remember();showEye(i);dock();};return b;});
+const DOCK=EYES.map((n,i)=>{const b=el('button',$('dock'),{className:'lens',ariaLabel:n},el('i'),el('span',null,{textContent:n}));b.onclick=()=>{if(get('form')>0)set('form',i+1);else remember();showEye(i);dock();};return b;});
 el('hr',$('dock'));const SUR=el('button',$('dock'),{id:'surprise',ariaLabel:'Surprise me',innerHTML:'<i class="lit"><svg viewBox="0 0 24 24"><path d="M12 3.5v4M12 16.5v4M3.5 12h4M16.5 12h4M6 6l2.6 2.6M15.4 15.4 18 18M18 6l-2.6 2.6M8.6 15.4 6 18"/></svg></i><span>Surprise me</span>'});
 function dock(){DOCK.forEach((b,i)=>{const u=`url(${TH['s'+i+V.wantStyle(i)]})`,e=b.firstChild;if(e.dataset.u!==u.slice(-40)){e.style.backgroundImage=u;e.dataset.u=u.slice(-40);}b.style.setProperty('--ta',hex(own(i).a));b.ariaPressed=V.eyeOn()&&form()===i;});}
 $('dock').onpointermove=e=>{if(calm_.matches)return;for(const i of $('dock').querySelectorAll('i')){const p=i.parentNode,x=p.offsetLeft+p.offsetWidth/2+$('dock').getBoundingClientRect().left,d=Math.max(0,1-Math.abs(e.clientX-x)/120);i.style.setProperty('--s',(1+.30*d*d*(3-2*d)).toFixed(3));}};
@@ -338,11 +415,11 @@ const WHERE=[];for(const [n,f] of [['Iris',0],['Dial',1],['Circuit',2],['Galaxy'
 for(const [k,l] of SC.Look)if(k!=='light')WHERE.push([k==='look'?'Ready-made looks':plain(l),'Look','Look',k]);
 for(const [k,l] of SC['Living worlds'])WHERE.push([k==='world'?'Living worlds':plain(l),'World','World',k]);
 WHERE.push(['Colour theme','Colour','Colour','theme'],['Custom colours','Colour','Colour','cust_a']);for(const [k,l] of [['click','What a click does'],['tracking','Tracking speed'],['light','Cursor light'],['glitch','Glitch storm power'],['squint','Squint when hovered'],['scale','Eye size'],['pos','Height on screen'],['dust','Falling star dust'],['lashes','Eyelashes']])if(!WHERE.some(w=>w[3]===k))WHERE.push([l,'Behaviour','Behaviour',k]);
-WHERE.push(['Quality preset','Performance','Performance','gfx'],['Frame rate limit','Performance','Performance','fps'],['Pause when covered','Performance','Performance','cover'],['Battery','Performance','Performance','battery'],['Displays','Desktop','Desktop','screens'],['Span across displays','Desktop','Desktop','span'],['Start with Windows','Desktop','Desktop','Start with Windows'],['Share or copy a code','Desktop','Desktop','code'],['Reset everything','Desktop','Desktop','reset']);
+WHERE.push(['Presets','World','World','keep'],['Quality preset','Performance','Performance','gfx'],['Frame rate limit','Performance','Performance','fps'],['Pause when covered','Performance','Performance','cover'],['Battery','Performance','Performance','battery'],['Displays','Desktop','Desktop','screens'],['Span across displays','Desktop','Desktop','span'],['Start with Windows','Desktop','Desktop','Start with Windows'],['Share or copy a code','Desktop','Desktop','code'],['Reset everything','Desktop','Desktop','reset']);
 let hit=0,hits=[];
 function search(){const q=$('q').value.trim().toLowerCase(),h=$('hits');hits=WHERE.filter(w=>(!/^(eye_show|world_col)$/.test(w[3])||get('world'))&&(!/^world_(size|speed|detail)$/.test(w[3])||get('world')||get('bg_style')||get('companion')||get('cursor_fx'))&&(w[0]+' '+w[1]).toLowerCase().includes(q)).sort((a,b)=>b[0].toLowerCase().startsWith(q)-a[0].toLowerCase().startsWith(q)).slice(0,q?40:8);hit=0;h.textContent='';hits.forEach((w,i)=>{const b=el('button',h,{id:'hit-'+i,role:'option',tabIndex:-1},w[0],el('span',null,{textContent:w[1]}));b.onclick=()=>jump(w);b.onpointermove=()=>{hit=i;mark();};});$('none').textContent=hits.length?'':'Nothing by that name. Try a shorter word.';mark();}
 const mark=()=>{[...$('hits').children].forEach((b,i)=>{b.classList.toggle('on',i===hit);b.ariaSelected=i===hit;});$('q').ariaExpanded=!!hits.length;if(hits.length)$('q').setAttribute('aria-activedescendant','hit-'+hit);else $('q').removeAttribute('aria-activedescendant');};
-function jump(w){$('find').close();if(w[4]!=null&&form()!==w[4]){if(get('form')>0)set('form',w[4]+1);V.form(w[4]);send({t:'show',form:w[4]});}const go2=()=>{go(w[2]);const e=[...SC_.querySelectorAll('[data-k]')].find(e=>e.dataset.k===w[3]);if(e){const t=e.matches('button,input')?e:e.querySelector('[aria-pressed=true]')||e.querySelector('button,input')||e;if(t===e&&!e.matches('button,input'))e.tabIndex=-1;t.focus({preventScroll:true});e.scrollIntoView({block:'center',behavior:calm_.matches?'auto':'smooth'});e.classList.add('flash');setTimeout(()=>e.classList.remove('flash'),1400);}};w[4]!=null?setTimeout(go2,260):go2();}
+function jump(w){$('find').close();if(w[4]!=null&&form()!==w[4]){remember();if(get('form')>0)set('form',w[4]+1,true);setEye(w[4]);save();turn(w[4]);}const go2=()=>{go(w[2]);const e=[...SC_.querySelectorAll('[data-k]')].find(e=>e.dataset.k===w[3]);if(e){const t=e.matches('button,input')?e:e.querySelector('[aria-pressed=true]')||e.querySelector('button,input')||e;if(t===e&&!e.matches('button,input'))e.tabIndex=-1;t.focus({preventScroll:true});e.scrollIntoView({block:'center',behavior:calm_.matches?'auto':'smooth'});e.classList.add('flash');setTimeout(()=>e.classList.remove('flash'),1400);}};w[4]!=null?setTimeout(go2,260):go2();}
 const openFind=()=>{if($('find').open)return;$('q').value='';search();$('find').showModal();$('q').focus();};$('search').onclick=openFind;$('q').oninput=search;$('find').onclick=e=>{if(e.target===$('find'))$('find').close();};
 $('q').onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();hit=(hit+(e.key==='ArrowDown'?1:hits.length-1))%Math.max(1,hits.length);mark();$('hits').children[hit]?.scrollIntoView({block:'nearest'});}if(e.key==='Enter'){e.preventDefault();if(hits[hit])jump(hits[hit]);} /* or the same Enter would press the control it lands on */};
 
@@ -359,19 +436,20 @@ function meters(){
   x.beginPath();P.forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.strokeStyle=A;x.lineWidth=2*r;x.lineJoin='round';x.stroke();const e=P[P.length-1];x.fillStyle=B;x.shadowColor=A;x.shadowBlur=14*r;x.beginPath();x.arc(e[0],e[1],3.5*r,0,7);x.fill();
 }
 function onHost(j){
-  if(j.t==='state'){const same=JSON.stringify([M,app])===JSON.stringify([{...j.s,app:undefined},j.s.app||{}]);info={screens:j.screens||[],start:!!j.start,paused:!!j.paused};const {app:a={},...m}=j.s||{};if(!ready||!same&&performance.now()-undoAt>900)load(m,a);playing();if(!ready){ready=true;undo=[];undoAt=-1e9;$('undo').disabled=true;V.form(Math.max(0,V.S.form-1));later();}build();status();}
+  if(j.t==='state'){const old=performance.now(),had=ready?info.screens.length:0;info={screens:j.screens||[],start:!!j.start,paused:!!j.paused};const {app:a={},displays:d,...m}=j.s||{};if(edit&&!num(edit))aim('');if(!ready||old-undoAt>900){const all=clean(m);A=lookOf(all);D={};for(const id in obj(d)?d:{})if(obj(d[id]))D[id]=lookOf(clean(d[id]));const cleared=!!edit&&obj(a)&&!!a.span;if(cleared)edit='';load({...only(all,true),...(D[edit]||A)},a);if(cleared)V.form(eyeOf(M));}if(j.presets&&(!ready||old-sentP>900))P=cleanP(j.presets);const [one]=info.screens;if(!edit&&info.screens.length===1&&had!==1&&!app.span&&D[one.id])aim(one.id);playing();if(!ready){ready=true;undo=[];undoAt=-1e9;$('undo').disabled=true;V.form(eyeOf(M));later();}build();status();}
   if(j.t==='stats'){st=j;hist.push(j.fps||0);if(hist.length>120)hist.shift();status();if(tab==='Performance')meters();}
 }
-function status(){const s=$('status'),off=info.paused||!!st.why;s.classList.toggle('off',off);const t=info.paused?'Paused':st.why?st.why:st.fps?`${Math.round(st.fps)} fps`+(st.active>1?` on ${st.active} displays`:''):'Starting';s.replaceChildren(el('i'),el('span',null,{textContent:t}));s.title=t;}
+function status(){const s=$('status'),off=info.paused||!!st.why;s.classList.toggle('off',off);const t=info.paused?'Paused':st.why?st.why:st.fps?`${Math.round(st.fps)} fps`:'Starting';s.replaceChildren(el('i'),el('span',null,{textContent:t}));s.title=t+(!off&&st.active>1?` on ${st.active} displays`:'');}
 function playing(){const b=$('pause'),t=info.paused?'Resume':'Pause';b.ariaLabel=b.title=t;b.innerHTML=info.paused?'<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>':'<svg viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13"/></svg>';}
 
-$('undo').onclick=()=>{const u=undo.pop();if(!u)return;const [m,a]=JSON.parse(u);load(m,a);undoAt=-1e9;clearOver=31;save();tinted='';build();$('undo').disabled=!undo.length;};
+$('undo').onclick=()=>{const u=undo.pop();if(!u)return;const o=JSON.parse(u.s);A=o.A;D=o.D;edit=o.edit&&num(o.edit)?o.edit:'';load({...only(o.M,true),...(D[edit]||A)},o.app);if(u.P!==P){P=u.P;menu=-1;saveP();}undoAt=-1e9;wipe('*');save();tinted='';build();$('undo').disabled=!undo.length;};
 $('pause').onclick=()=>{info.paused=!info.paused;send({t:'pause',on:info.paused});playing();status();meters();};
 SUR.onclick=()=>{
   remember();const R=n=>Math.random()*n|0,f=R(5);pickLook(Math.random()<.25?0:1+R(V.LOOKS.length-1));
   for(const [k,,t,o] of SC[EYES[f]]){if(/_on$|dial_24|dial_sec/.test(k))continue;if(t==='dd')set(k,R(o.length),true);else if(t==='theme')set(k,1+R(6),true);else if(t==='sl'){const m=(o[0]+o[1])/2,v=m+(Math.random()-.5)*(o[1]-o[0])*.8;set(k,Math.round(v/o[2])*o[2],true);}}
-  if(get('form')>0)set('form',f+1,true);clearOver=31;save();showEye(f);};
+  if(get('form')>0)set('form',f+1,true);wipe();save();showEye(f);};
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(e.ctrlKey&&k==='k'||e.key==='/'&&!/text/.test(e.target.type)){e.preventDefault();openFind();}if(e.ctrlKey&&k==='z'&&e.target.type!=='text'){e.preventDefault();$('undo').click();}});
+addEventListener('blur',()=>V.set('fps',0));addEventListener('focus',()=>V.set('fps',1));
 addEventListener('pointermove',e=>V.point(e.clientX,e.clientY));                     // the preview watches you anywhere in the window
 window.vigilLost=()=>send({t:'reload'});window.onEyeForm=()=>later();window.onScene=paint;addEventListener('resize',()=>{fit();glide(NAV,TABS.find(x=>x.ariaCurrent));if(tab==='Desktop')build();else refresh();});
 if(host)host.addEventListener('message',e=>onHost(JSON.parse(e.data)));else window.fromHost=onHost;

@@ -7,7 +7,7 @@
 
 namespace desktop {
 struct Layer { HWND parent = nullptr, icons = nullptr, worker = nullptr; bool raised = false; };
-struct Monitor { RECT rc{}, work{}; std::wstring name; int hz = 60; bool primary = false; };
+struct Monitor { RECT rc{}, work{}; std::wstring name, id; int hz = 60; bool primary = false; };
 
 inline Layer find() {
     Layer l; HWND pm = FindWindowW(L"Progman", nullptr); if (!pm) return l; DWORD_PTR r; SendMessageTimeoutW(pm, 0x052C, 0xD, 0x1, SMTO_NORMAL, 1000, &r); SendMessageTimeoutW(pm, 0x052C, 0, 0, SMTO_NORMAL, 1000, &r);
@@ -24,13 +24,21 @@ inline Layer find() {
 inline std::vector<Monitor> monitors() {
     std::vector<Monitor> v; EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR m, HDC, LPRECT, LPARAM p) -> BOOL {
         MONITORINFOEXW i; i.cbSize = sizeof i; GetMonitorInfoW(m, &i); DEVMODEW d = {}; d.dmSize = sizeof d; Monitor o; o.rc = i.rcMonitor; o.work = i.rcWork; o.name = i.szDevice; o.primary = i.dwFlags & MONITORINFOF_PRIMARY;
-        if (EnumDisplaySettingsW(i.szDevice, ENUM_CURRENT_SETTINGS, &d) && d.dmDisplayFrequency > 1) o.hz = d.dmDisplayFrequency; ((std::vector<Monitor>*)p)->push_back(o); return TRUE; }, (LPARAM)&v);
+        if (EnumDisplaySettingsW(i.szDevice, ENUM_CURRENT_SETTINGS, &d) && d.dmDisplayFrequency > 1) o.hz = d.dmDisplayFrequency;
+        o.id = o.name; DISPLAY_DEVICEW q = {}; q.cb = sizeof q; // DISPLAY1 and DISPLAY2 can swap over, so remember the monitor itself
+        for (DWORD k = 0; EnumDisplayDevicesW(i.szDevice, k, &q, 1 /* EDD_GET_DEVICE_INTERFACE_NAME */); k++) if (q.StateFlags & DISPLAY_DEVICE_ACTIVE && q.DeviceID[0]) { o.id = q.DeviceID; break; }
+        ((std::vector<Monitor>*)p)->push_back(o); return TRUE; }, (LPARAM)&v);
+    for (size_t i = 0; i < v.size(); i++) {
+        bool dup = false;
+        for (size_t j = i + 1; j < v.size(); j++) if (v[j].id == v[i].id) { v[j].id = v[j].name; dup = true; }
+        if (dup) v[i].id = v[i].name;
+    }
     return v;
 }
 inline void place(HWND h, const Layer& l, const RECT& rc, HWND above) { // above: the display placed before this one, so they stack in order under the icons
     if (!l.parent) { SetWindowPos(h, HWND_BOTTOM, rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top, SWP_NOACTIVATE | SWP_SHOWWINDOW); return; }
-    LONG_PTR ex = GetWindowLongPtrW(h, GWL_EXSTYLE); if (l.raised) { SetWindowLongPtrW(h, GWL_EXSTYLE, ex | WS_EX_LAYERED); SetLayeredWindowAttributes(h, 0, 255, LWA_ALPHA); }
     SetWindowLongPtrW(h, GWL_STYLE, (GetWindowLongPtrW(h, GWL_STYLE) & ~WS_POPUP) | WS_CHILD); SetParent(h, l.parent);
+    if (l.raised) { SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) | WS_EX_LAYERED); SetLayeredWindowAttributes(h, 0, 255, LWA_ALPHA); } // only once it is inside: set before the move, Windows 11 never shows the window
     POINT a[2] = {{rc.left, rc.top}, {rc.right, rc.bottom}}; MapWindowPoints(nullptr, l.parent, a, 2);
     SetWindowPos(h, above ? above : l.icons && GetParent(l.icons) == l.parent ? l.icons : HWND_BOTTOM, a[0].x, a[0].y, a[1].x - a[0].x, a[1].y - a[0].y, SWP_NOACTIVATE | SWP_SHOWWINDOW);
 }
@@ -41,14 +49,23 @@ inline bool isDesktop(HWND h) { HWND root = GetAncestor(h, GA_ROOT); wchar_t c[6
 inline bool iconSelected(HWND icons) { HWND lv = icons ? FindWindowExW(icons, nullptr, L"SysListView32", nullptr) : nullptr; DWORD_PTR n = 0; return lv && SendMessageTimeoutW(lv, 0x1032 /* LVM_GETSELECTEDCOUNT */, 0, 0, SMTO_ABORTIFHUNG, 100, &n) && n > 0; }
 
 // For each monitor: 0 visible, 1 covered by a maximised window, 2 covered by something fullscreen
-inline std::vector<int> covered(const std::vector<Monitor>& ms) {
-    struct Ctx { const std::vector<Monitor>& ms; std::vector<int> out; } c{ms, std::vector<int>(ms.size(), 0)};
+inline std::vector<int> covered(const std::vector<Monitor>& ms, int coverMode = 0) {
+    struct Ctx { const std::vector<Monitor>& ms; std::vector<int> out; int need, done = 0; } c{ms, std::vector<int>(ms.size(), 0), coverMode == 0 ? 1 : 2};
+    if (coverMode >= 2 || ms.empty()) return c.out;
     EnumWindows([](HWND h, LPARAM p) -> BOOL {
-        auto& c = *(Ctx*)p; if (!IsWindowVisible(h) || IsIconic(h) || isDesktop(h)) return TRUE; BOOL cloaked = FALSE; DwmGetWindowAttribute(h, DWMWA_CLOAKED, &cloaked, sizeof cloaked); if (cloaked) return TRUE;
-        LONG_PTR ex = GetWindowLongPtrW(h, GWL_EXSTYLE); if (ex & (WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) return TRUE; if (ex & WS_EX_LAYERED) { BYTE a = 255; DWORD f = 0; COLORREF k; if (GetLayeredWindowAttributes(h, &k, &a, &f) && (f & LWA_COLORKEY || a < 250)) return TRUE; }
+        auto& c = *(Ctx*)p; if (!IsWindowVisible(h) || IsIconic(h)) return TRUE;
+        LONG_PTR ex = GetWindowLongPtrW(h, GWL_EXSTYLE); if (ex & (WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) return TRUE;
+        if (ex & WS_EX_LAYERED) { BYTE a = 255; DWORD f = 0; COLORREF k; if (GetLayeredWindowAttributes(h, &k, &a, &f) && (f & LWA_COLORKEY || a < 250)) return TRUE; }
+        if (isDesktop(h)) return TRUE;
+        BOOL cloaked = FALSE; DwmGetWindowAttribute(h, DWMWA_CLOAKED, &cloaked, sizeof cloaked); if (cloaked) return TRUE;
         RECT r; if (FAILED(DwmGetWindowAttribute(h, DWMWA_EXTENDED_FRAME_BOUNDS, &r, sizeof r))) GetWindowRect(h, &r);
-        for (size_t i = 0; i < c.ms.size(); i++) { auto in = [&](const RECT& m) { return r.left <= m.left + 1 && r.top <= m.top + 1 && r.right >= m.right - 1 && r.bottom >= m.bottom - 1; }; if (in(c.ms[i].rc)) c.out[i] = 2; else if (in(c.ms[i].work)) c.out[i] = std::max(c.out[i], 1); }
-        return TRUE; }, (LPARAM)&c);
+        for (size_t i = 0; i < c.ms.size(); i++) {
+            int was = c.out[i];
+            auto in = [&](const RECT& m) { return r.left <= m.left + 1 && r.top <= m.top + 1 && r.right >= m.right - 1 && r.bottom >= m.bottom - 1; };
+            if (in(c.ms[i].rc)) c.out[i] = 2; else if (in(c.ms[i].work)) c.out[i] = std::max(c.out[i], 1);
+            if (was < c.need && c.out[i] >= c.need) c.done++;
+        }
+        return c.done < (int)c.ms.size(); }, (LPARAM)&c);
     return c.out;
 }
 }

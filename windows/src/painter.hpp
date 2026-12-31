@@ -8,18 +8,90 @@
 #include "gl.hpp"
 
 struct Programs { // shared by every monitor
-    GLuint scene = 0, cells = 0, bloom = 0, compose = 0, vao = 0; std::map<std::pair<GLuint, std::string>, GLint> loc; std::string error;
-    GLuint build(std::string fs) {
+    struct SceneU {
+        GLint uRes, uSub, uPx, uPosY, uMouse, uLight, uS, uCell, uT, uOpen, uPupil, uSlit, uStorm, uPh, uDust, uNoise, uLash, uLift, uForm, uGaze;
+        GLint uClock, uDig, uVar, uPup, uK, uA, uB, uW, uShock, uBgStyle, uCursorFx, uCompanion, uWorld, uEye, uOwn, uAct, uWt, uDet;
+        GLint uHead, uViewOff, uViewScale, uSpine, uTrail, uPart;
+        void load(GLuint p) {
+            auto g = [&](const char* n) { return glGetUniformLocation(p, n); };
+            uRes = g("uRes"); uSub = g("uSub"); uPx = g("uPx"); uPosY = g("uPosY"); uMouse = g("uMouse"); uLight = g("uLight");
+            uS = g("uS"); uCell = g("uCell"); uT = g("uT"); uOpen = g("uOpen"); uPupil = g("uPupil"); uSlit = g("uSlit");
+            uStorm = g("uStorm"); uPh = g("uPh"); uDust = g("uDust"); uNoise = g("uNoise"); uLash = g("uLash"); uLift = g("uLift");
+            uForm = g("uForm"); uGaze = g("uGaze"); uClock = g("uClock"); uDig = g("uDig"); uVar = g("uVar"); uPup = g("uPup");
+            uK = g("uK"); uA = g("uA"); uB = g("uB"); uW = g("uW"); uShock = g("uShock"); uBgStyle = g("uBgStyle");
+            uCursorFx = g("uCursorFx"); uCompanion = g("uCompanion"); uWorld = g("uWorld"); uEye = g("uEye"); uOwn = g("uOwn");
+            uAct = g("uAct"); uWt = g("uWt"); uDet = g("uDet"); uHead = g("uHead"); uViewOff = g("uViewOff"); uViewScale = g("uViewScale");
+            uSpine = g("uSpine"); uTrail = g("uTrail"); uPart = g("uPart");
+        }
+    };
+    struct CellsU {
+        GLint uTex, uInk, uPrev, uGrid, uN, uT, uStorm, uShape, uKeep, uOrder, uCon, uBri, uShadow, uCover, uFlick;
+        void load(GLuint p) {
+            auto g = [&](const char* n) { return glGetUniformLocation(p, n); };
+            uTex = g("uTex"); uInk = g("uInk"); uPrev = g("uPrev"); uGrid = g("uGrid"); uN = g("uN"); uT = g("uT"); uStorm = g("uStorm");
+            uShape = g("uShape"); uKeep = g("uKeep"); uOrder = g("uOrder"); uCon = g("uCon"); uBri = g("uBri"); uShadow = g("uShadow");
+            uCover = g("uCover"); uFlick = g("uFlick");
+        }
+    };
+    struct BloomU {
+        GLint uTex, uAdd, uSize, uPix, uUp, uKeepW, uAddW;
+        void load(GLuint p) {
+            auto g = [&](const char* n) { return glGetUniformLocation(p, n); };
+            uTex = g("uTex"); uAdd = g("uAdd"); uSize = g("uSize"); uPix = g("uPix"); uUp = g("uUp"); uKeepW = g("uKeepW"); uAddW = g("uAddW");
+        }
+    };
+    struct ComposeU {
+        GLint uCells, uAtlas, uGlowTex, uTex, uPx, uGrid, uCellPx, uOff, uT, uGlow, uFx, uBraille, uFinish, uAmt, uBack;
+        void load(GLuint p) {
+            auto g = [&](const char* n) { return glGetUniformLocation(p, n); };
+            uCells = g("uCells"); uAtlas = g("uAtlas"); uGlowTex = g("uGlowTex"); uTex = g("uTex"); uPx = g("uPx"); uGrid = g("uGrid");
+            uCellPx = g("uCellPx"); uOff = g("uOff"); uT = g("uT"); uGlow = g("uGlow"); uFx = g("uFx"); uBraille = g("uBraille");
+            uFinish = g("uFinish"); uAmt = g("uAmt"); uBack = g("uBack");
+        }
+    };
+    struct SceneEntry { int key = -1; GLuint p = 0; SceneU u{}; };
+    std::string sceneSrc, error, lastError; std::vector<SceneEntry> scenes; std::vector<int> failedKeys;
+    GLuint cells = 0, bloom = 0, compose = 0, vao = 0; CellsU cu{}; BloomU bu{}; ComposeU pu{};
+    GLuint build(std::string fs, std::string& err) {
         size_t nl = fs.find('\n'); fs = "#version 330 core" + fs.substr(nl); GLuint p = glCreateProgram();
         const char* src[2] = {"#version 330 core\nvoid main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.-1.,0,1);}", fs.c_str()};
         for (int i = 0; i < 2; i++) {
             GLuint s = glCreateShader(i ? GL_FRAGMENT_SHADER : GL_VERTEX_SHADER); GLint ok; char log[2048]; glShaderSource(s, 1, &src[i], nullptr); glCompileShader(s);
-            glGetShaderiv(s, GL_COMPILE_STATUS, &ok); if (!ok) { glGetShaderInfoLog(s, sizeof log, nullptr, log); error += log; } glAttachShader(p, s);
+            glGetShaderiv(s, GL_COMPILE_STATUS, &ok); if (!ok) { glGetShaderInfoLog(s, sizeof log, nullptr, log); err += log; } glAttachShader(p, s); glDeleteShader(s);
         }
-        GLint ok; char log[2048]; glLinkProgram(p); glGetProgramiv(p, GL_LINK_STATUS, &ok); if (!ok) { glGetProgramInfoLog(p, sizeof log, nullptr, log); error += log; }
+        GLint ok; char log[2048]; glLinkProgram(p); glGetProgramiv(p, GL_LINK_STATUS, &ok); if (!ok) { glGetProgramInfoLog(p, sizeof log, nullptr, log); err += log; }
         return p;
     }
-    GLint u(GLuint p, const char* n) { auto k = std::make_pair(p, std::string(n)); auto a = loc.find(k); if (a != loc.end()) return a->second; return loc[k] = glGetUniformLocation(p, n); }
+    void init(std::string sc, const std::string& ce, const std::string& bl, const std::string& co) {
+        sceneSrc = std::move(sc); error.clear(); lastError.clear(); failedKeys.clear();
+        glGenVertexArrays(1, &vao); glBindVertexArray(vao);
+        if (!getScene(0, 0, 0, true)) error += lastError;
+        cells = build(ce, error); cu.load(cells);
+        bloom = build(bl, error); bu.load(bloom);
+        compose = build(co, error); pu.load(compose);
+    }
+    SceneEntry* getScene(int bg, int comp, int cfx, bool eye) {
+        int key = (bg & 15) | ((comp & 15) << 4) | ((cfx & 15) << 8) | (eye ? 1 << 12 : 0);
+        for (size_t i = 0; i < scenes.size(); i++) if (scenes[i].key == key) {
+            if (i + 1 != scenes.size()) { SceneEntry e = scenes[i]; scenes.erase(scenes.begin() + i); scenes.push_back(e); }
+            return &scenes.back();
+        }
+        for (int k : failedKeys) if (k == key) return nullptr;
+        size_t nl = sceneSrc.find('\n');
+        std::string defs = std::string("\n#define BG ") + std::to_string(bg) + "\n#define COMP " + std::to_string(comp) + "\n#define CFX " + std::to_string(cfx) + "\n#define EYE " + (eye ? "true" : "false") + "\n";
+        std::string err;
+        GLuint p = build(sceneSrc.substr(0, nl) + defs + sceneSrc.substr(nl + 1), err);
+        if (!err.empty() || !p) { lastError = err.empty() ? "scene program failed" : err; failedKeys.push_back(key); if (p) glDeleteProgram(p); return nullptr; }
+        lastError.clear();
+        SceneEntry e; e.key = key; e.p = p; e.u.load(p); scenes.push_back(e);
+        if (scenes.size() > 12) { glDeleteProgram(scenes.front().p); scenes.erase(scenes.begin()); }
+        return &scenes.back();
+    }
+    void release() {
+        for (auto& e : scenes) if (e.p) glDeleteProgram(e.p); scenes.clear(); failedKeys.clear();
+        if (cells) glDeleteProgram(cells); if (bloom) glDeleteProgram(bloom); if (compose) glDeleteProgram(compose);
+        cells = bloom = compose = vao = 0;
+    }
 };
 
 struct Painter {
@@ -28,7 +100,6 @@ struct Painter {
     int sw = 0, sh = 0, W = 0, H = 0, cw = 0, ch = 0, cols = 0, rows = 0, N = 0, subX = 2, subY = 2, order = 0; bool shape = false;
     explicit Painter(Programs& p) : P(p) {}
 
-    void f1(GLuint p, const char* n, float a) { glUniform1f(P.u(p, n), a); } void f2(GLuint p, const char* n, float a, float b) { glUniform2f(P.u(p, n), a, b); } void i1(GLuint p, const char* n, int a) { glUniform1i(P.u(p, n), a); }
     static void bind(int n, GLuint t) { glActiveTexture(GL_TEXTURE0 + n); glBindTexture(GL_TEXTURE_2D, t); }
     static void params(int filter) {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
@@ -36,7 +107,8 @@ struct Painter {
     }
     void size(Target& o, int w, int h, bool linear, int fmt = GL_RGBA16F) {
         if (!o.t) { glGenTextures(1, &o.t); glGenFramebuffers(1, &o.f); }
-        o.w = w; o.h = h; bind(0, o.t); glTexImage2D(GL_TEXTURE_2D, 0, fmt, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr); params(linear ? GL_LINEAR : GL_NEAREST);
+        GLenum type = fmt == GL_RGB10_A2 ? GL_UNSIGNED_INT_2_10_10_10_REV : GL_UNSIGNED_BYTE;
+        o.w = w; o.h = h; bind(0, o.t); glTexImage2D(GL_TEXTURE_2D, 0, fmt, w, h, 0, GL_RGBA, type, nullptr); params(linear ? GL_LINEAR : GL_NEAREST);
         glBindFramebuffer(GL_FRAMEBUFFER, o.f); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, o.t, 0); glClearColor(0, 0, 0, 0); glClear(GL_COLOR_BUFFER_BIT);
     }
     void release() {
@@ -112,51 +184,53 @@ struct Painter {
             }
             upload(px, N);
         }
-        size(scene, cols * subX, rows * subY, true); size(cells[0], cols, rows, false); size(cells[1], cols, rows, false);
+        size(scene, cols * subX, rows * subY, true, GL_RGB10_A2); size(cells[0], cols, rows, false, GL_RGBA16F); size(cells[1], cols, rows, false, GL_RGBA16F);
         int bw = std::min(480, cols * subX), bh = std::max(2, (int)std::lround(bw * (double)rows * ch / (cols * cw)));
-        for (int i = 0; i < 5; i++) { size(down[i], std::max(2, bw >> i), std::max(2, bh >> i), true); if (i < 4) size(up[i], down[i].w, down[i].h, true); }
+        for (int i = 0; i < 5; i++) { size(down[i], std::max(2, bw >> i), std::max(2, bh >> i), true, GL_RGB10_A2); if (i < 4) size(up[i], down[i].w, down[i].h, true, GL_RGBA16F); }
         if (W != sw || H != sh) size(out, W, H, true, GL_RGBA8); else if (out.t) { glDeleteTextures(1, &out.t); glDeleteFramebuffers(1, &out.f); out = {}; }
     }
-    float eye(const Settings& S) const { return std::min(W * .385f, H * .62f) * S.f("scale") / 100; }
-    float posY(const Settings& S) const { return .09f - S.f("pos") / 100 * H / eye(S); }
+    float eye(const Settings& S) const { return std::min(W * .385f, H * .62f) * S.c.scale / 100; }
+    float posY(const Settings& S) const { return .09f - S.c.pos / 100 * H / eye(S); }
     void toEye(const Settings& S, float x, float y, float& ex, float& ey) const { float s = eye(S), k = W / (float)sw; ex = (x * k - W / 2.f) / s; ey = (H / 2.f - y * k) / s + posY(S); }
 
     void pass(Target& dst, const Target& src, GLuint add, float isUp, float keep, float more) {
-        GLuint p = P.bloom; glBindFramebuffer(GL_FRAMEBUFFER, dst.f); glViewport(0, 0, dst.w, dst.h); bind(1, add ? add : src.t); bind(0, src.t);
-        f2(p, "uSize", dst.w, dst.h); f2(p, "uPix", 1.f / src.w, 1.f / src.h); f1(p, "uUp", isUp); f1(p, "uKeepW", keep); f1(p, "uAddW", more); glDrawArrays(GL_TRIANGLES, 0, 3);
+        const auto& b = P.bu; glBindFramebuffer(GL_FRAMEBUFFER, dst.f); glViewport(0, 0, dst.w, dst.h); bind(1, add ? add : src.t); bind(0, src.t);
+        glUniform2f(b.uSize, dst.w, dst.h); glUniform2f(b.uPix, 1.f / src.w, 1.f / src.h); glUniform1f(b.uUp, isUp); glUniform1f(b.uKeepW, keep); glUniform1f(b.uAddW, more); glDrawArrays(GL_TRIANGLES, 0, 3);
     }
-    void draw(const Eye& e, float viewOffX = 0, float viewOffY = 0, float viewScale = 1, float overridePosY = 1e9f) {
-        const Settings& S = *e.S; float s = eye(S), storm = e.storm * e.storm * (3 - 2 * e.storm) * S.f("glitch") / 100; glBindVertexArray(P.vao); GLuint p = P.scene;
-        glBindFramebuffer(GL_FRAMEBUFFER, scene.f); glViewport(0, 0, scene.w, scene.h); glUseProgram(p);
-        f2(p, "uRes", scene.w, scene.h); f2(p, "uSub", subX, subY); f2(p, "uPx", cols * cw, rows * ch); f1(p, "uPosY", overridePosY < 1e8f ? overridePosY : posY(S)); f2(p, "uMouse", e.mx, e.my); f1(p, "uLight", e.light * S.f("light") / 100);
-        f1(p, "uS", s); f1(p, "uCell", cw / s); f1(p, "uT", (float)e.gt); f1(p, "uOpen", e.open); f1(p, "uPupil", e.pupil); f1(p, "uSlit", e.slit); f1(p, "uStorm", storm); f1(p, "uPh", (float)e.ph);
-        f1(p, "uDust", S.f("dust") / 100); f1(p, "uNoise", S.r("noise") / 100); f1(p, "uLash", S.f("lashes")); f1(p, "uLift", e.lift); i1(p, "uForm", e.form); f2(p, "uGaze", e.yaw, e.pitch);
-        SYSTEMTIME t; GetLocalTime(&t); const double T = 6.283185307; double sec = t.wSecond + (S.i("dial_sec") == 1 ? 0 : t.wMilliseconds / 1000.0), min = t.wMinute + sec / 60, hr = t.wHour % 12 + min / 60;
-        glUniform3f(P.u(p, "uClock"), (float)(hr / 12 * T), (float)(min / 60 * T), (float)(sec / 60 * T)); int h = S.on("dial_24") ? t.wHour : t.wHour % 12 ? t.wHour % 12 : 12; glUniform4i(P.u(p, "uDig"), h / 10, h % 10, t.wMinute / 10, t.wMinute % 10);
-        i1(p, "uVar", e.style); i1(p, "uPup", S.i("iris_pupil")); auto k = e.controls(); glUniform4fv(P.u(p, "uK"), 1, k.data());
-        glUniform3f(P.u(p, "uA"), e.col[0], e.col[1], e.col[2]); glUniform3f(P.u(p, "uB"), e.col[3], e.col[4], e.col[5]); glUniform3f(P.u(p, "uW"), e.col[6], e.col[7], e.col[8]);
-        float q[16]; for (int i = 0; i < 4; i++) { q[i * 4] = e.shocks[i].x; q[i * 4 + 1] = e.shocks[i].y; q[i * 4 + 2] = float(e.now - e.shocks[i].at); q[i * 4 + 3] = e.shocks[i].on; } glUniform4fv(P.u(p, "uShock"), 4, q);
-        i1(p, "uBgStyle", S.i("bg_style")); i1(p, "uCursorFx", S.i("cursor_fx")); i1(p, "uCompanion", S.i("companion"));
-        glUniform4f(P.u(p, "uWorld"), e.wu, e.ex, e.ey, 0); f1(p, "uEye", e.eyeOn); f1(p, "uOwn", S.i("world") && S.i("world_col")); f1(p, "uAct", e.light); f1(p, "uWt", (float)std::fmod(e.wc, 3600)); f1(p, "uDet", S.f("world_detail") / 100);
-        float hd[24]; for (int i = 0; i < 3; i++) { auto& u = e.puffs[i]; const float v[8] = {e.heads[i][0] * e.ex, e.heads[i][1] * e.ey, e.heads[i][2], u.grow, u.dx, u.dy, u.age, 0}; for (int k = 0; k < 4; k++) { hd[i * 4 + k] = v[k]; hd[12 + i * 4 + k] = v[4 + k]; } } glUniform4fv(P.u(p, "uHead"), 6, hd);
-        f2(p, "uViewOff", viewOffX, viewOffY); f1(p, "uViewScale", viewScale);
-        float sp[64]; for (int i = 0; i < 16; i++) { sp[i * 4] = e.spine[i].x; sp[i * 4 + 1] = e.spine[i].y; sp[i * 4 + 2] = e.spine[i].z; sp[i * 4 + 3] = e.spine[i].w; } glUniform4fv(P.u(p, "uSpine"), 16, sp);
-        float tr[32]; for (int i = 0; i < 8; i++) { tr[i * 4] = e.trail[i].x; tr[i * 4 + 1] = e.trail[i].y; tr[i * 4 + 2] = e.trail[i].age; tr[i * 4 + 3] = e.trail[i].on; } glUniform4fv(P.u(p, "uTrail"), 8, tr);
-        float pt[96]; for (int i = 0; i < 24; i++) { pt[i * 4] = e.parts[i].x; pt[i * 4 + 1] = e.parts[i].y; pt[i * 4 + 2] = e.parts[i].life > 0 ? std::clamp(e.parts[i].life / std::max(e.parts[i].max, .01f), 0.f, 1.f) : 0.f; pt[i * 4 + 3] = float(e.parts[i].kind); } glUniform4fv(P.u(p, "uPart"), 24, pt);
+    bool draw(const Eye& e, float viewOffX = 0, float viewOffY = 0, float viewScale = 1, float overridePosY = 1e9f) {
+        const Settings& S = *e.S; auto* se = P.getScene(S.c.bg_style, S.c.companion, S.c.cursor_fx, e.eyeOn); if (!se) return false;
+        const auto& u = se->u; float s = eye(S), storm = e.storm * e.storm * (3 - 2 * e.storm) * S.c.glitch / 100; glBindVertexArray(P.vao);
+        glBindFramebuffer(GL_FRAMEBUFFER, scene.f); glViewport(0, 0, scene.w, scene.h); glUseProgram(se->p);
+        glUniform2f(u.uRes, scene.w, scene.h); glUniform2f(u.uSub, subX, subY); glUniform2f(u.uPx, cols * cw, rows * ch); glUniform1f(u.uPosY, overridePosY < 1e8f ? overridePosY : posY(S)); glUniform2f(u.uMouse, e.smx, e.smy); glUniform1f(u.uLight, e.light * S.c.light / 100);
+        glUniform1f(u.uS, s); glUniform1f(u.uCell, cw / s); glUniform1f(u.uT, (float)e.gt); glUniform1f(u.uOpen, e.open); glUniform1f(u.uPupil, e.pupil); glUniform1f(u.uSlit, e.slit); glUniform1f(u.uStorm, storm); glUniform1f(u.uPh, (float)e.ph);
+        glUniform1f(u.uDust, S.c.dust / 100); glUniform1f(u.uNoise, S.c.noise / 100); glUniform1f(u.uLash, S.c.lashes ? 1.f : 0.f); glUniform1f(u.uLift, e.lift); glUniform1i(u.uForm, e.form); glUniform2f(u.uGaze, e.yaw, e.pitch);
+        SYSTEMTIME t; GetLocalTime(&t); const double T = 6.283185307; double sec = t.wSecond + (S.c.dial_sec == 1 ? 0 : t.wMilliseconds / 1000.0), min = t.wMinute + sec / 60, hr = t.wHour % 12 + min / 60;
+        glUniform3f(u.uClock, (float)(hr / 12 * T), (float)(min / 60 * T), (float)(sec / 60 * T)); int h = S.c.dial_24 ? t.wHour : t.wHour % 12 ? t.wHour % 12 : 12; glUniform4i(u.uDig, h / 10, h % 10, t.wMinute / 10, t.wMinute % 10);
+        glUniform1i(u.uVar, e.style); glUniform1i(u.uPup, S.c.iris_pupil); auto k = e.controls(); glUniform4fv(u.uK, 1, k.data());
+        glUniform3f(u.uA, e.col[0], e.col[1], e.col[2]); glUniform3f(u.uB, e.col[3], e.col[4], e.col[5]); glUniform3f(u.uW, e.col[6], e.col[7], e.col[8]);
+        if (u.uShock >= 0) { float q[16]; for (int i = 0; i < 4; i++) { q[i * 4] = e.shocks[i].x; q[i * 4 + 1] = e.shocks[i].y; q[i * 4 + 2] = float(e.now - e.shocks[i].at); q[i * 4 + 3] = e.shocks[i].on; } glUniform4fv(u.uShock, 4, q); }
+        glUniform1i(u.uBgStyle, S.c.bg_style); glUniform1i(u.uCursorFx, S.c.cursor_fx); glUniform1i(u.uCompanion, S.c.companion);
+        glUniform4f(u.uWorld, e.wu, e.ex, e.ey, 0); glUniform1f(u.uEye, e.eyeOn); glUniform1f(u.uOwn, S.c.world && S.c.world_col); glUniform1f(u.uAct, e.light); glUniform1f(u.uWt, (float)std::fmod(e.wc, 3600)); glUniform1f(u.uDet, S.c.world_detail / 100);
+        if (u.uHead >= 0) { float hd[24]; for (int i = 0; i < 3; i++) { auto& p_ = e.puffs[i]; const float v[8] = {e.heads[i][0] * e.ex, e.heads[i][1] * e.ey, e.heads[i][2], p_.grow, p_.dx, p_.dy, p_.age, 0}; for (int m = 0; m < 4; m++) { hd[i * 4 + m] = v[m]; hd[12 + i * 4 + m] = v[4 + m]; } } glUniform4fv(u.uHead, 6, hd); }
+        glUniform2f(u.uViewOff, viewOffX, viewOffY); glUniform1f(u.uViewScale, viewScale);
+        if (u.uSpine >= 0) { float sp[64]; for (int i = 0; i < 16; i++) { sp[i * 4] = e.spine[i].x; sp[i * 4 + 1] = e.spine[i].y; sp[i * 4 + 2] = e.spine[i].z; sp[i * 4 + 3] = e.spine[i].w; } glUniform4fv(u.uSpine, 16, sp); }
+        if (u.uTrail >= 0) { float tr[32]; for (int i = 0; i < 8; i++) { tr[i * 4] = e.trail[i].x; tr[i * 4 + 1] = e.trail[i].y; tr[i * 4 + 2] = e.trail[i].age; tr[i * 4 + 3] = e.trail[i].on; } glUniform4fv(u.uTrail, 8, tr); }
+        if (u.uPart >= 0) { float pt[96]; for (int i = 0; i < 24; i++) { pt[i * 4] = e.parts[i].x; pt[i * 4 + 1] = e.parts[i].y; pt[i * 4 + 2] = e.parts[i].life > 0 ? std::clamp(e.parts[i].life / std::max(e.parts[i].max, .01f), 0.f, 1.f) : 0.f; pt[i * 4 + 3] = float(e.parts[i].kind); } glUniform4fv(u.uPart, 24, pt); }
         glDrawArrays(GL_TRIANGLES, 0, 3);
 
-        Target &old = cells[flip], &cur = cells[flip ^= 1]; p = P.cells; glBindFramebuffer(GL_FRAMEBUFFER, cur.f); glViewport(0, 0, cols, rows); glUseProgram(p); bind(2, old.t); if (ink) bind(1, ink); bind(0, scene.t);
-        i1(p, "uTex", 0); i1(p, "uInk", 1); i1(p, "uPrev", 2); f2(p, "uGrid", cols, rows); f1(p, "uN", N); f1(p, "uT", (float)e.gt); f1(p, "uStorm", storm); f1(p, "uShape", shape); f1(p, "uKeep", 1); i1(p, "uOrder", order);
-        f1(p, "uCon", S.r("contrast") / 100); f1(p, "uBri", S.f("bright") / 100); f1(p, "uShadow", S.f("shadows") / 100); f1(p, "uCover", S.f("coverage") / 100); f1(p, "uFlick", S.r("flicker") / 100); glDrawArrays(GL_TRIANGLES, 0, 3);
+        Target &old = cells[flip], &cur = cells[flip ^= 1]; const auto& c = P.cu; glBindFramebuffer(GL_FRAMEBUFFER, cur.f); glViewport(0, 0, cols, rows); glUseProgram(P.cells); bind(2, old.t); if (ink) bind(1, ink); bind(0, scene.t);
+        glUniform1i(c.uTex, 0); glUniform1i(c.uInk, 1); glUniform1i(c.uPrev, 2); glUniform2f(c.uGrid, cols, rows); glUniform1f(c.uN, N); glUniform1f(c.uT, (float)e.gt); glUniform1f(c.uStorm, storm); glUniform1f(c.uShape, shape); glUniform1f(c.uKeep, 1); glUniform1i(c.uOrder, order);
+        glUniform1f(c.uCon, S.c.contrast / 100); glUniform1f(c.uBri, S.c.bright / 100); glUniform1f(c.uShadow, S.c.shadows / 100); glUniform1f(c.uCover, S.c.coverage / 100); glUniform1f(c.uFlick, S.c.flicker / 100); glDrawArrays(GL_TRIANGLES, 0, 3);
 
-        bool fx = S.q("gfx_fx") > .5f, glow = fx && S.r("glow") > 0;
+        bool fx = S.c.gfx_fx, glow = fx && S.c.glow > 0;
         if (glow) {
-            glUseProgram(P.bloom); i1(P.bloom, "uTex", 0); i1(P.bloom, "uAdd", 1); for (int i = 0; i < 5; i++) pass(down[i], i ? down[i - 1] : scene, 0, 0, 0, 0);
+            glUseProgram(P.bloom); glUniform1i(P.bu.uTex, 0); glUniform1i(P.bu.uAdd, 1); for (int i = 0; i < 5; i++) pass(down[i], i ? down[i - 1] : scene, 0, 0, 0, 0);
             const float keep[4] = {.30f, .34f, .38f, .42f}, more[4] = {.80f, .82f, .85f, .80f}; for (int i = 3; i >= 0; i--) pass(up[i], i == 3 ? down[4] : up[i + 1], down[i].t, 1, keep[i], more[i]);
         }
-        bool scaled = W != sw || H != sh; p = P.compose; glBindFramebuffer(GL_FRAMEBUFFER, scaled ? out.f : 0); glViewport(0, 0, W, H); glUseProgram(p); bind(3, scene.t); bind(2, up[0].t); bind(1, atlas); bind(0, cur.t);
-        i1(p, "uCells", 0); i1(p, "uAtlas", 1); i1(p, "uGlowTex", 2); i1(p, "uTex", 3); f2(p, "uPx", W, H); f2(p, "uGrid", cols, rows); f2(p, "uCellPx", cw, ch); f2(p, "uOff", std::floor((W - cols * cw) / 2.f), std::floor((H - rows * ch) / 2.f));
-        f1(p, "uT", (float)e.gt); f1(p, "uGlow", glow ? S.r("glow") / 100 : 0); f1(p, "uFx", fx); i1(p, "uBraille", order == 3); i1(p, "uFinish", (int)S.r("finish")); f1(p, "uAmt", S.r("finish_amt") / 100); f1(p, "uBack", S.r("backdrop") / 100); glDrawArrays(GL_TRIANGLES, 0, 3);
+        bool scaled = W != sw || H != sh; const auto& q = P.pu; glBindFramebuffer(GL_FRAMEBUFFER, scaled ? out.f : 0); glViewport(0, 0, W, H); glUseProgram(P.compose); bind(3, scene.t); bind(2, up[0].t); bind(1, atlas); bind(0, cur.t);
+        glUniform1i(q.uCells, 0); glUniform1i(q.uAtlas, 1); glUniform1i(q.uGlowTex, 2); glUniform1i(q.uTex, 3); glUniform2f(q.uPx, W, H); glUniform2f(q.uGrid, cols, rows); glUniform2f(q.uCellPx, cw, ch); glUniform2f(q.uOff, std::floor((W - cols * cw) / 2.f), std::floor((H - rows * ch) / 2.f));
+        glUniform1f(q.uT, (float)e.gt); glUniform1f(q.uGlow, glow ? S.c.glow / 100 : 0); glUniform1f(q.uFx, fx); glUniform1i(q.uBraille, order == 3); glUniform1i(q.uFinish, S.c.finish); glUniform1f(q.uAmt, S.c.finish_amt / 100); glUniform1f(q.uBack, S.c.backdrop / 100); glDrawArrays(GL_TRIANGLES, 0, 3);
         if (scaled) { glBindFramebuffer(GL_READ_FRAMEBUFFER, out.f); glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0); glBlitFramebuffer(0, 0, W, H, 0, 0, sw, sh, GL_COLOR_BUFFER_BIT, GL_LINEAR); }
+        return true;
     }
 };

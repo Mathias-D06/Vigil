@@ -41,6 +41,14 @@ public class EyeTest {
         }
         Eye d = new Eye(new Settings(t, "{\"world\":6,\"bg_style\":6,\"cursor_fx\":3}"), 6); d.update(1 / 60f, 0, .8f, 1.7f); d.tap(d.heads[1][0] * d.ex * d.wu, d.heads[1][1] * d.ey * d.wu); boolean blown = d.puffs[1][3] == 0 && d.puffs[1][2] == 0 && d.puffs[0][3] == 1, seeds = d.parts[0][4] > 0;
         for (int i = 0; i < 540; i++) { d.nextPuff = 99; d.update(1 / 60f, 0, .8f, 1.7f); } check(blown && seeds && d.puffs[1][3] == 1, "a tap blows one dandelion and it grows back in nine seconds");
+        Settings gal = new Settings(t, "{\"eye\":3}"); Eye pk = new Eye(gal, 1); check(pk.form == 3, "starts with the eye picked in the settings");
+        pk.settings(new Settings(t, "{\"eye\":1}")); for (int i = 0; i < 60; i++) pk.update(1 / 60f, 0, .8f, 1.7f); check(pk.form == 1, "picking another moves to it");
+        pk.tap(0, 0); for (int i = 0; i < 60; i++) pk.update(1 / 60f, 0, .8f, 1.7f); int tapped = pk.form; pk.settings(new Settings(t, "{\"eye\":1,\"bright\":15}")); for (int i = 0; i < 60; i++) pk.update(1 / 60f, 0, .8f, 1.7f); check(tapped != 1 && pk.form == tapped, "an unrelated slider keeps the eye you tapped to");
+        check(new Eye(new Settings(t, "{\"eye\":3,\"form\":2}"), 1).form == 1 && new Settings(t, "{\"eye\":99}").eye == 4 && new Settings(t, "{\"eye\":\"x\"}").eye == 0, "always show this eye still wins, and rubbish is held in range");
+        Eye sw = new Eye(new Settings(t, "{}"), 2); sw.touchDown(0, 0); sw.pageSwipe(0f); sw.pageSwipe(0.5f); for (int i = 0; i < 6; i++) sw.update(1 / 60f, 0, .8f, 1.7f);
+        check(sw.yaw > 0.05f, "pageSwipe shifts yaw even after touchDown (" + sw.yaw + ")");
+        sw.wake(); sw.pageSwipe(0.0f); sw.update(1 / 60f, 0, .8f, 1.7f);
+        check(sw.swipeOff == 0, "wake clears swipeOff and lastPageOff (" + sw.swipeOff + ")");
         System.out.println(bad + " failed"); if (bad > 0) System.exit(1);
     }
 }

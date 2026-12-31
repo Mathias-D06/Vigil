@@ -7,7 +7,7 @@
 struct Eye {
     const Settings* S; float yaw = 0, pitch = 0, vy = 0, vp = 0, open = 0, openBase = 0, pupil = .36f, slit = 0, storm = 0, lift = 0, light = 0; double gt = 0, ph = 20; // doubles: a float clock stops after about 36 hours
     int form = 0, style = 0, pending = -1; int over[5] = {-1, -1, -1, -1, -1}; std::array<float, 9> col{};
-    struct Shock { float x = 0, y = 0; double at = 0; float on = 0; } shocks[4]; double now = 0, lastMove = -99; float mx = 0, my = 0;
+    struct Shock { float x = 0, y = 0; double at = 0; float on = 0; } shocks[4]; double now = 0, lastMove = -99; float mx = 0, my = 0, smx = 0, smy = 0; bool smInit = false;
     struct Trail { float x = 0, y = 0, age = 9, on = 0; } trail[8];
     struct Part { float x = 0, y = 0, vx = 0, vy = 0, life = 0, max = 1; int kind = 0; } parts[24];
     struct Node { float x = 0, y = 0, z = 0, w = 0; } spine[16];
@@ -20,10 +20,10 @@ struct Eye {
     int cfx = 0, comp = 0, bg = 0; float wsize = 1, wspeed = 1; bool eyeOn = true;
     float blinkT = -1, wx = 0, wy = 0; double nextBlink = 3, nextWander = 0, stormSwap = 0, clicks[3] = {-9, -9, -9}; int shockAt = 0; bool wasCorner = false; std::mt19937 rng;
 
-    Eye(const Settings* s, unsigned seed) : S(s), rng(seed) { form = std::max(0, S->i("form") - 1); style = want(form); col = S->col[theme()]; read();
+    Eye(const Settings* s, unsigned seed) : S(s), rng(seed) { form = S->i("form") > 0 ? S->i("form") - 1 : S->c.eye; style = want(form); col = S->col[theme()]; read();
         auto& T = *S->T; for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) heads[i][j] = T["heads"][i][j];
         for (auto& e : T["walk"].items()) { Walk& w = walk[std::stoi(e.key())]; auto& j = e.value(); for (int i = 0; i < 4; i++) for (int k = 0; k < 2; k++) w.rest[i][k] = j["rest"][i][k]; w.v = j["v"]; w.turn = j["turn"]; w.step = j["step"]; w.stop = j["stop"]; } }
-    void read() { cfx = S->i("cursor_fx"); comp = S->i("companion"); bg = S->i("bg_style"); wsize = S->f("world_size") / 100; wspeed = S->f("world_speed") / 100; eyeOn = !S->i("world") || S->on("eye_show"); } // kept, as these are needed every frame
+    void read() { cfx = S->c.cursor_fx; comp = S->c.companion; bg = S->c.bg_style; wsize = S->c.world_size / 100; wspeed = S->c.world_speed / 100; eyeOn = !S->c.world || S->c.eye_show; } // kept, as these are needed every frame
     void room(float offY, float halfW, float halfH) { hw = halfW; hh = halfH; py = offY; wu = std::max(1e-3f, std::min(hw, hh) * wsize); ex = hw / wu; ey = hh / wu; }
     float rnd() { return std::uniform_real_distribution<float>(0, 1)(rng); }
     void spawnPart(float x, float y, float vx, float vy, float life, int kind) {
@@ -75,35 +75,37 @@ struct Eye {
         }
         if ((nextPuff -= dt) <= 0) { nextPuff = 14 + rnd() * 16; int i = int(rnd() * 3) % 3; blow(i, heads[i][0] * ex - 1, heads[i][1] * ey - .2f); }
     }
-    int want(int f) const { return over[f] >= 0 ? over[f] : std::clamp(S->i(S->key(f) + "_style"), 0, 3); }
-    int theme() const { int own = S->i(S->key(form) + "_color"); return std::clamp(own > 0 ? own - 1 : S->i("theme"), 0, 6); }
+    int want(int f) const { return over[f] >= 0 ? over[f] : std::clamp(S->c.form_style[f], 0, 3); }
+    int theme() const { int own = S->c.form_color[form]; return std::clamp(own > 0 ? own - 1 : S->c.theme, 0, 6); }
     void blink() { if (blinkT < 0) blinkT = 0; }
     void to(int f) { blink(); pending = f; }
-    void look(float x, float y) { if (std::fabs(x - mx) + std::fabs(y - my) > .002f) { mx = x; my = y; lastMove = now; } }
+    void look(float x, float y) { if (std::fabs(x - mx) + std::fabs(y - my) > .002f) { mx = x; my = y; if (!smInit) { smx = x; smy = y; smInit = true; } lastMove = now; } }
     void wake() { open = openBase = 0; nextBlink = now + 2.5f; }
     bool resting() const { return now - lastMove > 20 && storm == 0; }
     void changed(const Settings& old, int clear = 0) { // called after new settings arrive
-        int show = -1;
+        int show = -1; bool wasEyeOn = eyeOn;
         for (int f = 0; f < 5; f++) {
             std::string k = S->key(f);
             if ((clear & (1 << f)) || old.i(k + "_style") != S->i(k + "_style")) over[f] = -1; // only a style pick or reset wins over a clicked style
             for (auto& e : (*S->T)["def"].items()) if (e.key().rfind(k + "_", 0) == 0 && e.key() != k + "_on" && old.raw(e.key()) != S->raw(e.key())) show = f;
         }
+        if (old.c.eye != S->c.eye) show = S->c.eye;
         if (S->i("form") > 0) { if (form != S->i("form") - 1) to(S->i("form") - 1); }
         else if (show >= 0 && form != show) to(show);
         read(); room(py, hw, hh);
+        if (!wasEyeOn && eyeOn) wake();
     }
     void next() {
-        int cur = pending >= 0 ? pending : form, mode = S->i("click");
+        int cur = pending >= 0 ? pending : form, mode = S->c.click;
         if (mode == 1) { over[cur] = (want(cur) + 1) % 4; blink(); }
-        else if (S->i("form") == 0 && mode != 3) {
-            int n = cur; for (int i = 1; i <= 5; i++) if (S->on(S->key((cur + i) % 5) + "_on")) { n = (cur + i) % 5; break; }
+        else if (S->c.form == 0 && mode != 3) {
+            int n = cur; for (int i = 1; i <= 5; i++) if (S->c.form_on[(cur + i) % 5]) { n = (cur + i) % 5; break; }
             if (mode == 2) over[n] = rng() % 4;
             to(n);
         } else blink();
     }
     void tap(float x, float y) {
-        mx = x; my = y; lastMove = now; shocks[shockAt] = {x, y, now, 1}; shockAt = (shockAt + 1) % 4;
+        mx = x; my = y; if (!smInit) { smx = x; smy = y; smInit = true; } lastMove = now; shocks[shockAt] = {x, y, now, 1}; shockAt = (shockAt + 1) % 4;
         syncComp(); float qx = x / wu, qy = (y - py) / wu;
         if (comp == 1) { // the dragon breathes fire at the click
             const Node& h = spine[0]; float hx = h.x + std::cos(h.z) * .22f, hy = h.y + std::sin(h.z) * .22f, a0 = std::atan2(qy - hy, qx - hx);
@@ -127,15 +129,18 @@ struct Eye {
             tx = wx; ty = wy;
         }
         bool corner = !idle && mx > halfW * .84f && my - offY > halfH * .78f; if (corner && !wasCorner) { blink(); nextBlink = now + .42f; } wasCorner = corner;
-        float g = S->f("tracking") / 100, jx = .012f * float(std::sin(now * 1.7) * std::sin(now * .63)), jy = .009f * float(std::sin(now * 1.31 + 2));
+        float g = S->c.tracking / 100, jx = .012f * float(std::sin(now * 1.7) * std::sin(now * .63)), jy = .009f * float(std::sin(now * 1.31 + 2));
         float gy = std::tanh(tx * .85f) * .50f + jx, gp = std::tanh(ty) * .30f + jy, k = (idle ? 190 : 120) * g * g + 4, c = 2 * std::sqrt(k) * .86f, h = dt / 2;
         for (int i = 0; i < 2; i++) { vy += (k * (gy - yaw) - c * vy) * h; yaw += vy * h; vp += (k * (gp - pitch) - c * vp) * h; pitch += vp * h; }
         float dist = std::hypot(mx, my * 1.5f), near_ = idle ? .5f : std::clamp((dist - .35f) / 1.9f, 0.f, 1.f);
-        bool hov = !idle && S->on("squint") && std::fabs(mx) < .95f && std::fabs(my) < .42f;
+        bool hov = !idle && S->c.squint && std::fabs(mx) < .95f && std::fabs(my) < .42f;
         pupil = ease(pupil, .25f + .19f * near_ + .012f * float(std::sin(now * .9)), 5, dt); slit = ease(slit, hov ? 1 : 0, 8, dt);
-        std::string sp = S->key(form) + "_speed"; ph += dt * (hov ? 2.4f : 1) * (S->has(sp) ? S->f(sp) : 100) / 100;
+        ph += dt * (hov ? 2.4f : 1) * S->c.form_speed[form] / 100;
         if (style != want(form) && blinkT < 0) blink();
-        light = ease(light, lastMove > -50 && now - lastMove < 4 ? 1 : 0, 3, dt); lift = ease(lift, pitch * .22f, 9, dt);
+        bool lit = lastMove > -50 && now - lastMove < 4;
+        light = ease(light, lit ? 1.f : 0.f, lit ? 10.f : 2.6f, dt);
+        smx = ease(smx, mx, 18.f, dt); smy = ease(smy, my, 18.f, dt);
+        lift = ease(lift, pitch * .22f, 9, dt);
         if (now > nextBlink) { blink(); nextBlink = now + (rnd() < .18f ? .4f : 2.6f + rnd() * 5); }
         float lid = 1;
         if (blinkT >= 0) {
@@ -145,7 +150,7 @@ struct Eye {
             if (blinkT > cl + hold + op) blinkT = -1;
         }
         openBase = ease(openBase, (hov ? .66f : 1) - (idle ? .05f : 0) + pitch * .12f, 8, dt); open = openBase * lid;
-        if (storm > 0) { storm = std::max(0.f, storm - dt / 1.5f); if (now > stormSwap && storm > .25f && S->i("form") == 0) { int n = form; do n = (n + 1) % 5; while (n != form && !S->on(S->key(n) + "_on")); form = n; style = want(form); stormSwap = now + .34f; } }
+        if (storm > 0) { storm = std::max(0.f, storm - dt / 1.5f); if (now > stormSwap && storm > .25f && S->c.form == 0) { int n = form; do n = (n + 1) % 5; while (n != form && !S->c.form_on[n]); form = n; style = want(form); stormSwap = now + .34f; } }
         for (auto& s : shocks) if (now - s.at > 3) s.on = 0;
         if (!trailInit) { prevMx = mx; prevMy = my; trailInit = true; }
         float mv = std::hypot(mx - prevMx, my - prevMy); prevMx = mx; prevMy = my;
@@ -181,16 +186,7 @@ struct Eye {
         worlds(dt, idle, mv);
         auto& t = S->col[theme()]; for (int i = 0; i < 9; i++) col[i] = ease(col[i], t[i], 7, dt);
     }
-    std::array<float, 4> controls() const {
-        auto& s = *S;
-        switch (form) {
-            case 0: return {s.f("iris_detail") / 100, s.f("iris_tone") / 100, s.f("iris_size") / 100, 0};
-            case 1: return {s.f("dial_width") / 100, s.i("dial_sec") == 2 ? 0.f : 1.f, s.f("dial_glow") / 100, 0};
-            case 2: return {s.f("chip_detail") / 100, 0, s.f("chip_core") / 100, 0};
-            case 3: return {std::round(s.f("gal_arms")), 7 * s.f("gal_twist") / 100, 1 + s.f("gal_tilt") / 50, 0};
-            default: return {s.f("hole_angle") * 3.14159265f / 180, s.f("hole_size") / 100, 0, 0};
-        }
-    }
+    std::array<float, 4> controls() const { return S->c.ctrl[form]; }
 };
 
 struct SpanBox { int left = 0, top = 0, right = 0, bottom = 0; };

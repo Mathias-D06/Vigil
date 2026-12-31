@@ -269,16 +269,38 @@ vec2 E2;                // half the screen
 vec2 toW(vec2 p){return (p-vec2(0,uPosY))/uWorld.x;}
 vec3 K(vec3 own,vec3 th){return mix(th,own,uOwn);}                       // the scene's own colour, or one from the theme
 float ln(float d,float w){return rstep(w+cq*.85,w*.45,d);}               // a line, never thinner than a character
-float bolt(vec2 p,vec2 a,vec2 b,float seed,float w){
-  vec2 d=b-a; float len=length(d); if(len<.01)return 0.;
-  vec2 t=d/len, n=vec2(-t.y,t.x), q0=a; float m=9.;
-  for(int i=1;i<=9;i++){
-    float f=float(i)/9.;
-    float j=i==9?0.:(h1(seed*13.7+float(i)*7.3)-.5)*.26*len*sin(f*PI);
-    vec2 q1=mix(a,b,f)+n*j;
-    m=min(m,seg(p,q0,q1)); q0=q1;
+vec2 jag(float x,float s){float i=floor(x),a=h1(i*1.7+s),b=h1((i+1.)*1.7+s);return vec2(mix(a,b,x-i)-.5,b-a);} // a crooked line of straight pieces, and its slope
+vec2 stray(float t,float L,float s){                                     // how far a channel strays from its straight path: big bends with ever smaller ones on them
+  return min(1.,min(t,L-t)*9.)*min(1.,L*3.5)*(jag(t*2.6,s)*vec2(.20,.52)+jag(t*6.1,s+17.)*vec2(.085,.52)+jag(t*14.,s+31.)*vec2(.038,.53)+jag(t*31.,s+47.)*vec2(.016,.50));}
+float chan(vec2 p,vec2 a,vec2 d,float L,float s,float w,float reach){    // one channel from a along d, thinner and weaker towards its end if it is a branch
+  vec2 q=p-a; float t=dot(q,d), x=d.x*q.y-d.y*q.x; if(t<0.||t>L*reach||abs(x)>.24)return 0.;
+  vec2 o_=stray(t,L,s); float e=abs(x-o_.x)/sqrt(1.+o_.y*o_.y), k=w>.006?1.:1.-t/L;
+  return (rstep(w*k+cq*.75,w*k*.3,e)+.20*exp(-e*26.))*(.25+.75*k)*smoothstep(0.,.03,min(t,L-t)+.012);
+}
+float bolt(vec2 p,vec2 a,vec2 b,float seed,float w,float reach){         // a main channel that forks on its way down
+  vec2 d=b-a; float L=length(d); if(L<.01)return 0.; d/=L; vec2 n=vec2(-d.y,d.x); if(abs(dot(p-a,n))>.40+L*.65)return 0.;
+  float c=chan(p,a,d,L,seed,w,reach);
+  for(int i=0;i<6;i++){
+    float f=float(i), h=h1(seed*3.1+f*5.7), g=h1(seed*1.3+f*9.1+2.), t=(.10+.13*f+.10*h)*L; if(t>L*reach)break;
+    vec2 a1=a+d*t+n*stray(t,L,seed).x, d1=rot((g<.5?-1.:1.)*(.38+.55*h))*d; float s1=seed+f*7.+3., L1=L*(.14+.30*g*h+.08*h)*(1.15-.10*f), t1=L1*(.30+.35*g);
+    c=max(c,chan(p,a1,d1,L1,s1,.0045,1.)*.72);
+    c=max(c,chan(p,a1+d1*t1+vec2(-d1.y,d1.x)*stray(t1,L1,s1).x,rot(g<.5?.62:-.62)*d1,L1*.5,s1+5.,.003,1.)*.45);
   }
-  return rstep(w*3.2,0.,m)*.55+rstep(w,0.,m);
+  return c;
+}
+float strike(float t){return t<0.?0.:t<.05?.45:exp(-(t-.05)*8.)+(t>.17?.65*exp(-(t-.17)*6.):0.);} // the channel feels its way down, flashes, and flashes once more through the same path
+float knobs(vec2 p,int m){                                              // small round heads that melt into each other. They repeat after m columns
+  vec2 g=floor(p),f=p-g; float d=0.;
+  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 c=vec2(x,y),k=vec2((int(g.x)+x+m*4)%m,g.y+c.y);float h=h2(k+3.);vec2 e=c+.2+.6*vec2(h,h2(k+37.))-f;d+=exp(-dot(e,e)*(4.6-2.2*h));}
+  return min(1.,d*.72);
+}
+vec2 bank(vec2 p,int m,float seed){                                      // a bank of cloud, made of soft balls that hang down: how deep it is here, and how much it faces the light
+  float g=floor(p.x), z=0., l=0., n=1e-4, kn=knobs(p*vec2(3.,2.6)+seed,m*3)-.5;
+  for(int k=-1;k<=1;k++){
+    float id=float((int(g)+k+m*4)%m)+seed, h=h1(id*1.37+.3), r=.64+.42*h1(id*2.11+5.); vec2 d=p-vec2(g+float(k)+.25+.5*h,.55*h1(id*3.7+9.)); if(d.y<0.)d.y*=.55;
+    float a=r*r*(1.+.55*kn)-dot(d,d); if(a<=0.)continue; float w=a*a; z+=a; n+=w; l+=w*dot(vec3(d,sqrt(a))/r,vec3(-.42,.80,.43));
+  }
+  return vec2(z,l/n+kn*.62);
 }
 float burst(vec2 d,float age,float seed,float grav){ // drops thrown out of a splash
   if(age>1.3||length(d)>1.1)return 0.; float s=0.;
@@ -286,14 +308,13 @@ float burst(vec2 d,float age,float seed,float grav){ // drops thrown out of a sp
     vec2 q=vec2(cos(a),sin(a)*.8+.35)*v*age-vec2(0,grav*age*age); s+=rstep(cq*1.5,cq*.4,length(d-q));}
   return min(1.,s)*(1.-age/1.3);
 }
-float dendrite(vec2 d,float age,float seed){ // sparks that branch like nerves: the plane is folded, so each fold adds a fork
-  float r=length(d), life=2.8; if(age>life||r>.95)return 0.;
+float dendrite(vec2 d,float age,float seed){ // small sparks that branch like nerves: the plane is folded, so each fold adds a fork
+  const float Z=3.; d*=Z; float px=cq*Z, r=length(d), life=.9; if(age>life||r>.95)return 0.;
   float a=at2(d.y,d.x)/TAU*6.+seed, id=floor(a), k=h1(mod(id,6.)*5.3+seed*17.), th=(fract(a)-.5-.35*(k-.5))*TAU/6.;
-  float x=r*cos(th), y=r*sin(th), len=(.45+.45*k)*min(1.,age*4.5), w=.011;
+  float x=r*cos(th), y=r*sin(th), len=(.45+.45*k)*min(1.,age*9.), w=.011;
   y+=.030*sin(x*17.+k*20.)*smoothstep(0.,.2,x)+.014*sin(x*43.+k*50.);
-  for(int i=0;i<3;i++){float at=.10+.14*float(i)+.10*h1(k*9.+float(i)),sl=.62-.12*float(i);
-    if(x>at){y=abs(y)-min(x-at,.20)*sl*.62; w*=.74;} y+=.010*sin(x*60.+float(i)*2.+k*9.);}
-  return rstep(w+cq*.9,w*.3,abs(y))*rstep(len,len*.75,x)*rstep(life,life*.45,age)+rstep(.06,0.,r)*rstep(1.2,0.,age);
+  float at=.16+.12*h1(k*9.); if(x>at)y=abs(y)-min(x-at,.24)*.42;
+  return (rstep(w+px*.7,w*.3,abs(y))*rstep(len,len*.6,x)*.8+rstep(.05+px*.5,0.,r)*rstep(.3,0.,age))*rstep(life,life*.3,age);
 }
 
 vec3 codeBg(vec2 q,vec2 m,vec2 g){
@@ -336,17 +357,22 @@ vec3 drawWeb(vec2 q,vec2 m){
 vec3 drawSea(vec2 q,vec2 m,vec2 g){
   float T=uWt, y0=-.34*E2.y, lx=.50*E2.x; vec3 c=vec3(0);
   vec3 blue=K(vec3(.14,.30,1.),uA), ice=K(vec3(.62,.88,1.),uB), gold=K(vec3(1.,.78,.34),mix(uB,uW,.4)), red=K(vec3(1.,.13,.22),uA), wht=K(vec3(.93,.95,1.),uW);
-  float k=floor(T/5.), t=T-k*5.-2.*h1(k+9.), fl=step(.40,h1(k+3.))*step(0.,t)*exp(-t*4.5)*(.7+.3*sin(t*70.)), bx=(h1(k+5.)*1.5-.98)*E2.x; // lightning of its own accord
-  float hit=0., hx=0.; for(int i=0;i<4;i++){vec4 s=uShock[i];if(s.w<.5)continue;float e=exp(-s.z*4.);if(e>hit){hit=e;hx=toW(s.xy).x;}}
-  float gl=h2(g+floor(uT*3.)), cy=smoothstep(.40*E2.y,.86*E2.y,q.y);
-  if(cy>0.){                                                             // storm clouds, made of loose dots
-    float n=n3(vec3(q.x*1.9+T*.04,q.y*4.2,T*.05),ivec3(144,4096,180))*.62+n3(vec3(q.x*5.2-T*.05,q.y*8.,T*.10),ivec3(180,4096,360))*.38;
-    float cl=smoothstep(.62-.34*cy,.86-.34*cy,n), f=fl*exp(-abs(q.x-bx)*1.6)+hit*exp(-abs(q.x-hx)*1.6);
-    c+=mix(blue,ice,min(1.,cl*cl*.45+f))*cl*(.26+.74*gl)*(.62+1.7*f);
+  float k=floor(T/5.), t=T-k*5.-2.*h1(k+9.), fl=step(.40,h1(k+3.))*strike(t), bx=(h1(k+5.)*1.5-.98)*E2.x; // lightning of its own accord
+  float hit=0., hx=0.; for(int i=0;i<4;i++){vec4 s=uShock[i];if(s.w<.5)continue;float e=min(1.,strike(s.z));if(e>hit){hit=e;hx=toW(s.xy).x;}}
+  float gl=h2(g+floor(uT*3.));
+  if(q.y>.22*E2.y){                                                      // storm clouds: banks of round heads, lit from above, dark underneath, and from inside by lightning
+    float S=.27*sqrt(E2.y), f=fl*exp(-abs(q.x-bx)*2.4)+hit*exp(-abs(q.x-hx)*2.4); vec2 rag=vec2(n3(vec3(q*6.,T*.1),ivec3(4096,4096,360)),n3(vec3(q*6.,T*.1+50.),ivec3(4096,4096,360)))-.5; float wisp=n3(vec3(q*vec2(13.,17.),T*.2),ivec3(4096,4096,720))*.65+n3(vec3(q*vec2(29.,37.),T*.3),ivec3(4096,4096,1080))*.35-.5;
+    for(int i=0;i<4;i++){
+      float fi=float(i), sz=S*(1.12-.13*fi); int m=90+36*i;
+      vec2 p=vec2(q.x/sz*.74+T*float(m)/3600.+fi*3.3,(q.y-E2.y*(.93-.145*fi)-.10*(n3(vec3(q.x*1.1,fi*5.,T*.02),ivec3(4096,4096,72))-.5))/sz)+rag*.40;
+      vec2 b=bank(p,m,fi*211.); if(b.x<=0.)continue;
+      float k=smoothstep(.02,.40,b.x+wisp*.34), t=smoothstep(.0,1.20,b.y+wisp*.30);
+      c=mix(c,mix(blue,ice,clamp(.12+t*.75+f*.5,0.,1.))*(.020+(.12+.065*fi)*t*t*(1.+t)+f*(.05+.75*t))*(.84+.16*gl),k);
+    }
   }
   float rx=q.x*30.+q.y*5., ri=floor(rx), rk=h1(ri*1.7+.3), ry=1.-fract(q.y*.8+T*floor(3400.+900.*rk)/3600.+rk*7.); // rain
   c+=blue*step(.80,rk)*pow(ry,12.)*.55*step(y0,q.y);
-  if(fl>.03)c+=mix(blue,wht,.75)*bolt(q,vec2(bx,.80*E2.y),vec2(bx+(h1(k+7.)-.5)*.5,y0),k,.009)*fl*1.5;
+  if(fl>.03)c+=mix(blue,wht,.75)*bolt(q,vec2(bx,.80*E2.y),vec2(bx+(h1(k+7.)-.5)*.5,y0),k,.007,t<.05?t*20.:1.)*min(1.,fl)*1.4;
   for(int i=0;i<8;i++){                                                  // the sea, far to near
     float fi=float(i), z=fi/7.;
     if(i==2){                                                            // the rock and the lighthouse stand between two waves
@@ -368,17 +394,19 @@ vec3 drawSea(vec2 q,vec2 m,vec2 g){
     float y=base+am*(sin(q.x*fr+T*hr(sp)+fi*2.1)+.45*sin(q.x*fr*2.3-T*hr(sp*1.4)+fi*4.3));
     float mx=q.x-m.x; y+=.09*exp(-mx*mx*9.)*exp(-sqr((m.y-base)*3.))*uAct;     // it swells under the cursor
     for(int j=0;j<4;j++){vec4 s=uShock[j];if(s.w<.5)continue;vec2 e=toW(s.xy);float dx=abs(q.x-e.x);y+=.055*sin(dx*22.-s.z*11.)*exp(-dx*2.4-s.z*1.8);}
-    float dy=q.y-y, under=step(dy,0.), n=n3(vec3(q.x*mix(10.,4.,z)+T*sign(sp)*.30,fi*3.7,T*.25),ivec3(1080,4096,900));
+    float dy=q.y-y, under=step(dy,0.), lw=mix(.003,.010,z);
+    if(dy>lw+cq*.85)continue;
+    float n=n3(vec3(q.x*mix(10.,4.,z)+T*sign(sp)*.30,fi*3.7,T*.25),ivec3(1080,4096,900));
     c*=1.-.90*under;
     float foam=smoothstep(.46,.72,n), dash=smoothstep(.56,.70,n3(vec3(q.x*mix(13.,5.,z)-T*sign(sp)*.20,dy*mix(60.,24.,z),fi*5.),ivec3(720,4096,4096)));
     c+=under*(blue*(.05+.13*exp(dy*9.))+mix(blue,ice,foam)*dash*.42*exp(dy*5.));
-    c+=mix(blue*1.1,ice,foam)*ln(abs(dy),mix(.003,.010,z))*(.42+.75*foam);
+    c+=mix(blue*1.1,ice,foam)*ln(abs(dy),lw)*(.42+.75*foam);
   }
   vec2 L=vec2(lx,y0+1.10), v=vec2(cos(PI+.16+.36*sin(T*hr(.35))),0.); v.y=-sqrt(max(0.,1.-v.x*v.x))*sign(sin(T*hr(.35))+.44); // the beam sweeps, or follows the cursor
   vec2 tm=m-L; v=normalize(mix(v,tm/max(length(tm),.05),uAct*.98)+vec2(1e-4)); vec2 d=q-L; float al=dot(d,v), pe=abs(d.x*v.y-d.y*v.x), dust=h2(g*1.3+floor(uT*7.));
   float beam=rstep(.030+al*.125,.012+al*.05,pe)*step(.05,al)*exp(-al*.62);
   c+=gold*beam*(.16+.95*step(.52,dust)*dust)+gold*exp(-length(d)*9.)*.75;
-  for(int i=0;i<4;i++){vec4 s=uShock[i];if(s.w<.5)continue;vec2 e=q-toW(s.xy);c+=ice*burst(e,s.z,float(i)*7.+3.,.55)+wht*exp(-length(e)*7.-s.z*5.);}
+  for(int i=0;i<4;i++){vec4 s=uShock[i];if(s.w<.5)continue;vec2 e=toW(s.xy);e.y=min(e.y,y0-.02);e=q-e;c+=ice*burst(e,s.z,float(i)*7.+3.,.55)+wht*exp(-length(e*vec2(1.,1.8))*8.-s.z*6.);} // where it meets the water
   return c;
 }
 vec3 drawFalls(vec2 q,vec2 m,vec2 g){
@@ -391,10 +419,28 @@ vec3 drawFalls(vec2 q,vec2 m,vec2 g){
     c+=leaf*step(.66,n3(vec3(q*vec2(16.,12.),2.)))*exp(-max(0.,o)*9.)*step(q.y,top-.1)*(.35+.65*gl);
   }
   float lip=top+.030*n3(vec3(q.x*6.,4.,2.))-.015; c+=stone*step(lip,q.y)*(.07+.50*step(.88,gl))*exp(-(q.y-lip)*5.); if(ax>hw)c+=mix(stone,leaf,.45)*ln(abs(q.y-lip),.008)*(.5+.5*gl);
-  float R=0., hole=1., rim=0.; vec2 w=q;                                 // the water opens around whatever the cursor points at
-  float inF=rstep(hw+.12,hw-.05,abs(m.x))*step(m.y,top+.1)*step(bot-.05,m.y); R=.155*uAct*inF;
-  if(R>.01){vec2 d=vec2(q.x-m.x,max(0.,q.y-m.y));float l=length(d);if(l<1.2)w.x=m.x+d.x*sqrt(max(0.,l*l-R*R))/max(l,1e-3);hole*=smoothstep(R*.93,R*1.03,l);rim=exp(-sqr((l-R*1.08)*26.));}
-  for(int i=0;i<8;i++){vec4 s=uTrail[i];if(s.w<.05)continue;float r=.13*max(0.,1.-s.z/.65)*inF;if(r<.02)continue;vec2 e=toW(s.xy),d=vec2(q.x-e.x,max(0.,q.y-e.y));float l=length(d);hole*=smoothstep(r*.8,r*1.05,l);rim=max(rim,exp(-sqr((l-r*1.1)*24.))*.6);}
+  float R=0., hole=1., rim=0., gap=9., lead=0.; vec2 w=q;                // the water breaks around whatever the cursor points at, and tumbles back together below it
+  float inF=rstep(hw+.12,hw-.05,abs(m.x))*step(m.y,top+.1)*step(bot-.05,m.y); R=.135*uAct*inF;
+  bool anyT=R>.015;
+  if(!anyT&&ax<hw+.1&&uTrail[0].w>0.)for(int i=0;i<8;i++){vec4 s=uTrail[i];if(s.w>.01&&s.z<.65){vec2 tp=toW(s.xy);if(abs(tp.x)<hw+.12&&tp.y<=top+.1&&tp.y>=bot-.05){anyT=true;break;}}}
+  if(ax<hw+.1&&anyT){
+    float tu=n3(vec3(q.x*6.,q.y*3.+T*3.5,T*.7),ivec3(4096,12600,2520))-.5+.55*(n3(vec3(q.x*17.,q.y*7.+T*8.,5.),ivec3(4096,28800,4096))-.5); // turbulence, falling with the water
+    for(int i=0;i<9;i++){                                                // the cursor, then where it has been: those gaps fall away and close
+      vec4 s=i==0?vec4(0):uTrail[max(i-1,0)]; vec2 tp=i==0?m:toW(s.xy);
+      float inT=i==0?1.:rstep(hw+.12,hw-.05,abs(tp.x))*step(tp.y,top+.1)*step(bot-.05,tp.y);
+      float r=i==0?R:.115*s.w*sqrt(max(0.,1.-s.z/.65))*inT; if(r<.015)continue;
+      vec2 d=q-(i==0?m:tp-vec2(0,s.z*(.5+1.6*s.z))); float dn=max(0.,-d.y), hf=r*(1.-.85*smoothstep(.05,.40+3.2*r,dn));
+      float e=(d.y>0.?length(d*vec2(1.,1.25))-r:abs(d.x+tu*.10*min(1.,dn*3.))-hf)+tu*(.11+.20*min(dn,.6)); if(e<gap){gap=e;lead=exp(-dn*3.5);}
+      if(i==0){float l=d.y>0.?length(d):abs(d.x), h=d.y>0.?r:hf; w.x=m.x+d.x*sqrt(max(0.,l*l-h*h*.9))/max(l,1e-3);}
+    }
+    if(gap<.5){
+      w.x+=tu*.07*exp(-max(gap,0.)*7.);
+      float thr=smoothstep(.60,.80,n3(vec3(q.x*24.,q.y*1.7+T*2.5,9.),ivec3(4096,9000,4096)))*(1.-lead), row=floor(q.y*24.+T*26.), dr=h2(vec2(floor(q.x*52.),mod(row,480.)));
+      hole=max(smoothstep(-.025,.03,gap),thr*.55);                        // some threads of water fall straight through
+      rim=exp(-sqr((gap-.015-.02*tu)*mix(18.,38.,lead)))*(.08+.80*lead+.6*tu)*smoothstep(.22,.62,n3(vec3(q.x*15.,q.y*9.+T*7.,T*2.),ivec3(4096,25200,7200)))*1.25+step(.93,dr)*rstep(.10,.0,abs(gap+.02))*.85; // broken foam and loose drops
+      rim=max(rim,0.);
+    }
+  }
   float in_=rstep(hw+.004,hw-.012,ax+wob)*step(bot,q.y)*step(q.y,top+.03);
   if(in_>0.){
     float f=0., hi=0.;
@@ -493,7 +539,7 @@ vec3 drawDesert(vec2 q,vec2 m,vec2 g){
     }
   }
   for(int i=0;i<5;i++){                                                  // the dunes, far to near
-    float fi=float(i), z=fi/4., y=dune(q.x,i,z,s,h), dy=q.y-y, blow=n3(vec3(q.x*6.-T*2.,dy*46.,fi*7.),ivec3(7200,4096,4096));
+    float fi=float(i), z=fi/4., y=dune(q.x,i,z,s,h), dy=q.y-y;
     if(i==3)for(int j=0;j<3;j++){                                        // cactuses between two rows
       float cx=(j==0?.80:j==1?.34:-.86)*E2.x, sz=j==0?1.:j==1?.62:.74, a,b; vec2 v=(q-vec2(cx,dune(cx,2,.5,a,b)-.05))/sz; if(abs(v.x)>.2||v.y>.7||v.y<-.1)continue;
       float d=min(seg(v,vec2(0),vec2(0,.50))-.036,min(min(seg(v,vec2(0,.20),vec2(.115,.22)),seg(v,vec2(.115,.22),vec2(.115,.37)))-.024,min(seg(v,vec2(0,.13),vec2(-.10,.15)),seg(v,vec2(-.10,.15),vec2(-.10,.27)))-.022)), k=cq/sz;
@@ -507,7 +553,7 @@ vec3 drawDesert(vec2 q,vec2 m,vec2 g){
       c=sand*(.05+lit*(.20+.62*rp*rp)+(1.-lit)*.10*rp)*(.35+.65*exp(dy*mix(5.,2.4,z)))*(.72+.28*gl)*mix(.62,1.,z);
       c+=pale*(rp*rp*rp*(.55*cu+.22*max(0.,wv))+.10*lit*rp*rp);
       c+=mix(sand,pale,.55*lit)*ln(abs(dy),mix(.003,.006,z))*(.28+.72*h);
-    }else if(dy<.16)c+=mix(sand,pale,.35)*smoothstep(.52,.80,blow)*exp(-dy*17.)*h*h*step(.30,s)*(.45+.55*gl)*.75; // sand blowing off the crests
+    }else if(dy<.16){float blow=n3(vec3(q.x*6.-T*2.,dy*46.,fi*7.),ivec3(7200,4096,4096));c+=mix(sand,pale,.35)*smoothstep(.52,.80,blow)*exp(-dy*17.)*h*h*step(.30,s)*(.45+.55*gl)*.75;} // sand blowing off the crests
   }
   for(int i=0;i<4;i++){vec4 k=uShock[i];if(k.w<.5)continue;vec2 e=toW(k.xy);c+=mix(sand,pale,.5)*burst(q-e,k.z,float(i)*7.+3.,.8);}
   return c;
@@ -627,17 +673,21 @@ void main(){
     vec3 q=n; q.yz=rot(uGaze.y)*q.yz; q.xz=rot(uGaze.x)*q.xz;
     float ir=.36; vec2 u=q.xy/ir; float r=length(u);
     float shade=(.45+.55*max(0.,dot(n,normalize(mix(vec3(-.35,.45,.9),vec3((uMouse-p)*1.3,.62),uLight*.85)))));
-    // white of the eye with fine vessels toward the corners
-    float v1=abs(n3(q*vec3(7.,17.,7.)+n3(q*9.)*2.2)-.5), v2=abs(n3(q*vec3(13.,29.,9.)+7.)-.5);
-    float ves=(rstep(.060,.015,v1)*.85+rstep(.05,.0,v2)*.4)*smoothstep(.22,.8,abs(x));
-    float rr=length(p-vec2(sin(uGaze.x),sin(uGaze.y))*.9);
-    vec3 sc=uW*shade*mix(.30,.60,rstep(1.25,.35,rr))*(.80+.40*n3(q*vec3(5.,11.,5.)+30.));
-    sc=mix(sc,uA*.62,ves);
-    sc=mix(sc,uA*.5+uW*.12,smoothstep(.86,1.,abs(x))*.7);
-    c=sc;
+    c=vec3(0);
     vec3 V=vec3(0,0,1), Ld=normalize(mix(vec3(-.42,.52,.74),vec3((uMouse-p)*1.1,.70),uLight*.75)), Ll=Ld;
     V.yz=rot(uGaze.y)*V.yz; V.xz=rot(uGaze.x)*V.xz; Ll.yz=rot(uGaze.y)*Ll.yz; Ll.xz=rot(uGaze.x)*Ll.xz;
-    if(q.z>0.&&r<1.10){
+    bool inIris=q.z>0.&&r<1.10;
+    if(!inIris||r>.985){
+      // white of the eye with fine vessels toward the corners
+      float v1=abs(n3(q*vec3(7.,17.,7.)+n3(q*9.)*2.2)-.5), v2=abs(n3(q*vec3(13.,29.,9.)+7.)-.5);
+      float ves=(rstep(.060,.015,v1)*.85+rstep(.05,.0,v2)*.4)*smoothstep(.22,.8,abs(x));
+      float rr=length(p-vec2(sin(uGaze.x),sin(uGaze.y))*.9);
+      vec3 sc=uW*shade*mix(.30,.60,rstep(1.25,.35,rr))*(.80+.40*n3(q*vec3(5.,11.,5.)+30.));
+      sc=mix(sc,uA*.62,ves);
+      sc=mix(sc,uA*.5+uW*.12,smoothstep(.86,1.,abs(x))*.7);
+      c=sc;
+    }
+    if(inIris){
       vec3 N=normalize(vec3(q.xy*(1.+1.15*rstep(1.1,.5,r)),q.z));                          // the cornea bulges
       vec3 T=refract(-V,N,1./1.34); vec2 v=(q.xy+T.xy*(.085*rstep(1.04,.80,r)/max(.2,-T.z)))/ir*1.02;
       float rr2=length(v), a=at2(v.y,v.x); vec2 par=uGaze*vec2(-1.,-1.)*.9; vec3 i;
@@ -690,6 +740,7 @@ void main(){
     }
     if(in_>.5&&dl>0.) c+=uA*(.34*rstep(cw*1.4,0.,dl)+.14*exp(-sqr((dl-.075)*26.))*(1.-x*x));
     // star dust shed from the lower lid
+    if(uDust>0.&&abs(p.x)<.86+cw*1.1&&p.y<.15+max(0.,uLift)*.45)
     for(int i=0;i<14;i++){
       float f=float(i); if(f>=uDust*14.)break;
       float per=floor(360.+468.*h1(f+1.)), cyc=uT*per/3600.+h1(f+20.), n=float(int(cyc)%int(per)), ph=fract(cyc); // a whole number of falls an hour, so nothing jumps when the clock goes back one
@@ -724,18 +775,16 @@ void main(){
     vec2 g=floor(gl_FragCoord.xy/uSub); float d=length(p-uMouse), k=exp(-d*d*9.);
     c+=uLight*k*(uA*.16*(.35+.65*h2(g+floor(uT*3.)))+c*.45);
   }else if(CFX==1){ // lightning strikes on click + subtle micro-arc
-    float d=length(p-uMouse);
+    float d=length(p-uMouse); vec2 q=toW(p); bool sea=BG==3&&!EYE;
     if(uLight>0.)c+=uLight*exp(-d*d*10.)*(uA*.10+c*.28);
-    if(uLight>.15){
+    if(uLight>.15&&!sea){
       float tk=floor(uT*14.); vec2 ea=vec2(cos(tk*2.3),sin(tk*1.7))*.18;
-      c+=mix(uA,uB,.85)*bolt(p,uMouse+ea,uMouse-ea*.8,tk,.010)*uLight*.65;
+      vec2 e=ea*1.8/uWorld.x; float L=length(e); c+=mix(uA,uB,.85)*chan(q,toW(uMouse+ea),-e/L,L,mod(tk,97.),.0061,1.)*uLight*.65;
     }
-    for(int i=0;i<4;i++){ vec4 s=uShock[i]; if(s.w<.5||s.z>.45)continue;
-      float f=max(0.,1.-s.z/.45); float sd=length(s.xy);
-      vec2 anc=!EYE?vec2(s.x+(h1(float(i)+floor(s.x*50.))-.5)*.5,uPosY+E2.y*uWorld.x):sd>.25?s.xy/sd*.68*vec2(1.,.7):vec2(0.,0.); // from the sky, or from the eye
-      float tk=floor(uT*18.)+float(i)*17.;
-      c+=mix(uA,uB,f)*bolt(p,anc,s.xy,tk,.014)*f*1.45;
-      c+=uB*bolt(p,mix(anc,s.xy,.5),s.xy+vec2(sin(tk)*.25,cos(tk*1.3)*.22),tk+31.,.009)*f*.9;
+    for(int i=0;i<4;i++){ vec4 s=uShock[i]; if(s.w<.5||s.z>.75)continue;
+      float sd=length(s.xy), k=mod(floor((uT-s.z)*8.)+floor(s.x*40.),97.); // each click has a path of its own, and keeps it
+      vec2 b=toW(s.xy), a=!EYE?vec2(b.x+(h1(k)-.5)*.5,E2.y*.95):toW(sd>.25?s.xy/sd*.68*vec2(1.,.7):vec2(0.)); if(sea)b.y=min(b.y,-.34*E2.y); // from the sky down to the water, or from the eye
+      c+=mix(uA,vec3(1),.72)*bolt(q,a,b,k,.009,s.z<.05?s.z*20.:1.)*min(1.,strike(s.z))*rstep(.75,.45,s.z)*1.4;
     }
   }else if(CFX==2){ // gravity halo + 4-point star flare on click
     if(uLight>0.){
@@ -757,7 +806,7 @@ void main(){
       float ray=rstep(.012,0.,min(abs(p.x-pt.x),abs(p.y-pt.y)))*rstep(.065,0.,d);
       c+=mix(uA,uB,.7)*(puff+ray*.65)*pt.z;
     }
-  }else if(CFX==4){ // parting fluid slipstream rim + wake droplets
+  }else if(CFX==4&&BG!=4){ // parting fluid slipstream rim + wake droplets
     c+=mix(uA,uB,.65)*wakeRim*.55;
     for(int i=0;i<8;i++){ vec4 tr=uTrail[i]; if(tr.w<.05)continue;
       float f=max(0.,1.-tr.z/.65);

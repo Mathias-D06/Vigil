@@ -4,6 +4,7 @@
 | Layer | What it covers | How to run |
 |---|---|---|
 | Behaviour | Days of running, switched-off eyes, odd settings | `tests/eye_test.cpp` (command at the top of the file) |
+| Displays and presets | A look for each display, presets, reset and undo, with nothing drawn | `python3 tests/displays_test.py` |
 | Interface | Every page of the settings window with a stand-in for the wallpaper | `python3 tests/ui_test.py` |
 | Real app, Wine | Drawing, clicks, frame limits, live settings | `tests/live.sh`, `tests/run.sh` |
 | Faults, Wine | Driver reset, damaged settings file, nonsense values | `tests/faults.sh` |
@@ -29,7 +30,10 @@ The settings window is titled **Vigil**. Open it by running `Vigil.exe --test-mo
 10. Under Mix your own, press Lighthouse, Lightning and Scorpion. Expect each to show within a second, all three to be saved, the name to change to "Your mix", and no world to stay outlined.
 11. Turn on Show the eye. Expect the world to keep moving, "Getting the picture ready…" in the corner, and the eye over the world when that goes away (up to ten seconds, the first time only). Turn it off, go to the Eye page and expect "The eye is away", then press Dial in the dock and expect the eye back as a clock.
 12. On Desktop, turn on Span across displays, then press Undo. Expect the switch to go back off.
-13. Close the window. Expect the eye to keep running and the browser processes to disappear.
+13. Start with `--windowed=560x340 --screens=2`, then run `Vigil.exe --test-mode` again for the settings window. Press Storm Beacon, then display 2, then Parting Falls. Expect a different world in each test window and a dot beside the 2.
+14. Press Save all displays, press Reset, then the saved preset. Expect both windows to go to the original eye, then both worlds to come back.
+15. Pick display 2 and press Reset, then Undo. Expect only the second window to change and change back. Press Follow all and expect it to match the first.
+16. Close the window. Expect the eye to keep running and the browser processes to disappear.
 
 ## Never press
 - Start with Windows (outside test mode it changes a startup entry)
@@ -37,6 +41,7 @@ The settings window is titled **Vigil**. Open it by running `Vigil.exe --test-mo
 - Quit Vigil, until the last step
 
 ## Foreground-only steps, for you
+- Two real displays: give each its own world, unplug one and plug it back in, and swap which is the main display. Each should keep its own look
 - Span across displays with two or more displays: the eye, and then a living world, should run across the join without a break
 - Clicking empty desktop and clicking an icon, to check only the first changes the eye
 - The tray icon and its menu

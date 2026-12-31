@@ -13,10 +13,12 @@ final class Eye {
     final float[][] shocks = new float[4][3];         // x, y, on
     final double[] shockTime = new double[4];
     private int shockAt;
-    double now, lastMove = -99; float mx, my, tiltX, tiltY;
+    double now, lastMove = -99; float mx, my, smx, smy, tiltX, tiltY, swipeOff; private boolean smInit; private float lastPageOff = -1;
     private float blink = -1, wx, wy; private double nextBlink = 3, nextWander, stormSwap;
     private final double[] clicks = {-9, -9, -9};
     private final Random rnd;
+    private final float[] ctrl = new float[4];
+    private final int[] busy = new int[2];
     final float[][] trail = new float[8][4], parts = new float[24][7], spine = new float[16][4]; // trail: x, y, age, on. parts: x, y, vx, vy, life, longest life, kind. spine: x, y, z, w
     private float prevMx, prevMy, emitT, trailAt, speed; /* speed of the finger, evened out as it is reported less often than the screen refreshes */ private boolean moved; private int initComp = -1;
     // living worlds, as in the main engine. Creatures and flowers live in world units: the middle is 0,0 and the shorter half of the screen is 1, so they use the whole screen whatever its shape
@@ -25,7 +27,7 @@ final class Eye {
     float hw = .8f, hh = 1.7f, py, wu = 1, ex = 1, ey = 1, turn, strike, curl = 1, nextPuff = 9; private float goalX, goalY, goalWait; double wc; // wu: a world unit in eye units; ex, ey: half the screen in world units; wc: the worlds' own clock
     private int cfx, comp, bg; private float wsize = 1, wspeed = 1; boolean eyeOn = true;
 
-    Eye(Settings s, long seed) { rnd = new Random(seed); S = s; form = Math.max(0, s.i("form") - 1); style = want(form); col = s.col[theme()].clone(); read();
+    Eye(Settings s, long seed) { rnd = new Random(seed); S = s; form = s.i("form") > 0 ? s.i("form") - 1 : s.eye; style = want(form); col = s.col[theme()].clone(); read();
         for (float[] t : trail) t[2] = 9;
         for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) heads[i][j] = (float) s.heads.optJSONArray(i).optDouble(j);
         for (int c = 0; c < 5; c++) {
@@ -39,26 +41,34 @@ final class Eye {
 
     void settings(Settings s) { settings(s, 0); }
     void settings(Settings s, int clear) {
-        Settings old = S; S = s;
+        Settings old = S; S = s; boolean wasEyeOn = eyeOn;
         for (int f = 0; f < 5; f++) {
-            String k = s.key(f) + "_style";
+            String k = s.styleKey[f];
             if ((clear & (1 << f)) != 0 || old.i(k) != s.i(k)) over[f] = null;
         }
-        if (s.i("form") > 0 && form != s.i("form") - 1) blinkTo(s.i("form") - 1);
+        if (s.i("form") > 0) { if (form != s.i("form") - 1) blinkTo(s.i("form") - 1); }
+        else if (old.eye != s.eye) blinkTo(s.eye);
         read(); room(py, hw, hh);
+        if (!wasEyeOn && eyeOn) wake();
     }
 
-    int want(int f) { return over[f] != null ? over[f] : Math.max(0, Math.min(3, S.i(S.key(f) + "_style"))); }
-    int theme() { int own = S.i(S.key(form) + "_color"); return Math.max(0, Math.min(6, own > 0 ? own - 1 : S.i("theme"))); }
+    int want(int f) { return over[f] != null ? over[f] : Math.max(0, Math.min(3, S.i(S.styleKey[f]))); }
+    int theme() { int own = S.i(S.colorKey[form]); return Math.max(0, Math.min(6, own > 0 ? own - 1 : S.i("theme"))); }
     void blink() { if (blink < 0) blink = 0; }
     void blinkTo(int f) { blink(); pending = f; }
-    void look(float x, float y) { mx = x; my = y; lastMove = now; }
+    void look(float x, float y) { mx = x; my = y; if (!smInit) { smx = x; smy = y; smInit = true; } lastMove = now; }
+    void touchDown(float x, float y) { mx = prevMx = x; my = prevMy = y; speed = 0; moved = true; if (!smInit) { smx = x; smy = y; smInit = true; } lastMove = now; }
+    void pageSwipe(float xOff) {
+        if (lastPageOff < 0) { lastPageOff = xOff; return; }
+        float d = xOff - lastPageOff; lastPageOff = xOff;
+        if (Math.abs(d) > .0005f) swipeOff = clamp(swipeOff + d * 2.2f, -1.2f, 1.2f);
+    }
     /** The screen came on: start closed and open up. */
-    void wake() { openBase = open = 0; nextBlink = now + 2.5f; nextWander = now + .8f; wx = wy = 0; }
+    void wake() { openBase = open = 0; swipeOff = 0; lastPageOff = -1; nextBlink = now + 2.5f; nextWander = now + .8f; wx = wy = 0; }
     boolean resting() { return now - lastMove > 12 && storm == 0; }
 
     void tap(float x, float y) {
-        look(x, y); shocks[shockAt] = new float[]{x, y, 1}; shockTime[shockAt] = now; shockAt = (shockAt + 1) % 4;
+        look(x, y); float[] s = shocks[shockAt]; s[0] = x; s[1] = y; s[2] = 1; shockTime[shockAt] = now; shockAt = (shockAt + 1) % 4;
         syncComp(); float qx = x / wu, qy = (y - py) / wu;
         if (comp == 1) { // the dragon breathes fire at the tap
             float[] h = spine[0]; float hx = h[0] + cos(h[2]) * .22f, hy = h[1] + sin(h[2]) * .22f; double a0 = Math.atan2(qy - hy, qx - hx);
@@ -76,7 +86,7 @@ final class Eye {
         if (mode == 1) { over[cur] = (want(cur) + 1) % 4; blink(); }
         else if (S.i("form") == 0 && mode != 3) {
             int n = cur;
-            for (int i = 1; i <= 5; i++) if (S.on(S.key((cur + i) % 5) + "_on")) { n = (cur + i) % 5; break; }
+            for (int i = 1; i <= 5; i++) if (S.on(S.onKey[(cur + i) % 5])) { n = (cur + i) % 5; break; }
             if (mode == 2) over[n] = rnd.nextInt(4);
             blinkTo(n);
         } else blink();
@@ -88,7 +98,7 @@ final class Eye {
     private static float wrap(double a) { return (float) (a - 2 * Math.PI * Math.rint(a / (2 * Math.PI))); }
     private void spawn(float x, float y, float vx, float vy, float life, int kind) {
         int pick = -1; for (int i = 0; i < 24 && pick < 0; i++) if (parts[i][4] <= 0) pick = i;
-        parts[pick < 0 ? rnd.nextInt(24) : pick] = new float[]{x, y, vx, vy, life, life, kind};
+        float[] p = parts[pick < 0 ? rnd.nextInt(24) : pick]; p[0] = x; p[1] = y; p[2] = vx; p[3] = vy; p[4] = life; p[5] = life; p[6] = kind;
     }
     private void node(int i, float x, float y, float z, float w) { float[] n = spine[i]; n[0] = x; n[1] = y; n[2] = z; n[3] = w; }
     private float restX(int i) { float[] b = spine[0], r = rest[comp][i % 4]; return b[0] + cos(b[2]) * r[0] - sin(b[2]) * r[1] * (i < 4 ? 1 : -1); }
@@ -118,7 +128,7 @@ final class Eye {
             float dx = goalX - h[0], dy = goalY - h[1], far = (float) Math.hypot(dx, dy), d = wrap(Math.atan2(dy, dx) - h[2]), stop = idle ? .08f : w[3];
             if (far > stop * .6f) h[2] = wrap(h[2] + clamp(d * 4, -w[1], w[1]) * dt);
             float v = w[0] * clamp((far - stop) * 4, 0, 1) * Math.max(0, cos(d)) * dt; h[0] += cos(h[2]) * v; h[1] += sin(h[2]) * v;
-            int[] busy = new int[2]; for (int i = 0; i < 8; i++) if (feet[i][4] < 1) busy[(i + (i >> 2)) % 2]++;
+            busy[0] = busy[1] = 0; for (int i = 0; i < 8; i++) if (feet[i][4] < 1) busy[(i + (i >> 2)) % 2]++;
             for (int i = 0; i < 8; i++) {
                 float[] f = feet[i]; int g = (i + (i >> 2)) % 2;
                 if (f[4] >= 1) {
@@ -184,6 +194,7 @@ final class Eye {
             float k = S.f("ph_tilt") / 100, tilt = clamp((float) Math.hypot(tiltX, tiltY) * k * 2, 0, 1);
             tx = wx * (1 - tilt * .8f) + tiltX * k * 2.6f; ty = wy * (1 - tilt * .8f) + tiltY * k * 2.2f;
         }
+        tx += swipeOff;
         float g = S.f("tracking") / 100;
         float jx = .012f * (float) (Math.sin(now * 1.7) * Math.sin(now * .63)), jy = .009f * (float) Math.sin(now * 1.31 + 2);
         float gy = (float) Math.tanh(tx * .85) * .50f + jx, gp = (float) Math.tanh(ty) * .30f + jy;
@@ -194,10 +205,13 @@ final class Eye {
         float near = idle ? .5f : clamp((dist - .35f) / 1.9f, 0, 1);
         pupil = ease(pupil, .25f + .19f * near + .012f * (float) Math.sin(now * .9), 5, dt);
         slit = ease(slit, hov ? 1 : 0, 8, dt);
-        String sp = S.key(form) + "_speed";
+        String sp = S.speedKey[form];
         ph += dt * (hov ? 2.4f : 1) * (S.def.has(sp) ? S.f(sp) : 100) / 100;
         if (style != want(form) && blink < 0) blink();
-        light = ease(light, ago < 2 ? 1 : 0, 3, dt);
+        boolean lit = ago < 2.2;
+        light = ease(light, lit ? 1 : 0, lit ? 10 : 2.6f, dt);
+        smx = ease(smx, mx, 18, dt); smy = ease(smy, my, 18, dt);
+        swipeOff = ease(swipeOff, 0, 5.5f, dt); if (Math.abs(swipeOff) < 1e-4f) swipeOff = 0;
         lift = ease(lift, pitch * .22f, 9, dt);
         if (now > nextBlink) { blink(); nextBlink = now + (rnd.nextFloat() < .18f ? .4f : 2.6f + rnd.nextFloat() * 5); }
         float lid = 1;
@@ -211,7 +225,7 @@ final class Eye {
         open = openBase * lid;
         if (storm > 0) {
             storm = Math.max(0, storm - dt / 1.5f);
-            if (now > stormSwap && storm > .25f && S.i("form") == 0) { int n = form; do n = (n + 1) % 5; while (n != form && !S.on(S.key(n) + "_on")); form = n; style = want(form); stormSwap = now + .34f; }
+            if (now > stormSwap && storm > .25f && S.i("form") == 0) { int n = form; do n = (n + 1) % 5; while (n != form && !S.on(S.onKey[n])); form = n; style = want(form); stormSwap = now + .34f; }
         }
         for (int i = 0; i < 4; i++) if (now - shockTime[i] > 3) shocks[i][2] = 0;
         worlds(dt, idle, effects(dt, idle));
@@ -222,11 +236,12 @@ final class Eye {
     /** The current form's own four controls, as the shader expects them. */
     float[] controls() {
         switch (form) {
-            case 0: return new float[]{S.f("iris_detail") / 100, S.f("iris_tone") / 100, S.f("iris_size") / 100, 0};
-            case 1: return new float[]{S.f("dial_width") / 100, S.i("dial_sec") == 2 ? 0 : 1, S.f("dial_glow") / 100, 0};
-            case 2: return new float[]{S.f("chip_detail") / 100, 0, S.f("chip_core") / 100, 0};
-            case 3: return new float[]{Math.round(S.f("gal_arms")), 7 * S.f("gal_twist") / 100, 1 + S.f("gal_tilt") / 100 * 2, 0};
-            default: return new float[]{S.f("hole_angle") * (float) Math.PI / 180, S.f("hole_size") / 100, 0, 0};
+            case 0: ctrl[0] = S.f("iris_detail") / 100; ctrl[1] = S.f("iris_tone") / 100; ctrl[2] = S.f("iris_size") / 100; ctrl[3] = 0; break;
+            case 1: ctrl[0] = S.f("dial_width") / 100; ctrl[1] = S.i("dial_sec") == 2 ? 0 : 1; ctrl[2] = S.f("dial_glow") / 100; ctrl[3] = 0; break;
+            case 2: ctrl[0] = S.f("chip_detail") / 100; ctrl[1] = 0; ctrl[2] = S.f("chip_core") / 100; ctrl[3] = 0; break;
+            case 3: ctrl[0] = Math.round(S.f("gal_arms")); ctrl[1] = 7 * S.f("gal_twist") / 100; ctrl[2] = 1 + S.f("gal_tilt") / 100 * 2; ctrl[3] = 0; break;
+            default: ctrl[0] = S.f("hole_angle") * (float) Math.PI / 180; ctrl[1] = S.f("hole_size") / 100; ctrl[2] = 0; ctrl[3] = 0; break;
         }
+        return ctrl;
     }
 }

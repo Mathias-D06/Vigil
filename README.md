@@ -27,7 +27,8 @@ A design made in one version can be copied to the others as a short code.
 - 10 ready-made looks, such as an old terminal, print dots, a thermal camera and a blueprint
 - 7 living worlds that fill the screen and react to you: a dragon in falling code, a spider on its web, a galaxy, a lighthouse in a storm, a waterfall, dandelions and a scorpion. The eye steps aside for them, or you can keep it
 - The colours, size, speed and detail of a world, or your own mix of 8 backgrounds, 4 companions and 5 cursor effects
-- One eye or world stretched over several displays (Windows app only)
+- A different world or eye on each display, or one stretched over all of them (Windows app only)
+- Presets: save the looks you like and switch between them with one click (Windows, web and Android)
 - 6 colour themes, plus your own, and a separate theme for each eye if you like
 - Quality from Low to Ultra, or Auto, which adjusts to your graphics card
 - Frame rate limits from 30 to 240, or matched to your display

@@ -3,6 +3,7 @@ package app.vigil.eye;
 import android.content.Context;
 import org.json.*;
 import java.io.*;
+import java.util.HashMap;
 
 /** Everything the configurator can change, with the same names and defaults as the PC version. */
 final class Settings {
@@ -11,8 +12,11 @@ final class Settings {
     final JSONObject def, lim, look, walk, level[] = new JSONObject[5];
     final JSONArray sets, themes, fps, keys, heads;
     private final JSONObject user;
+    private final HashMap<String, Float> fCache = new HashMap<>(), rCache = new HashMap<>();
+    final String[] styleKey = new String[5], colorKey = new String[5], speedKey = new String[5], onKey = new String[5];
     final float[][] col = new float[7][9];
     int autoLevel = 3;
+    final int eye; // the one last picked in the settings page
 
     static synchronized JSONObject tables(Context c) {
         if (tables == null) try { tables = new JSONObject(asset(c, "tables.json")); } catch (JSONException e) { throw new RuntimeException(e); }
@@ -31,8 +35,9 @@ final class Settings {
 
     Settings(JSONObject t, String json) {
         JSONObject u; try { u = new JSONObject(json); } catch (JSONException e) { u = new JSONObject(); }
-        user = u; def = t.optJSONObject("def"); lim = t.optJSONObject("lim"); sets = t.optJSONArray("sets"); themes = t.optJSONArray("themes");
+        user = u; eye = Math.max(0, Math.min(4, Math.round(num(u.opt("eye"))))); def = t.optJSONObject("def"); lim = t.optJSONObject("lim"); sets = t.optJSONArray("sets"); themes = t.optJSONArray("themes");
         fps = t.optJSONArray("fps"); keys = t.optJSONArray("keys"); heads = t.optJSONArray("heads"); walk = t.optJSONObject("walk");
+        for (int k = 0; k < 5; k++) { String p = keys.optString(k); styleKey[k] = p + "_style"; colorKey[k] = p + "_color"; speedKey[k] = p + "_speed"; onKey[k] = p + "_on"; }
         look = t.optJSONArray("looks").optJSONObject(i("look"));
         for (int n = 1; n < 5; n++) level[n] = t.optJSONArray("levels").optJSONObject(n);
         for (int n = 0; n < 7; n++) {
@@ -68,13 +73,23 @@ final class Settings {
     private Object raw(String k) { Object o = user.opt(k); return o == null || o == JSONObject.NULL ? def.opt(k) : o; }
     static float num(Object o) { return o instanceof Number ? ((Number) o).floatValue() : o instanceof Boolean ? ((Boolean) o ? 1 : 0) : 0; }
     /** Held to the slider's own range, so an odd code can't break anything. */
-    float f(String k) { float v = num(raw(k)); JSONArray l = lim.optJSONArray(k); return l == null ? v : Math.max((float) l.optDouble(0), Math.min((float) l.optDouble(1), Float.isNaN(v) ? 0 : v)); }
+    float f(String k) {
+        Float c = fCache.get(k); if (c != null) return c;
+        float v = num(raw(k)); JSONArray l = lim.optJSONArray(k);
+        float out = l == null ? v : Math.max((float) l.optDouble(0), Math.min((float) l.optDouble(1), Float.isNaN(v) ? 0 : v));
+        fCache.put(k, out); return out;
+    }
     int i(String k) { return Math.round(f(k)); }
     boolean on(String k) { return f(k) > .5f; }
     String s(String k) { Object o = raw(k); return o == null ? "" : o.toString(); }
     /** A look setting: a chosen ready-made look comes first. */
-    float r(String k) { return look != null && look.has(k) ? num(look.opt(k)) : f(k); }
+    float r(String k) {
+        Float c = rCache.get(k); if (c != null) return c;
+        float out = look != null && look.has(k) ? num(look.opt(k)) : f(k);
+        rCache.put(k, out); return out;
+    }
+    int level() { int g = i("gfx"); return g == 0 ? autoLevel : g; }
     /** A graphics setting: the quality preset comes first. */
-    float q(String k) { int g = i("gfx"); return g == 5 ? f(k) : num(level[g == 0 ? autoLevel : g].opt(k)); }
+    float q(String k) { int l = level(); return l == 5 ? f(k) : num(level[l].opt(k)); }
     String key(int form) { return keys.optString(form); }
 }

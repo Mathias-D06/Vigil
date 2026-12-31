@@ -9,18 +9,43 @@ import android.os.*;
 import android.service.wallpaper.WallpaperService;
 import android.util.Log;
 import android.view.*;
+import java.lang.reflect.Method;
 import java.util.Arrays;
 
 /** The live wallpaper itself. All drawing happens on its own thread, in step with the display. */
 public final class VigilWallpaper extends WallpaperService {
+    private static final Method SET_FRAME_RATE;
+    static {
+        Method m = null;
+        if (Build.VERSION.SDK_INT >= 30) try { m = Surface.class.getMethod("setFrameRate", float.class, int.class); } catch (Exception ignored) { }
+        SET_FRAME_RATE = m;
+    }
+    private static boolean layoutChanged(Settings a, Settings b) {
+        return a.level() != b.level() || a.i("gfx") != b.i("gfx") || a.i("look") != b.i("look") ||
+            a.r("chars") != b.r("chars") || a.r("density") != b.r("density") || !a.s("own_chars").equals(b.s("own_chars")) ||
+            a.q("gfx_scale") != b.q("gfx_scale") || a.q("gfx_samp") != b.q("gfx_samp") ||
+            a.q("gfx_cols") != b.q("gfx_cols") || a.q("gfx_shape") != b.q("gfx_shape");
+    }
     @Override public Engine onCreateEngine() { return new EyeEngine(); }
 
     private final class EyeEngine extends Engine implements Choreographer.FrameCallback, SensorEventListener, SharedPreferences.OnSharedPreferenceChangeListener {
         private HandlerThread thread; private Handler gl;
         private EGLDisplay dpy; private EGLContext ctx; private EGLConfig cfg; private EGLSurface surf;
         private Painter painter; private Eye eye; private Settings S;
-        private int w, h, asked = -1; private int badSwaps; private boolean visible, running, dirty = true, failed; private volatile boolean dead;
+        private int w, h, asked = -1; private int badSwaps; private boolean running, dirty = true, failed; private volatile boolean visible, dead;
         private long last, next, rebuilt; private long lastTap; private float tapX, tapY;
+        private final Object moveLock = new Object(); private boolean hasMove; private float moveX, moveY;
+        private final Runnable moveTask = new Runnable() { public void run() {
+            float x, y;
+            synchronized (moveLock) { if (!hasMove) return; x = moveX; y = moveY; hasMove = false; }
+            if (painter == null || !painter.ok) return;
+            float[] p = painter.toEye(S, x, y); eye.look(p[0], p[1]);
+        }};
+        private volatile float pageOff = -1;
+        private final Runnable swipeTask = new Runnable() { public void run() {
+            if (!visible) return;
+            float o = pageOff; if (o >= 0) eye.pageSwipe(o);
+        }};
         private SensorManager sensors; private Sensor tilt; private final float[] raw = new float[9], rot = new float[9], base = new float[3]; private Display screen; private int turned; private boolean based, listening;
         private int bad, count, slow, from, tried; private float good, wait = 1.5f, sum, fast, pace, hold = 120f; private int top = 4; private float disp; private final float[] gaps = new float[45];
 
@@ -40,7 +65,8 @@ public final class VigilWallpaper extends WallpaperService {
             gl.post(new Runnable() { public void run() {
                 Settings n = new Settings(Settings.tables(VigilWallpaper.this), json); n.autoLevel = S.autoLevel;
                 if (n.i("gfx") != S.i("gfx") || n.i("fps") != S.i("fps")) { n.autoLevel = 3; top = 4; bad = count = slow = tried = 0; good = sum = disp = 0; wait = 1.5f; hold = 120f; }
-                S = n; eye.settings(n, clear); dirty = true; asked = -1; listen();
+                if (layoutChanged(S, n)) dirty = true;
+                S = n; eye.settings(n, clear); asked = -1; listen();
             }});
         }
 
@@ -75,12 +101,30 @@ public final class VigilWallpaper extends WallpaperService {
         // ---- touch: drags move the gaze, taps change the eye
         @Override public void onTouchEvent(final MotionEvent e) {
             final int a = e.getActionMasked(); final float x = e.getX(), y = e.getY(); final long t = e.getEventTime();
-            if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_MOVE) gl.post(new Runnable() { public void run() {
-                if (painter == null || !painter.ok) return; float[] p = painter.toEye(S, x, y); eye.look(p[0], p[1]);
-                if (a != MotionEvent.ACTION_DOWN || S.i("ph_tap") != 1) return;
-                float slop = 60 * getResources().getDisplayMetrics().density;
-                if (t - lastTap < 320 && Math.hypot(x - tapX, y - tapY) < slop) { eye.tap(p[0], p[1]); lastTap = 0; } else { lastTap = t; tapX = x; tapY = y; }
-            }});
+            if (a == MotionEvent.ACTION_MOVE) {
+                boolean post;
+                synchronized (moveLock) { post = !hasMove; moveX = x; moveY = y; hasMove = true; }
+                if (post) gl.post(moveTask);
+                return;
+            }
+            if (a == MotionEvent.ACTION_CANCEL) {
+                synchronized (moveLock) { hasMove = false; }
+                return;
+            }
+            if (a == MotionEvent.ACTION_DOWN) {
+                synchronized (moveLock) { hasMove = false; }
+                gl.post(new Runnable() { public void run() {
+                    if (painter == null || !painter.ok) return; float[] p = painter.toEye(S, x, y); eye.touchDown(p[0], p[1]);
+                    if (S.i("ph_tap") != 1) return;
+                    float slop = 60 * getResources().getDisplayMetrics().density;
+                    if (t - lastTap < 320 && Math.hypot(x - tapX, y - tapY) < slop) { eye.tap(p[0], p[1]); lastTap = 0; } else { lastTap = t; tapX = x; tapY = y; }
+                }});
+            }
+        }
+
+        @Override public void onOffsetsChanged(float xOffset, float yOffset, float xStep, float yStep, int xPixels, int yPixels) {
+            pageOff = xOffset;
+            if (visible && gl != null && !dead) { gl.removeCallbacks(swipeTask); gl.post(swipeTask); }
         }
 
         @Override public Bundle onCommand(String action, final int x, final int y, int z, Bundle extras, boolean result) {
@@ -172,8 +216,8 @@ public final class VigilWallpaper extends WallpaperService {
 
         /** Ask for a display mode that suits the limit. Surface.setFrameRate exists from Android 11. */
         private void hint(int cap) {
-            if (Build.VERSION.SDK_INT < 30) return;
-            try { Surface.class.getMethod("setFrameRate", float.class, int.class).invoke(getSurfaceHolder().getSurface(), cap == 0 ? 120f : (float) cap, 0); } catch (Exception e) { Log.w("Vigil", "No frame rate hint", e); }
+            if (SET_FRAME_RATE == null) return;
+            try { SET_FRAME_RATE.invoke(getSurfaceHolder().getSurface(), cap == 0 ? 120f : (float) cap, 0); } catch (Exception e) { Log.w("Vigil", "No frame rate hint", e); }
         }
 
         /** Auto quality: the same rules as the PC version. */
