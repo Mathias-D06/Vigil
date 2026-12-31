@@ -22,6 +22,14 @@ with sync_playwright() as p:
         J("Vigil.pickWorld(4)");m.get_by_role('button',name='World',exact=True).click();m.wait_for_timeout(300);v=[m.locator('#sheet').is_visible(),m.locator('#more').inner_text()];check(name+' World is there straight away and opens its page',v==[True,'Done'],v);m.wait_for_timeout(300);v=J("[...document.querySelectorAll('#sheet button[data-k=bg_style][aria-pressed=true]')].map(e=>+e.dataset.i)");check(name+' the World page shows which background is on',v==[3],v);J("Vigil.pickWorld(0)")
         m.get_by_role('button',name='Graphics',exact=True).click();m.wait_for_timeout(300);m.locator('button[data-k=gfx][data-i="1"]').click();m.wait_for_timeout(300);l=J('Vigil.LEVELS[1]');v=[V('gfx_scale'),V('gfx_cols'),V('gfx_fx')]
         check(name+' a Graphics preset moves the controls',abs(int(v[0][0])-l['gfx_scale'])<5 and v[0][1]==str(l['gfx_scale']) and v[1:]==[[str(l['gfx_cols'])]*2,[False,'']],v) # the slider moves in steps of 5, Low is 67
+        m.get_by_role('button',name='Look',exact=True).click();m.wait_for_timeout(250);dn=m.locator('#density-note').inner_text();dv=V('density')
+        check(name+' Look shows live character note with numeric slider label','characters' in dn and ('Suggested' in dn or 'sharpest' in dn) and dv[1].isdigit(),(dn,dv))
+        d=b.new_page(viewport={'width':1280,'height':720});d.on('pageerror',lambda e:err.append(str(e)));d.goto((ROOT/name).as_uri());d.wait_for_timeout(700)
+        d.get_by_text('Customise').click();d.get_by_role('button',name='Graphics',exact=True).click();d.wait_for_timeout(250);d.locator('button[data-k=gfx][data-i="1"]').click();d.wait_for_timeout(250)
+        d.get_by_role('button',name='Look',exact=True).click();d.wait_for_timeout(250);d.locator('#density').fill('360');d.wait_for_timeout(250);dn2=d.locator('#density-note').inner_text()
+        check(name+' Look explains Low quality clamp on 1280x720','Held at 160 by Low quality' in dn2,dn2)
+        d.get_by_role('button',name='Graphics',exact=True).click();d.wait_for_timeout(250);cn2=d.locator('#gfx_cols-note').inner_text()
+        check(name+' Graphics explains active density clamp','Suggested' in cn2 and 'Holding Character density at 160' in cn2,cn2);d.close()
         m.get_by_role('button',name='Eye',exact=True).click();m.wait_for_timeout(300)
         for c in ('#3366FF','0.2 0.4 1'):
             J("()=>Vigil.set('scale',100)");m.locator('#code').fill('VIGIL-'+base64.urlsafe_b64encode(json.dumps({'scale':150,'lashes':False,'cust_a':c}).encode()).decode());m.wait_for_timeout(300);v=[V('scale'),V('lashes'),V('cust_a')]

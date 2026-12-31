@@ -1078,6 +1078,7 @@ const R=k=>{const l=LOOKS[S.look];return l&&k in l&&!touched[k]?l[k]:S[k];};
 const $=i=>document.getElementById(i), cv=$('c');
 const gl=cv.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'low-power'});
 if(!gl){$('err').style.display='grid';throw new Error('WebGL2 unavailable');}
+let gpuName='';try{const dbg=gl.getExtension('WEBGL_debug_renderer_info');gpuName=String((dbg&&gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL))||gl.getParameter(gl.RENDERER)||'');}catch(e){}
 
 // start() only hands the code to the driver, finish() waits for it
 function start(fs){
@@ -1528,7 +1529,17 @@ function loop(t){
   const gap=t-last;last=t;if(S.gfx===0)adapt(gap,cap);
   update(Math.min(.05,gap/1000));draw();stats(t);
 }
-window.Vigil={waiting:()=>waiting,WORLDS,HEADS,puffs,WALK,pickWorld,eyeOn,spine,clock(t){wc=t;},DEF,LIM,LEVELS,FPS,SETS,auto,encode,limit,S,E,R,LOOKS,KEY,wantStyle,FORMS,THEMES,set,flatten,update,draw,look(x,y){mx=x;my=y;if(!smInit){smx=x;smy=y;smInit=true;}lastMove=now;},point(x,y){move({clientX:x,clientY:y});},tap(x,y){down({clientX:x,clientY:y});},sheet(v){sheetTarget=clamp(Number(v)||0,-.5,.5);if(calm.matches)sheetShift=sheetTarget;},relayout(){dirty=true;},form(i){doBlink(i);},pendingForm(){return pending>=0?pending:E.form;},click(x,y){const s=eyeSize(),d=W/cv.clientWidth;down({clientX:(x*s+W/2)/d,clientY:(H/2-(y-posY())*s)/d});}};
+const grid=()=>{
+  const d=Math.min(window.devicePixelRatio||1,3)*Q('gfx_scale')/100;
+  const w=cv.clientWidth?Math.max(2,Math.round(cv.clientWidth*d)):(W||Math.max(2,Math.round(320*d)));
+  const h=cv.clientHeight?Math.max(2,Math.round(cv.clientHeight*d)):(H||Math.max(2,Math.round(180*d)));
+  const st=SETS[R('chars')]||SETS[0],cap=Q('gfx_cols'),req=R('density'),span=Math.max(w,Math.min(h*1.1,w*1.6));
+  let c=Math.max(4,Math.round(span/Math.min(req,cap)));if(st.o===3)c+=c%2;
+  const r=Math.round(c*st.a),co=Math.ceil(w/c),ro=Math.ceil(h/r);
+  const mc=Math.min(480,Math.max(120,Math.floor(span/4)));
+  return {cols:co,rows:ro,cw:c,ch:r,cap,req,maxCols:mc,w,h,level:S.gfx||auto.level,gfx:S.gfx};
+};
+window.Vigil={grid,gpu:()=>gpuName,waiting:()=>waiting,WORLDS,HEADS,puffs,WALK,pickWorld,eyeOn,spine,clock(t){wc=t;},DEF,LIM,LEVELS,FPS,SETS,auto,encode,limit,S,E,R,LOOKS,KEY,wantStyle,FORMS,THEMES,set,flatten,update,draw,look(x,y){mx=x;my=y;if(!smInit){smx=x;smy=y;smInit=true;}lastMove=now;},point(x,y){move({clientX:x,clientY:y});},tap(x,y){down({clientX:x,clientY:y});},sheet(v){sheetTarget=clamp(Number(v)||0,-.5,.5);if(calm.matches)sheetShift=sheetTarget;},relayout(){dirty=true;},form(i){doBlink(i);},pendingForm(){return pending>=0?pending:E.form;},click(x,y){const s=eyeSize(),d=W/cv.clientWidth;down({clientX:(x*s+W/2)/d,clientY:(H/2-(y-posY())*s)/d});}};
 if(!window.VIGIL_MANUAL)requestAnimationFrame(t=>{last=t;loop(t);});
 }
 </script>
@@ -2092,6 +2103,9 @@ if(!window.VIGIL_MANUAL)requestAnimationFrame(t=>{last=t;loop(t);});
   border:2.5px solid var(--a);
   box-shadow:0 2px 8px rgba(0,0,0,0.45);
 }
+.sl-wrap{position:relative;}
+.sl-wrap::after{content:'';position:absolute;left:var(--rec);left:clamp(10px,var(--rec),calc(100% - 10px));bottom:8px;width:2px;height:6px;border-radius:1px;background:var(--b);opacity:.8;pointer-events:none;}
+#sheet .sl-note{margin:-2px 0 4px;}
 
 /* ---- pill toggles backed by real checkboxes ---- */
 #sheet label.n.cb{
@@ -2344,6 +2358,46 @@ function tint(){
   r.setProperty('--line',cssRgb(th.w,0.13));
 }
 const pctOf=i=>{const lo=parseFloat(i.min),hi=parseFloat(i.max),v=parseFloat(i.value);i.style.setProperty('--pct',(hi>lo?((v-lo)/(hi-lo)*100):0)+'%');};
+function shortGpu(s){
+  let g=String(s||'').trim();if(!g)return '';
+  if(/swiftshader|llvmpipe|basic render|software|mesa offscreen|webkit/i.test(g))return '';
+  if(/^ANGLE\s*\(/i.test(g)){const m=g.match(/\((.+)\)/);if(m){const ps=m[1].split(',');g=(ps[1]||ps[0]||'').trim();}}
+  g=g.replace(/^ANGLE\s+Metal\s+Renderer:\s*/i,'').replace(/\s*\(0x[\da-f]+\)/ig,'').replace(/\s+Direct3D\d+.*$/i,'').replace(/\s+vs_\d+.*$/i,'').replace(/\s+OpenGL.*$/i,'').replace(/[\s/]+PCIe.*$/i,'').replace(/\s+Vulkan.*$/i,'').replace(/\((?:TM|R)\)/ig,'').replace(/\s+Graphics$/i,'').replace(/\s+/g,' ').trim();
+  if(!g||/swiftshader|llvmpipe|basic render|software|mesa|webkit|^angle$/i.test(g))return '';
+  return g;
+}
+function gpuTier(s){
+  const g=String(s||'').replace(/\((?:TM|R)\)/ig,'').replace(/\s+/g,' ');
+  if(/swiftshader|llvmpipe|basic render|software|mesa offscreen/i.test(g))return 1;
+  if(/\b(rtx|gtx\s*16\d{2}|rx\s*[6789]\d{2,3}[msx]?|radeon\s*pro|arc\s*[ab]\d{3}[msx]?|apple\s*m\d+\s*(pro|max|ultra)|quadro|titan)\b/i.test(g))return 3;
+  if(/\b(radeon\s*(680|740|760|780|840|860|880|890)m|iris\s*xe|arc\s*graphics|apple\s*m\d|adreno\s*[78]\d\d|immortalis|mali-g[79]\d\d|xclipse)\b/i.test(g))return 2;
+  return 1;
+}
+function recCols(g){
+  const raw=V.gpu(),gpu=shortGpu(raw),mobile=!!APP||TOUCH,tier=gpuTier(raw);
+  let base=mobile?(tier===3?320:tier===2?260:180):(tier===3?440:tier===2?320:220);
+  const al=Math.min(4,Math.max(1,V.auto.level||3));
+  if(V.S.gfx===0&&al<=2)base=Math.min(base,V.LEVELS[al].gfx_cols);
+  const clamped=Math.min(g.maxCols,Math.max(120,base));
+  const cols=Math.min(g.maxCols,Math.max(120,Math.round(clamped/20)*20));
+  return {cols:cols,gpuLabel:gpu?gpu:'this device'};
+}
+function updateDensityNotes(){
+  const dn=$('density-note'),cn=$('gfx_cols-note');if(!dn&&!cn)return;
+  const g=V.grid(),rec=recCols(g),qNames=['Auto','Low','Medium','High','Ultra','Custom'];
+  const lv=V.S.gfx===5?5:(V.S.gfx||V.auto.level||3),qName=qNames[lv],total=(g.cols*g.rows).toLocaleString();
+  const pct=((rec.cols-120)/(480-120)*100)+'%';
+  if(dn){
+    const di=$('density');if(di&&di.parentNode&&di.parentNode.classList.contains('sl-wrap')&&di.parentNode.style.getPropertyValue('--rec')!==pct)di.parentNode.style.setProperty('--rec',pct);
+    const msg=g.req>g.cap&&g.cap<=g.maxCols?`${total} characters · Held at ${g.cap} by ${qName} quality. Suggested for ${rec.gpuLabel}: up to ${rec.cols}.`:Math.min(g.req,g.cap)>g.maxCols?`${total} characters · ${g.maxCols} is the sharpest that fits on this screen.`:Math.min(g.req,g.cap)>rec.cols?`${total} characters · Suggested for ${rec.gpuLabel}: up to ${rec.cols} (higher may slow down).`:`${total} characters · Suggested for ${rec.gpuLabel}: up to ${rec.cols}.`;
+    if(dn.textContent!==msg)dn.textContent=msg;
+  }
+  if(cn){
+    const ci=$('gfx_cols');if(ci&&ci.parentNode&&ci.parentNode.classList.contains('sl-wrap')&&ci.parentNode.style.getPropertyValue('--rec')!==pct)ci.parentNode.style.setProperty('--rec',pct);
+    const msg=`Suggested for ${rec.gpuLabel}: up to ${rec.cols}.`+(g.req>g.cap&&g.cap<=g.maxCols?` Holding Character density at ${g.cap}.`:'');
+    if(cn.textContent!==msg)cn.textContent=msg;
+  }
+}
 const dot=t=>`<i style="background:${cssRgb(t.a)}"></i>`;
 
 function control(p,[k,label,type,o,def]){
@@ -2363,9 +2417,12 @@ function control(p,[k,label,type,o,def]){
     n.htmlFor=k;
     el('span',n,{textContent:label});
     const b=el('span',n,{className:'val',textContent:V.S[k]});
-    const i=el('input',f,{type:'range',id:k,min:o[0],max:o[1],step:o[2]});
+    const showNote=k==='density'||k==='gfx_cols';
+    const host=showNote?el('div',f,{className:'sl-wrap'}):f;
+    const i=el('input',host,{type:'range',id:k,min:o[0],max:o[1],step:o[2]});
+    if(showNote){i.setAttribute('aria-describedby',k+'-note');el('p',f,{className:'note sl-note',id:k+'-note'});}
     i.value=V.S[k];pctOf(i);
-    i.oninput=()=>{b.textContent=i.value;pctOf(i);put(k,+i.value);};
+    i.oninput=()=>{b.textContent=i.value;pctOf(i);put(k,+i.value);if(showNote)updateDensityNotes();};
     return;
   }
   n.textContent=label;
@@ -2539,6 +2596,7 @@ function sync(){
     else if(i.type==='range')pctOf(i);
   });
   T.forEach((b,i)=>b.setAttribute('aria-pressed',view?b.textContent===view:V.eyeOn()?V.E.form===i:i===5));
+  updateDensityNotes();
   movePill();
 }
 

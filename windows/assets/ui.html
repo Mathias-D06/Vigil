@@ -73,6 +73,8 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;bac
 .sl.over b::after{opacity:0}
 .sl span{position:relative;text-shadow:0 1px 6px #0009;font-weight:500}.sl .val{font-variant-numeric:tabular-nums;font-weight:600}
 .sl input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+.sl.rec::before{content:"";position:absolute;left:clamp(6px,var(--rec),calc(100% - 8px));bottom:3px;width:2px;height:7px;border-radius:1px;background:var(--b);opacity:.85;pointer-events:none;z-index:1}
+.sl-note{margin:-3px 0 2px}
 
 .tg{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:42px;padding:4px 10px 4px 13px;border-radius:12px;background:#ffffff0d;width:100%;text-align:left;font-weight:500;transition:background-color .2s}
 .tg:hover{background:#ffffff14}
@@ -1249,6 +1251,7 @@ const R=k=>{const l=LOOKS[S.look];return l&&k in l&&!touched[k]?l[k]:S[k];};
 const $=i=>document.getElementById(i), cv=$('c');
 const gl=cv.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'low-power'});
 if(!gl){$('err').style.display='grid';throw new Error('WebGL2 unavailable');}
+let gpuName='';try{const dbg=gl.getExtension('WEBGL_debug_renderer_info');gpuName=String((dbg&&gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL))||gl.getParameter(gl.RENDERER)||'');}catch(e){}
 
 // start() only hands the code to the driver, finish() waits for it
 function start(fs){
@@ -1699,7 +1702,17 @@ function loop(t){
   const gap=t-last;last=t;if(S.gfx===0)adapt(gap,cap);
   update(Math.min(.05,gap/1000));draw();stats(t);
 }
-window.Vigil={waiting:()=>waiting,WORLDS,HEADS,puffs,WALK,pickWorld,eyeOn,spine,clock(t){wc=t;},DEF,LIM,LEVELS,FPS,SETS,auto,encode,limit,S,E,R,LOOKS,KEY,wantStyle,FORMS,THEMES,set,flatten,update,draw,look(x,y){mx=x;my=y;if(!smInit){smx=x;smy=y;smInit=true;}lastMove=now;},point(x,y){move({clientX:x,clientY:y});},tap(x,y){down({clientX:x,clientY:y});},sheet(v){sheetTarget=clamp(Number(v)||0,-.5,.5);if(calm.matches)sheetShift=sheetTarget;},relayout(){dirty=true;},form(i){doBlink(i);},pendingForm(){return pending>=0?pending:E.form;},click(x,y){const s=eyeSize(),d=W/cv.clientWidth;down({clientX:(x*s+W/2)/d,clientY:(H/2-(y-posY())*s)/d});}};
+const grid=()=>{
+  const d=Math.min(window.devicePixelRatio||1,3)*Q('gfx_scale')/100;
+  const w=cv.clientWidth?Math.max(2,Math.round(cv.clientWidth*d)):(W||Math.max(2,Math.round(320*d)));
+  const h=cv.clientHeight?Math.max(2,Math.round(cv.clientHeight*d)):(H||Math.max(2,Math.round(180*d)));
+  const st=SETS[R('chars')]||SETS[0],cap=Q('gfx_cols'),req=R('density'),span=Math.max(w,Math.min(h*1.1,w*1.6));
+  let c=Math.max(4,Math.round(span/Math.min(req,cap)));if(st.o===3)c+=c%2;
+  const r=Math.round(c*st.a),co=Math.ceil(w/c),ro=Math.ceil(h/r);
+  const mc=Math.min(480,Math.max(120,Math.floor(span/4)));
+  return {cols:co,rows:ro,cw:c,ch:r,cap,req,maxCols:mc,w,h,level:S.gfx||auto.level,gfx:S.gfx};
+};
+window.Vigil={grid,gpu:()=>gpuName,waiting:()=>waiting,WORLDS,HEADS,puffs,WALK,pickWorld,eyeOn,spine,clock(t){wc=t;},DEF,LIM,LEVELS,FPS,SETS,auto,encode,limit,S,E,R,LOOKS,KEY,wantStyle,FORMS,THEMES,set,flatten,update,draw,look(x,y){mx=x;my=y;if(!smInit){smx=x;smy=y;smInit=true;}lastMove=now;},point(x,y){move({clientX:x,clientY:y});},tap(x,y){down({clientX:x,clientY:y});},sheet(v){sheetTarget=clamp(Number(v)||0,-.5,.5);if(calm.matches)sheetShift=sheetTarget;},relayout(){dirty=true;},form(i){doBlink(i);},pendingForm(){return pending>=0?pending:E.form;},click(x,y){const s=eyeSize(),d=W/cv.clientWidth;down({clientX:(x*s+W/2)/d,clientY:(H/2-(y-posY())*s)/d});}};
 if(!window.VIGIL_MANUAL)requestAnimationFrame(t=>{last=t;loop(t);});
 }
 </script>
@@ -1769,7 +1782,50 @@ function slider(p,k,label){
   i.onpointerdown=()=>f.classList.add('drag');
   i.onpointermove=e=>{if(!f.classList.contains('drag'))return;const b=f.getBoundingClientRect(),w=f.offsetWidth,x=e.clientX,over=x<b.left?b.left-x:x>b.left+w?x-b.left-w:0,s=over?18*(1-Math.exp(-over/90))/w:0;f.style.setProperty('--so',x<b.left?'100%':'0%');f.style.setProperty('--st',1+s);f.style.setProperty('--sq',1-s*1.6);};
   i.onpointerup=i.onpointercancel=i.onlostpointercapture=()=>{f.classList.remove('drag');f.style.setProperty('--st',1);f.style.setProperty('--sq',1);};
-  live.push(show);show();
+  live.push(show);show();return f;
+}
+let densityNote=null,recCache={val:0,key:''};
+function shortGpu(s){
+  let g=String(s||'').trim();if(!g)return '';
+  if(/swiftshader|llvmpipe|basic render|software|mesa offscreen|webkit/i.test(g))return '';
+  if(/^ANGLE\s*\(/i.test(g)){const m=g.match(/\((.+)\)/);if(m){const ps=m[1].split(',');g=(ps[1]||ps[0]||'').trim();}}
+  g=g.replace(/^ANGLE\s+Metal\s+Renderer:\s*/i,'').replace(/\s*\(0x[\da-f]+\)/ig,'').replace(/\s+Direct3D\d+.*$/i,'').replace(/\s+vs_\d+.*$/i,'').replace(/\s+OpenGL.*$/i,'').replace(/[\s/]+PCIe.*$/i,'').replace(/\s+Vulkan.*$/i,'').replace(/\((?:TM|R)\)/ig,'').replace(/\s+Graphics$/i,'').replace(/\s+/g,' ').trim();
+  if(!g||/swiftshader|llvmpipe|basic render|software|mesa|webkit|^angle$/i.test(g))return '';
+  return g;
+}
+function gpuTier(s){
+  const g=String(s||'').replace(/\((?:TM|R)\)/ig,'').replace(/\s+/g,' ');
+  if(/swiftshader|llvmpipe|basic render|software|mesa offscreen/i.test(g))return 1;
+  if(/\b(rtx|gtx\s*16\d{2}|rx\s*[6789]\d{2,3}[msx]?|radeon\s*pro|arc\s*[ab]\d{3}[msx]?|apple\s*m\d+\s*(pro|max|ultra)|quadro|titan)\b/i.test(g))return 3;
+  if(/\b(radeon\s*(680|740|760|780|840|860|880|890)m|iris\s*xe|arc\s*graphics|apple\s*m\d|adreno\s*[78]\d\d|immortalis|mali-g[79]\d\d|xclipse)\b/i.test(g))return 2;
+  return 1;
+}
+const scrFor=()=>{const s=info.screens;return (edit&&s.find(x=>x.id===edit))||s.find(x=>x.primary)||s[0]||{w:st.w||1920,h:st.h||1080,hz:st.hz||60};};
+const qLv=()=>clamp(get('gfx')||st.level||3,1,4);
+const qVal=k=>get('gfx')===5?get(k):V.LEVELS[qLv()][k];
+function gridFor(req,cap){
+  const scr=scrFor(),sc=qVal('gfx_scale')/100,W=Math.max(2,Math.round(scr.w*sc)),H=Math.max(2,Math.round(scr.h*sc));
+  const set=V.SETS[get('chars')]||V.SETS[0],span=Math.max(W,Math.min(H*1.1,W*1.6));
+  let cw=Math.max(4,Math.round(span/Math.min(req,cap)));if(set.o===3)cw+=cw%2;
+  const ch=Math.round(cw*set.a),cols=Math.ceil(W/cw),rows=Math.ceil(H/ch),maxCols=Math.min(480,Math.max(120,Math.floor(span/4)));
+  return {cols,rows,cw,ch,cap,maxCols,W,H};
+}
+function recCols(){
+  const scr=scrFor(),g=gridFor(get('density'),qVal('gfx_cols')),gpu=shortGpu(st.name||V.gpu()),gpuLabel=gpu?'your '+gpu:'your graphics card';
+  const sameScreen=(st.active||1)===1&&st.w>0&&st.h>0&&Math.abs(st.w-g.W)<=2&&Math.abs(st.h-g.H)<=2;
+  if(!info.paused&&!st.why&&sameScreen&&st.gpu>0&&st.cols>0){
+    const capFps=V.FPS[get('fps')]||0,hz=st.hz||scr.hz||60,fps=capFps?Math.min(capFps,hz):hz,budget=1000/fps;
+    const spanSt=Math.max(st.w,Math.min(st.h*1.1,st.w*1.6)),densNow=st.cols*spanSt/st.w;
+    const raw=densNow*Math.sqrt(Math.max(.05,budget*.35-.08)/Math.max(.05,st.gpu-.08));
+    const snap=clamp(Math.round(clamp(raw,120,g.maxCols)/20)*20,120,g.maxCols);
+    const key=`${edit}|${get('gfx')}|${get('chars')}|${qVal('gfx_scale')}|${qVal('gfx_samp')}|${qVal('gfx_shape')}|${qVal('gfx_fx')}|${get('finish')}|${get('bg_style')}|${get('companion')}|${get('cursor_fx')}|${get('glow')}|${get('backdrop')}|${get('world')}|${get('eye_show')}|${get('fps')}|${app.span||0}|${scr.w}x${scr.h}@${hz}|${st.active||1}`;
+    if(!document.querySelector('.sl.drag')&&(recCache.key!==key||!recCache.val||Math.abs(snap-recCache.val)>=40)){recCache={val:snap,key};}
+    return {cols:recCache.val||snap,live:true,gpuLabel,maxCols:g.maxCols};
+  }
+  const tier=gpuTier(st.name||V.gpu()),mp=(scr.w*scr.h)/2073600,load=mp*((scr.hz||60)/60);
+  const base=tier===3?(load>8?400:480):tier===2?(load>4?300:360):(load>2?180:220);
+  const est=clamp(Math.round(clamp(base,120,g.maxCols)/20)*20,120,g.maxCols);
+  return {cols:est,live:false,gpuLabel,maxCols:g.maxCols};
 }
 function toggle(p,label,on,go,note){const b=el('button',p,{className:'tg',role:'switch',data:{k:label}},label,el('i'));if(note)el('p',p,{className:'note',textContent:note});const show=()=>b.ariaChecked=on();b.onclick=()=>{go(!on());refresh();};live.push(show);show();return b;}
 const tog=(p,k,l,n)=>{toggle(p,l||META[k][1],()=>!!get(k),v=>set(k,v),n).dataset.k=k;};
@@ -1807,7 +1863,11 @@ const PAGES={
   },
   Look(p){
     let c=card(p,'Ready-made looks');const g=el('div',c,{className:'looks',data:{k:'look'}});META.look[3].forEach((n,i)=>{const b=el('button',g,{className:'look',ariaLabel:i?n:'Default'},el('i',null,{className:i<8?'tint':'',style:{'background-image':`url(${TH['l'+i]})`}}),i?n:'Default');b.onclick=()=>{pickLook(i);refresh();};const s=()=>b.ariaPressed=lookIs(i);live.push(s);s();});
-    c=card(p,'Characters');pick(c,'chars','');const w=el('input',c,{className:'field',type:'text',id:'own',data:{k:'own_chars'},ariaLabel:'Your own words',placeholder:'Your own words',maxLength:64,spellcheck:false,value:get('own_chars')});w.oninput=()=>{set('own_chars',w.value);set('chars',5);refresh();};slider(c,'density');slider(c,'flicker');
+    c=card(p,'Characters');pick(c,'chars','');const w=el('input',c,{className:'field',type:'text',id:'own',data:{k:'own_chars'},ariaLabel:'Your own words',placeholder:'Your own words',maxLength:64,spellcheck:false,value:get('own_chars')});w.oninput=()=>{set('own_chars',w.value);set('chars',5);refresh();};const df=slider(c,'density'),dn=el('p',c,{className:'note sl-note',id:'density-note'});df.querySelector('input').setAttribute('aria-describedby','density-note');
+    densityNote=()=>{const rec=recCols(),lv=get('gfx')===5?5:qLv(),qName=NAMES.gfx[lv],cap=qVal('gfx_cols'),req=get('density'),g=gridFor(req,cap),total=(g.cols*g.rows).toLocaleString(),verb=rec.live?'Recommended':'Suggested',pct=((rec.cols-120)/(480-120)*100)+'%';
+      const msg=req>cap&&cap<=g.maxCols?`${total} characters · Held at ${cap} by ${qName} quality. ${verb} for ${rec.gpuLabel}: up to ${rec.cols}.`:Math.min(req,cap)>g.maxCols?`${total} characters · ${g.maxCols} is the sharpest that fits on this screen.`:Math.min(req,cap)>rec.cols?`${total} characters · ${verb} for ${rec.gpuLabel}: up to ${rec.cols} (higher may drop frames).`:`${total} characters · ${verb} for ${rec.gpuLabel}: up to ${rec.cols}.`;
+      df.classList.add('rec');if(df.style.getPropertyValue('--rec')!==pct)df.style.setProperty('--rec',pct);if(dn.textContent!==msg)dn.textContent=msg;};
+    live.push(densityNote);densityNote();slider(c,'flicker');
     c=card(p,'Finish');pick(c,'finish','');slider(c,'finish_amt');slider(c,'glow');slider(c,'backdrop','Soft picture behind');
     c=card(p,'Light and shade');for(const k of ['contrast','bright','shadows','coverage'])slider(c,k);
   },
@@ -1825,7 +1885,11 @@ const PAGES={
     let c=card(p,'Right now');el('div',c,{className:'big'},el('b',null,{id:'fps',textContent:'0'}),el('span',null,{textContent:'frames a second'}));el('canvas',c,{id:'graph',ariaLabel:'Frame rate over the last minute'});el('dl',c,{id:'facts'});live.push(meters);
     c=card(p,'Quality');if(info.screens.length>1)el('p',c,{className:'note',textContent:'Shared by all your displays.'});choose(c,'',NAMES.gfx,()=>get('gfx'),i=>{remember();if(V.LEVELS[i])for(const k in V.LEVELS[i])M[k]=V.LEVELS[i][k];set('gfx',i,true);save();build();},{aria:'Quality preset',k:'gfx'});
     el('p',c,{className:'note',textContent:['Watches your graphics card and picks a level that leaves it plenty of room.','For older laptops. Fewer characters, no glow.','Balanced for built-in graphics.','Full resolution and every effect.','The most characters, for a powerful graphics card.','Set each part yourself.'][get('gfx')]});
-    if(get('gfx')===5){slider(c,'gfx_scale');slider(c,'gfx_cols');pick(c,'gfx_samp');tog(c,'gfx_shape');tog(c,'gfx_fx');}
+    if(get('gfx')===5){slider(c,'gfx_scale');const cf=slider(c,'gfx_cols'),cn=el('p',c,{className:'note sl-note',id:'gfx-cols-note'});cf.querySelector('input').setAttribute('aria-describedby','gfx-cols-note');
+      densityNote=()=>{const rec=recCols(),verb=rec.live?'Recommended':'Suggested',lim=get('gfx_cols'),g=gridFor(get('density'),lim),pct=((rec.cols-120)/(480-120)*100)+'%';
+        const msg=`${verb} for ${rec.gpuLabel}: up to ${rec.cols}.`+(get('density')>lim&&lim<=g.maxCols?` Holding Character density at ${lim}.`:'');
+        cf.classList.add('rec');if(cf.style.getPropertyValue('--rec')!==pct)cf.style.setProperty('--rec',pct);if(cn.textContent!==msg)cn.textContent=msg;};
+      live.push(densityNote);densityNote();pick(c,'gfx_samp');tog(c,'gfx_shape');tog(c,'gfx_fx');}
     c=card(p,'Frame rate limit');choose(c,'',[...META.fps[3].slice(0,7).map(t=>t.replace(' fps','')),'Match display'],()=>get('fps'),i=>set('fps',i),{aria:'Frame rate limit',k:'fps'});el('p',c,{className:'note',textContent:`This display runs at ${st.hz||60} Hz, so higher limits make no difference on it.`});tog(c,'gfx_idle','Slow to 30 when left alone');
     c=card(p,'Staying out of the way');choose(c,'Pause when',['A window covers the screen','A game or video is fullscreen','Never'],()=>app.cover??0,i=>setApp('cover',i),{k:'cover'});choose(c,'On battery',['Slow to 30','Pause','Carry on'],()=>app.battery??0,i=>setApp('battery',i),{k:'battery'});
   },
@@ -1901,7 +1965,7 @@ let lt=0;const later=()=>{clearTimeout(lt);lt=setTimeout(()=>{if(tab==='Eye'||ta
 const FOCUS='button,input', place=()=>{                // where the keyboard is on the page, so it can go back there once the page is rebuilt
   const s=$('scroll'),a=document.activeElement;if(!s.contains(a))return ()=>{};const g=a.closest('[data-k]'),k=g&&g.dataset.k,list=g=>[...g.matches(FOCUS)?[g]:[],...g.querySelectorAll(FOCUS)],n=list(g||s).indexOf(a);
   return ()=>{const h=g?[...s.querySelectorAll('[data-k]')].find(e=>e.dataset.k===k):s,t=h&&list(h)[n];if(t)t.focus({preventScroll:true});};};
-function build(){const back=place();live.length=0;const s=$('scroll'),top=s.scrollTop,key=tab+(tab==='Eye'?form():''),fresh=key!==pageKey,p=document.createElement('div');p.className=fresh?'page':'page still';s.textContent='';s.append(p);if(!fresh)p.style.setProperty('--i','-99');PAGES[tab](p);if(!fresh)for(const c of p.children)c.style.animation='none';s.scrollTop=fresh?0:top;
+function build(){const back=place();live.length=0;densityNote=null;const s=$('scroll'),top=s.scrollTop,key=tab+(tab==='Eye'?form():''),fresh=key!==pageKey,p=document.createElement('div');p.className=fresh?'page':'page still';s.textContent='';s.append(p);if(!fresh)p.style.setProperty('--i','-99');PAGES[tab](p);if(!fresh)for(const c of p.children)c.style.animation='none';s.scrollTop=fresh?0:top;
   if(fresh&&pageKey){const d=$('side');d.classList.remove('run');void d.offsetWidth;d.classList.add('run');}pageKey=key;refresh();fades();back();}
 const NAV=$('nav'),TABS=Object.keys(PAGES).map(n=>{const b=el('button',NAV,{textContent:n});b.onclick=()=>go(n);return b;});
 function go(n){tab=n;TABS.forEach(x=>x.ariaCurrent=x.textContent===n?'page':null);glide(NAV,TABS.find(x=>x.textContent===n));build();}
@@ -1951,7 +2015,7 @@ function meters(){
 }
 function onHost(j){
   if(j.t==='state'){const old=performance.now(),had=ready?info.screens.length:0;info={screens:j.screens||[],start:!!j.start,paused:!!j.paused};const {app:a={},displays:d,...m}=j.s||{};if(edit&&!num(edit))aim('');if(!ready||old-undoAt>900){const all=clean(m);A=lookOf(all);D={};for(const id in obj(d)?d:{})if(obj(d[id]))D[id]=lookOf(clean(d[id]));const cleared=!!edit&&obj(a)&&!!a.span;if(cleared)edit='';load({...only(all,true),...(D[edit]||A)},a);if(cleared)V.form(eyeOf(M));}if(j.presets&&(!ready||old-sentP>900))P=cleanP(j.presets);const [one]=info.screens;if(!edit&&info.screens.length===1&&had!==1&&!app.span&&D[one.id])aim(one.id);playing();if(!ready){ready=true;undo=[];undoAt=-1e9;$('undo').disabled=true;V.form(eyeOf(M));later();}build();status();}
-  if(j.t==='stats'){st=j;hist.push(j.fps||0);if(hist.length>120)hist.shift();status();if(tab==='Performance')meters();}
+  if(j.t==='stats'){st=j;hist.push(j.fps||0);if(hist.length>120)hist.shift();status();if(tab==='Performance')meters();if(densityNote&&(tab==='Look'||tab==='Performance')&&!document.querySelector('.sl.drag'))densityNote();}
 }
 function status(){const s=$('status'),off=info.paused||!!st.why;s.classList.toggle('off',off);const t=info.paused?'Paused':st.why?st.why:st.fps?`${Math.round(st.fps)} fps`:'Starting';s.replaceChildren(el('i'),el('span',null,{textContent:t}));s.title=t+(!off&&st.active>1?` on ${st.active} displays`:'');}
 function playing(){const b=$('pause'),t=info.paused?'Resume':'Pause';b.ariaLabel=b.title=t;b.innerHTML=info.paused?'<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>':'<svg viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13"/></svg>';}

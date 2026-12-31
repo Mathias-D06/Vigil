@@ -1078,6 +1078,7 @@ const R=k=>{const l=LOOKS[S.look];return l&&k in l&&!touched[k]?l[k]:S[k];};
 const $=i=>document.getElementById(i), cv=$('c');
 const gl=cv.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'low-power'});
 if(!gl){$('err').style.display='grid';throw new Error('WebGL2 unavailable');}
+let gpuName='';try{const dbg=gl.getExtension('WEBGL_debug_renderer_info');gpuName=String((dbg&&gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL))||gl.getParameter(gl.RENDERER)||'');}catch(e){}
 
 // start() only hands the code to the driver, finish() waits for it
 function start(fs){
@@ -1528,7 +1529,17 @@ function loop(t){
   const gap=t-last;last=t;if(S.gfx===0)adapt(gap,cap);
   update(Math.min(.05,gap/1000));draw();stats(t);
 }
-window.Vigil={waiting:()=>waiting,WORLDS,HEADS,puffs,WALK,pickWorld,eyeOn,spine,clock(t){wc=t;},DEF,LIM,LEVELS,FPS,SETS,auto,encode,limit,S,E,R,LOOKS,KEY,wantStyle,FORMS,THEMES,set,flatten,update,draw,look(x,y){mx=x;my=y;if(!smInit){smx=x;smy=y;smInit=true;}lastMove=now;},point(x,y){move({clientX:x,clientY:y});},tap(x,y){down({clientX:x,clientY:y});},sheet(v){sheetTarget=clamp(Number(v)||0,-.5,.5);if(calm.matches)sheetShift=sheetTarget;},relayout(){dirty=true;},form(i){doBlink(i);},pendingForm(){return pending>=0?pending:E.form;},click(x,y){const s=eyeSize(),d=W/cv.clientWidth;down({clientX:(x*s+W/2)/d,clientY:(H/2-(y-posY())*s)/d});}};
+const grid=()=>{
+  const d=Math.min(window.devicePixelRatio||1,3)*Q('gfx_scale')/100;
+  const w=cv.clientWidth?Math.max(2,Math.round(cv.clientWidth*d)):(W||Math.max(2,Math.round(320*d)));
+  const h=cv.clientHeight?Math.max(2,Math.round(cv.clientHeight*d)):(H||Math.max(2,Math.round(180*d)));
+  const st=SETS[R('chars')]||SETS[0],cap=Q('gfx_cols'),req=R('density'),span=Math.max(w,Math.min(h*1.1,w*1.6));
+  let c=Math.max(4,Math.round(span/Math.min(req,cap)));if(st.o===3)c+=c%2;
+  const r=Math.round(c*st.a),co=Math.ceil(w/c),ro=Math.ceil(h/r);
+  const mc=Math.min(480,Math.max(120,Math.floor(span/4)));
+  return {cols:co,rows:ro,cw:c,ch:r,cap,req,maxCols:mc,w,h,level:S.gfx||auto.level,gfx:S.gfx};
+};
+window.Vigil={grid,gpu:()=>gpuName,waiting:()=>waiting,WORLDS,HEADS,puffs,WALK,pickWorld,eyeOn,spine,clock(t){wc=t;},DEF,LIM,LEVELS,FPS,SETS,auto,encode,limit,S,E,R,LOOKS,KEY,wantStyle,FORMS,THEMES,set,flatten,update,draw,look(x,y){mx=x;my=y;if(!smInit){smx=x;smy=y;smInit=true;}lastMove=now;},point(x,y){move({clientX:x,clientY:y});},tap(x,y){down({clientX:x,clientY:y});},sheet(v){sheetTarget=clamp(Number(v)||0,-.5,.5);if(calm.matches)sheetShift=sheetTarget;},relayout(){dirty=true;},form(i){doBlink(i);},pendingForm(){return pending>=0?pending:E.form;},click(x,y){const s=eyeSize(),d=W/cv.clientWidth;down({clientX:(x*s+W/2)/d,clientY:(H/2-(y-posY())*s)/d});}};
 if(!window.VIGIL_MANUAL)requestAnimationFrame(t=>{last=t;loop(t);});
 }
 </script>
