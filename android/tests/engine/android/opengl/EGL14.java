@@ -1,0 +1,7 @@
+package android.opengl;
+public class EGL14 {
+    public static final int EGL_DEFAULT_DISPLAY = 0, EGL_RED_SIZE = 1, EGL_GREEN_SIZE = 2, EGL_BLUE_SIZE = 3, EGL_RENDERABLE_TYPE = 4, EGL_NONE = 5, EGL_CONTEXT_CLIENT_VERSION = 6, EGL_CONTEXT_LOST = 7; public static final EGLDisplay EGL_NO_DISPLAY = null; public static final EGLContext EGL_NO_CONTEXT = null; public static final EGLSurface EGL_NO_SURFACE = null;
+    public static EGLDisplay eglGetDisplay(int d) { return new EGLDisplay(); } public static boolean eglInitialize(EGLDisplay d, int[] a, int i, int[] b, int j) { return true; } public static boolean eglChooseConfig(EGLDisplay d, int[] a, int i, EGLConfig[] c, int j, int k, int[] n, int l) { c[0] = new EGLConfig(); n[0] = 1; return true; }
+    public static EGLContext eglCreateContext(EGLDisplay d, EGLConfig c, EGLContext s, int[] a, int i) { return new EGLContext(); } public static EGLSurface eglCreateWindowSurface(EGLDisplay d, EGLConfig c, Object s, int[] a, int i) { return new EGLSurface(); } public static boolean eglMakeCurrent(EGLDisplay d, EGLSurface a, EGLSurface b, EGLContext c) { return true; }
+    public static int eglGetError() { return 0; } public static boolean eglDestroyContext(EGLDisplay d, EGLContext c) { return true; } public static boolean eglReleaseThread() { return true; } public static boolean eglDestroySurface(EGLDisplay d, EGLSurface s) { return true; } public static boolean eglSwapBuffers(EGLDisplay d, EGLSurface s) { return true; }
+}

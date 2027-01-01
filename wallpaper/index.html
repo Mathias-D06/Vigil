@@ -621,7 +621,7 @@ vec4 drawSpider(vec2 q){
   o.rgb+=red*(exp(-nl*11.)*.26+exp(-max(0.,nearC)*7.)*.20)*(1.-o.a); return o;
 }
 vec4 drawScorpion(vec2 q){
-  const float Z=1.32; cq/=Z; q=uSpine[0].xy+(q-uSpine[0].xy)/Z;
+  const float Z=.72; /* its size: WALK[4] holds its steps at the same scale */ cq/=Z; q=uSpine[0].xy+(q-uSpine[0].xy)/Z;
   vec2 b=uSpine[0].xy; float ba=uSpine[0].z, st=uSpine[9].z, T=uWt; vec2 f=vec2(cos(ba),sin(ba)), n=vec2(-f.y,f.x), l=vec2(dot(q-b,f),dot(q-b,n)); vec4 o=vec4(0); nearC=length(vec2(max(0.,abs(l.x)-.16),l.y))-.12; nearC*=Z; if(length(q-b)>.85){cq*=Z;return o;}
   vec3 dp=K(vec3(.10,.18,.85),uA), md=K(vec3(.32,.48,1.),mix(uA,uB,.35)), hi=K(vec3(.80,.90,1.),uB); float nl=9.;
   for(int i=0;i<8;i++){float s=i<4?1.:-1.;int k=i%4;vec4 F=uSpine[1+i];vec2 r=b+f*(.070-.055*float(k))+n*s*.055,g=leg(q,r,b+(F.xy-b)/Z,k<2?f:-f,.045);nl=min(nl,min(g.x,g.y));o=over(o,mix(dp,md,.35+.6*F.z),max(ln(g.x,.012),ln(g.y,.006)));}
@@ -630,14 +630,17 @@ vec4 drawScorpion(vec2 q){
     float d=length(l-(p+e)*.5)-w; d=min(d,seg(l,p,e)-w*.70); nl=min(nl,max(0.,d)); if(i<7){o=over(o,mix(dp,md,.75),rstep(cq*.6,-.006,d));o=over(o,hi,rstep(w*.75,w*.2,length(l-(p+e)*.5))*.75);}
     else{o=over(o,hi,rstep(cq*.6,-.006,length(l-p)-.034));vec2 v=e-p;o=over(o,vec3(1),ln(seg(l,p,p+v*.9+vec2(v.y,-v.x)*side*.35),.007));} p=e;}
   for(float s=-1.;s<=1.;s+=2.){                                          // arms and pincers
-    float wv=.03*sin(T*hr(1.9)+s*1.3), op=.30+.16*sin(T*hr(2.3)+s)+.30*st; vec2 L=vec2(l.x,l.y*s),a=vec2(.105,.060),e=vec2(.185+wv,.185),h=vec2(.300+wv*1.6,.165-.03*st);
+    float wv=.03*sin(T*hr(1.9)+s*1.3), op=.30+.16*sin(T*hr(2.3)+s)+.30*st; vec2 L=vec2(l.x,l.y*s),a=vec2(.120,.055),e=vec2(.185+wv,.185),h=vec2(.300+wv*1.6,.165-.03*st);
     float d=min(seg(L,a,e),seg(L,e,h)); nl=min(nl,d); o=over(o,mix(md,hi,.25),ln(d,.020)); o=over(o,hi,ln(length(L-e),.020));
     vec2 k=rot(.42)*(L-h); float pm=length((k-vec2(.040,0.))/vec2(.074,.054)); o=over(o,mix(md,hi,.15+.5*sqrt(max(0.,1.-pm*pm))),rstep(1.1,.85,pm));
     for(float j=-1.;j<=1.;j+=2.){vec2 g0=vec2(.080,j*.030),g1=g0+vec2(cos(op),j*sin(op))*.062,g2=g1+vec2(cos(op*.4),-j*sin(op*.4+.18))*.078;float c=min(seg(k,g0,g1),seg(k,g1,g2));nl=min(nl,c);o=over(o,mix(md,hi,.45),ln(c,mix(.024,.006,smoothstep(.09,.21,k.x))));}
   }
   float bx=clamp((l.x+.24)/.375,0.,1.), bw=mix(.044,.082,smoothstep(0.,.75,bx))*(1.-.35*smoothstep(.86,1.,bx)), in_=step(l.x,.135)*step(-.24,l.x)*rstep(bw+cq*.5,bw-cq*.3,abs(l.y)); // plated back
   float u=l.y/bw, pl=fract((l.x+.03*u*u)*19.), sh=sqrt(max(0.,1.-u*u)); o=over(o,mix(dp,mix(md,hi,.65*sh),smoothstep(.02,.45,pl)*(.35+.65*sh)),in_); o=over(o,hi,in_*rstep(.20,.06,abs(u))*step(.35,pl)*.85);
-  for(float s=-1.;s<=1.;s+=2.)o=over(o,vec3(1),rstep(.011+cq*.35,.003,length(l-vec2(.095,s*.020))));
+  vec2 h=vec2(l.x-.165,abs(l.y)); float jw=.006*sin(T*hr(3.1))+.012*st, hw=mix(.078,.040,smoothstep(-.03,.075,h.x)), hd=length(vec2(max(0.,abs(h.x-.008)-.030),max(0.,h.y-hw+.034)))-.034, hc=sqrt(clamp(1.-sqr(h.y/hw),0.,1.)); // the head: a plate like those on the back, narrowing to the front
+  float ja=min(seg(h,vec2(.055,.020),vec2(.100,.028+jw))-.013,seg(h,vec2(.100,.028+jw),vec2(.128,.012+jw))-.007); nl=min(nl,max(0.,min(hd,ja))); o=over(o,mix(md,hi,.55),rstep(cq*.6,-cq*.3,ja)); // two small jaws
+  o=over(o,dp*.6,rstep(.008+cq*.8,.004,hd)*rstep(-.005,-.030,h.x)); o=over(o,mix(md,hi,.15+.75*hc),rstep(cq*.5,-cq*.4,hd)); // set off from the back by a dark line
+  o=over(o,dp*.15,rstep(.011+cq*.42,.006+cq*.1,length(h-vec2(.022,.021)))); // eyes
   o.rgb+=dp*(exp(-nl*13.)*.30)*(1.-o.a); cq*=Z; return o;
 }
 vec4 drawCompanion(vec2 q){
@@ -1033,11 +1036,11 @@ const S={
   hole_style:0, hole_size:100, hole_angle:0, hole_speed:100, hole_color:0, hole_on:true,
   scale:100, pos:0, tracking:100, glitch:100, dust:50, noise:40, lashes:true, squint:true,
   bg_style:0, cursor_fx:0, companion:0,
-  ph_tap:0, ph_tilt:100, ph_saver:true,
+  ph_tap:0, ph_tilt:100, ph_saver:1,
   code:""};
 const DEF=Object.assign({},S);
 const KEY=['iris','dial','chip','gal','hole'], STYLES=4;
-const LIM={form:[0,5],click:[0,3],theme:[0,6],gfx:[0,5],fps:[0,7],gfx_scale:[40,100],gfx_samp:[0,2],gfx_cols:[120,480],look:[0,10],chars:[0,11],finish:[0,6],finish_amt:[0,100],density:[120,480],contrast:[50,200],bright:[-40,40],shadows:[0,60],coverage:[40,100],backdrop:[0,100],glow:[0,120],flicker:[0,100],light:[0,100],iris_style:[0,3],iris_pupil:[0,4],iris_size:[60,150],iris_detail:[50,200],iris_tone:[0,100],iris_color:[0,7],dial_style:[0,3],dial_sec:[0,2],dial_width:[60,160],dial_glow:[0,150],dial_color:[0,7],chip_style:[0,3],chip_detail:[60,180],chip_core:[50,150],chip_speed:[0,300],chip_color:[0,7],gal_style:[0,3],gal_arms:[2,6],gal_twist:[30,200],gal_tilt:[0,100],gal_speed:[0,300],gal_color:[0,7],hole_style:[0,3],hole_size:[60,150],hole_angle:[-90,90],hole_speed:[0,300],hole_color:[0,7],scale:[50,200],pos:[-40,40],tracking:[20,200],glitch:[0,150],dust:[0,100],noise:[0,100],bg_style:[0,7],cursor_fx:[0,4],companion:[0,4],world:[0,7],world_col:[0,1],world_size:[50,200],world_speed:[0,300],world_detail:[50,150],ph_tap:[0,2],ph_tilt:[0,200]}; // the range every number is held to, whatever a code or file asks for
+const LIM={form:[0,5],click:[0,3],theme:[0,6],gfx:[0,5],fps:[0,7],gfx_scale:[40,100],gfx_samp:[0,2],gfx_cols:[120,480],look:[0,10],chars:[0,11],finish:[0,6],finish_amt:[0,100],density:[120,480],contrast:[50,200],bright:[-40,40],shadows:[0,60],coverage:[40,100],backdrop:[0,100],glow:[0,120],flicker:[0,100],light:[0,100],iris_style:[0,3],iris_pupil:[0,4],iris_size:[60,150],iris_detail:[50,200],iris_tone:[0,100],iris_color:[0,7],dial_style:[0,3],dial_sec:[0,2],dial_width:[60,160],dial_glow:[0,150],dial_color:[0,7],chip_style:[0,3],chip_detail:[60,180],chip_core:[50,150],chip_speed:[0,300],chip_color:[0,7],gal_style:[0,3],gal_arms:[2,6],gal_twist:[30,200],gal_tilt:[0,100],gal_speed:[0,300],gal_color:[0,7],hole_style:[0,3],hole_size:[60,150],hole_angle:[-90,90],hole_speed:[0,300],hole_color:[0,7],scale:[50,200],pos:[-40,40],tracking:[20,200],glitch:[0,150],dust:[0,100],noise:[0,100],bg_style:[0,7],cursor_fx:[0,4],companion:[0,4],world:[0,7],world_col:[0,1],world_size:[50,200],world_speed:[0,300],world_detail:[50,150],ph_tap:[0,2],ph_tilt:[0,200],ph_saver:[0,2]}; // the range every number is held to, whatever a code or file asks for
 let hostFps=0;
 // ---- graphics quality. Auto moves between these levels by watching the frame rate
 const FPS=[30,60,90,120,144,165,240,0], LEVELS=[null,
@@ -1221,7 +1224,7 @@ const spawnPart=(x,y,vx,vy,max,kind)=>{const i=parts.findIndex(p=>p.life<=0);con
 const wrap=a=>a-Math.PI*2*Math.round(a/(Math.PI*2)), feet=Array.from({length:8},()=>({fx:0,fy:0,tx:0,ty:0,t:1}));
 const HEADS=[[-.60,-.04,.24],[.06,.40,.31],[.66,.08,.25]], puffs=HEADS.map(()=>({dx:1,dy:0,age:-1,grow:1}));
 // how each walker stands: feet forward and to the side of its middle, then its speed, how fast it turns and how long a step is
-const WALK={2:{rest:[[.34,.19],[.13,.34],[-.12,.35],[-.36,.23]],v:.55,turn:3.2,step:.13,stop:.30},4:{rest:[[.17,.31],[.04,.38],[-.13,.38],[-.28,.31]],v:.62,turn:2.6,step:.15,stop:.58}};
+const WALK={2:{rest:[[.34,.19],[.13,.34],[-.12,.35],[-.36,.23]],v:.55,turn:3.2,step:.13,stop:.30},4:{rest:[[.093,.169],[.022,.207],[-.071,.207],[-.153,.169]],v:.42,turn:2.6,step:.082,stop:.316}};
 let goal=[0,0],turn=0,goalWait=0,nextPuff=9,strike=0,curl=1,wc=0; // wc: the worlds' own clock
 const restAt=(k,i)=>{const b=spine[0],r=WALK[k].rest[i%4],s=i<4?1:-1,c=Math.cos(b.z),n=Math.sin(b.z);return [b.x+c*r[0]-n*r[1]*s,b.y+n*r[0]+c*r[1]*s];};
 const syncComp=()=>{
@@ -1539,7 +1542,7 @@ const grid=()=>{
   const mc=Math.min(480,Math.max(120,Math.floor(span/4)));
   return {cols:co,rows:ro,cw:c,ch:r,cap,req,maxCols:mc,w,h,level:S.gfx||auto.level,gfx:S.gfx};
 };
-window.Vigil={grid,gpu:()=>gpuName,waiting:()=>waiting,WORLDS,HEADS,puffs,WALK,pickWorld,eyeOn,spine,clock(t){wc=t;},DEF,LIM,LEVELS,FPS,SETS,auto,encode,limit,S,E,R,LOOKS,KEY,wantStyle,FORMS,THEMES,set,flatten,update,draw,look(x,y){mx=x;my=y;if(!smInit){smx=x;smy=y;smInit=true;}lastMove=now;},point(x,y){move({clientX:x,clientY:y});},tap(x,y){down({clientX:x,clientY:y});},sheet(v){sheetTarget=clamp(Number(v)||0,-.5,.5);if(calm.matches)sheetShift=sheetTarget;},relayout(){dirty=true;},form(i){doBlink(i);},pendingForm(){return pending>=0?pending:E.form;},click(x,y){const s=eyeSize(),d=W/cv.clientWidth;down({clientX:(x*s+W/2)/d,clientY:(H/2-(y-posY())*s)/d});}};
+window.Vigil={grid,gpu:()=>gpuName,waiting:()=>waiting,WORLDS,HEADS,puffs,WALK,pickWorld,eyeOn,spine,clock(t){wc=t;},DEF,LIM,LEVELS,FPS,SETS,auto,encode,decode,limit,S,E,R,LOOKS,KEY,wantStyle,FORMS,THEMES,set,flatten,update,draw,look(x,y){mx=x;my=y;if(!smInit){smx=x;smy=y;smInit=true;}lastMove=now;},point(x,y){move({clientX:x,clientY:y});},tap(x,y){down({clientX:x,clientY:y});},sheet(v){sheetTarget=clamp(Number(v)||0,-.5,.5);if(calm.matches)sheetShift=sheetTarget;},relayout(){dirty=true;},form(i){doBlink(i);},pendingForm(){return pending>=0?pending:E.form;},click(x,y){const s=eyeSize(),d=W/cv.clientWidth;down({clientX:(x*s+W/2)/d,clientY:(H/2-(y-posY())*s)/d});}};
 if(!window.VIGIL_MANUAL)requestAnimationFrame(t=>{last=t;loop(t);});
 }
 </script>

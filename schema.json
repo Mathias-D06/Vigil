@@ -914,10 +914,14 @@
    ],
    [
     "ph_saver",
-    "30 fps in battery saver",
-    "cb",
-    null,
-    true
+    "In battery saver",
+    "dd",
+    [
+     "Carry on",
+     "Slow to 30",
+     "Pause"
+    ],
+    1
    ]
   ]
  ],

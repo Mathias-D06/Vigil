@@ -285,6 +285,7 @@
   text-wrap:balance;
 }
 #mix-chip{
+  margin-right:44px;
   font-size:11px;
   font-weight:600;
   color:var(--on-a);
@@ -299,7 +300,7 @@
   position:absolute;
   z-index:2;
   top:0;
-  right:6px;
+  right:48px;
   height:44px;
   padding:0 10px;
   gap:5px;
@@ -307,7 +308,17 @@
   background:none;
   border-color:transparent;
 }
-#undo:not([hidden])~#handle #mix-chip{margin-right:72px;}
+#undo:not([hidden])~#handle #mix-chip{margin-right:118px;}
+#ui #find{
+  position:absolute;
+  z-index:2;
+  top:0;
+  right:4px;
+  width:44px;
+  padding:0;
+}
+#ui #find .ic,#ui #find .ic svg{width:18px;height:18px;flex-basis:18px;}
+#ui #find[aria-pressed=true]{color:var(--b);}
 
 #sheet{
   width:100%;
@@ -388,6 +399,68 @@
   text-decoration:none;
 }
 
+/* ---- pictures: grey ones take the colour of the eye. Padding keeps their shape, as an old WebView has no aspect-ratio ---- */
+#sheet .pic{
+  display:block;
+  position:relative;
+  width:100%;
+  padding-top:62%;
+  border-radius:9px;
+  overflow:hidden;
+  background:#000 center/cover;
+  box-shadow:0 0 0 1px rgba(255,255,255,0.12);
+}
+#sheet .pic.tint::after{
+  content:"";
+  position:absolute;
+  top:0;right:0;bottom:0;left:0;
+  background:var(--ta,var(--a));
+  mix-blend-mode:color;
+  opacity:.92;
+}
+#sheet .pics{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px;
+  margin-top:8px;
+}
+#sheet .pics.round{grid-template-columns:repeat(4,minmax(0,1fr));}
+#sheet .pics.five{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;}
+#sheet .pics button{
+  flex-direction:column;
+  justify-content:flex-start;
+  gap:6px;
+  height:auto;
+  padding:5px 4px 6px;
+  border-radius:12px;
+  font-size:12.5px;
+  font-weight:500;
+  line-height:1.2;
+  white-space:normal;
+  color:var(--ink);
+}
+#sheet .pics.round .pic{padding-top:100%;border-radius:50%;}
+#sheet .pics button[aria-pressed=true]{background:var(--a-soft);border-color:var(--b);font-weight:700;}
+#sheet .pics button[aria-pressed=true] .pic{box-shadow:0 0 0 2px var(--b);}
+
+/* ---- find a setting, and how the wallpaper last ran ---- */
+#sheet .hits{display:grid;gap:6px;align-content:start;margin-top:8px;min-height:calc(44vh - 96px);}
+#sheet .hits button{
+  justify-content:space-between;
+  gap:12px;
+  height:auto;
+  min-height:44px;
+  padding:6px 12px;
+  white-space:normal;
+  text-align:left;
+  color:var(--ink);
+  background:rgba(255,255,255,0.055);
+}
+#sheet .hits button span:last-child{flex:0 0 auto;font-weight:500;color:var(--muted);}
+#sheet .ran{font-size:22px;font-weight:700;color:var(--a);margin:6px 0 0;}
+@keyframes flash{from{border-color:var(--b);background:var(--a-soft);}}
+#sheet .f.flash{animation:flash 1400ms ease-out;}
+
 /* ---- presets: one tap to use, and a button to change each ---- */
 #sheet .presets{
   display:grid;
@@ -396,7 +469,7 @@
   margin-top:8px;
 }
 #sheet .pre{
-  display:flex;
+  position:relative;
   border-radius:12px;
   border:1px solid var(--line);
   background:rgba(255,255,255,0.04);
@@ -409,11 +482,9 @@
   color:var(--ink);
 }
 #sheet .pre button:first-child{
-  flex:1;
-  min-width:0;
-  justify-content:flex-start;
-  gap:7px;
-  padding:6px 0 6px 11px;
+  display:block;
+  width:100%;
+  padding:5px 5px 0;
   font-size:13px;
   font-weight:600;
   line-height:1.2;
@@ -421,14 +492,8 @@
   white-space:normal;
   overflow-wrap:anywhere;
 }
-#sheet .pre button i{
-  width:9px;
-  height:9px;
-  flex:0 0 9px;
-  border-radius:50%;
-  box-shadow:0 0 0 1px rgba(255,255,255,0.22);
-}
-#sheet .pre button:last-child{flex:0 0 44px;width:44px;padding:0;font-size:18px;font-weight:700;}
+#sheet .pre button>span{display:flex;align-items:center;min-height:44px;padding:0 42px 0 6px;}
+#sheet .pre button:last-child{position:absolute;right:0;bottom:0;width:44px;padding:0;font-size:18px;font-weight:700;}
 #sheet .pre.on{border-color:var(--b);background:var(--a-soft);}
 #sheet .pre button[aria-expanded=true]{color:var(--b);}
 
@@ -445,9 +510,8 @@
   align-items:flex-start;
   justify-content:flex-start;
   gap:4px;
-  min-height:66px;
   height:auto;
-  padding:10px 11px;
+  padding:5px 5px 9px;
   text-align:left;
   white-space:normal;
   border-radius:12px;
@@ -462,18 +526,12 @@
   font-size:13px;
   font-weight:700;
   line-height:1.2;
-  width:100%;
+  padding:4px 5px 0;
   text-wrap:balance;
 }
-#sheet .worlds button .wd{
-  width:9px;
-  height:9px;
-  flex:0 0 9px;
-  border-radius:50%;
-  box-shadow:0 0 0 1px rgba(255,255,255,0.22);
-}
 #sheet .worlds button .wn{
-  font-size:11.5px;
+  padding:0 5px;
+  font-size:12px;
   font-weight:400;
   line-height:1.25;
   color:var(--muted);
@@ -687,10 +745,9 @@
   #tabs button{font-size:12px;padding:0 5.5px;min-width:44px;}
   #ui #dock button{font-size:12px;padding:0 6px;gap:3px;}
   #ui #dock button .ic,#ui #dock button .ic svg{width:14px;height:14px;flex-basis:14px;}
-  #sheet .worlds button{padding:9px 9px;}
 }
 @media (prefers-reduced-motion:reduce){
-  #ui button,#tab-pill,#drawer,#sheet.enter,#toast,#wait,#sheet input[type=checkbox]::after,#sheet input[type=range]::-webkit-slider-thumb{
+  #ui button,#tab-pill,#drawer,#sheet.enter,#sheet .f.flash,#toast,#wait,#sheet input[type=checkbox]::after,#sheet input[type=range]::-webkit-slider-thumb{
     transition-property:opacity,background-color,border-color,color !important;
     transition-duration:120ms !important;
     animation:none !important;
@@ -708,6 +765,7 @@
     <div id="drawer-clip">
       <div id="drawer">
         <button id="undo" hidden><span class="ic" aria-hidden="true"></span><span>Undo</span></button>
+        <button id="find" aria-label="Find a setting" aria-pressed="false"><span class="ic" aria-hidden="true"></span></button>
         <div id="handle" aria-hidden="true">
           <div id="grab"></div>
           <div id="head-row"><span id="sheet-title"></span><span id="mix-chip" hidden>Your mix</span></div>
@@ -729,7 +787,7 @@
 </div>
 <script>
 {
-const V=window.Vigil,SCHEMA=/*SCHEMA*/,entries=l=>l.reduce((o,e)=>(o[e[0]]=e[1],o),{}),G=entries(SCHEMA),$=i=>document.getElementById(i),el=(t,p,x={})=>{const e=Object.assign(document.createElement(t),x);p&&p.append(e);return e;};
+const V=window.Vigil,SCHEMA=/*SCHEMA*/,TH=/*THUMBS*/,entries=l=>l.reduce((o,e)=>(o[e[0]]=e[1],o),{}),G=entries(SCHEMA),$=i=>document.getElementById(i),el=(t,p,x={})=>{const e=Object.assign(document.createElement(t),x);p&&p.append(e);return e;};
 const TOUCH=window.VigilApp||matchMedia('(hover:none)').matches;
 const CALM=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const say=t=>TOUCH?String(t)
@@ -742,6 +800,7 @@ const say=t=>TOUCH?String(t)
 const worldIs=i=>V.S.world===i&&['bg_style','companion','cursor_fx'].every(k=>V.S[k]===V.WORLDS[i].s[k]);
 const NAMES=V.FORMS,DEF=V.DEF,APP=window.VigilApp;
 const ICONS={
+  find:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
   set:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 14l2.5-2.5L13 14l3-3 2 2"/></svg>',
   tune:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/></svg>',
   done:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
@@ -756,6 +815,7 @@ $('rand').firstChild.innerHTML=ICONS.rand;
 $('copy').firstChild.innerHTML=ICONS.copy;
 $('reset').firstChild.innerHTML=ICONS.reset;
 $('undo').firstChild.innerHTML=ICONS.undo;
+$('find').firstChild.innerHTML=ICONS.find;
 
 let view=null,open=false,toastTimer=0,eye=0,P=[],undo=[],undoAt=-1e9;   // eye: the one last picked here; P: the presets
 const LK=[...new Set([].concat(...V.LOOKS.map(l=>l?Object.keys(l):[])))],want=i=>entries(LK.map(k=>[k,V.LOOKS[i]&&k in V.LOOKS[i]?V.LOOKS[i][k]:DEF[k]]));
@@ -853,11 +913,21 @@ function updateDensityNotes(){
     if(cn.textContent!==msg)cn.textContent=msg;
   }
 }
+const QNOTE=['Watches the frame rate and picks a level that runs smoothly.','Fewer characters and no glow. Easiest on the battery.','Balanced, with every effect.','Sharper, with more characters.','The most characters, for a fast graphics chip.','Set each part yourself.'];
+const pic=(p,k,tint,colour)=>{const i=el('i',p,{className:tint?'pic tint':'pic'});i.setAttribute('aria-hidden','true');if(TH[k])i.style.backgroundImage=`url(${TH[k]})`;if(colour)i.style.setProperty('--ta',colour);return i;};
+// how the wallpaper ran the last time it was on screen. It stops while this page is open, so there is nothing live to show
+const status=()=>{try{return JSON.parse(APP.status())||{};}catch(e){return {};}};
+function showRan(){
+  const v=$('ran');if(!v)return;const r=status().ran,q=r&&['Low','Medium','High','Ultra','Custom'][r.level-1];
+  v.textContent=!r?'Not measured yet':r.why===2?'Paused':`${Number(r.fps)} fps`;
+  $('ran-note').textContent=!r?'Set Vigil as your wallpaper, look at your home screen for a few seconds, then come back.':r.why===2?'Battery saver is on. You can change this under Eye.':`The last time it was on screen, at ${q} quality${r.auto?', picked by Auto':''}.${['',' Battery saver was holding it to 30.','',' It had slowed down because nobody was touching it.'][r.why]||''}`;
+}
+window.onRan=showRan;
 const dot=t=>`<i style="background:${cssRgb(t.a)}"></i>`;
 
 function control(p,[k,label,type,o,def]){
   if(k==='bg_style'){const h=el('div',p,{className:'f mix-head'});el('div',h,{className:'subhead',textContent:'Mix your own'});}
-  const f=el('div',p,{className:'f'});
+  const f=el('div',p,{className:'f'});f.dataset.f=k;
   if(k==='look')label='Ready-made look';
   label=say(label);if(type==='dd')o=o.map(say);
   if(k==='gfx')o=[...o.slice(0,5),'Custom'];
@@ -910,21 +980,24 @@ function control(p,[k,label,type,o,def]){
   if(k==='world'){
     const box=el('div',f,{className:'worlds'});box.setAttribute('role','group');box.setAttribute('aria-label',label);
     V.WORLDS.forEach((w,i)=>{
-      const th=V.THEMES[w.s.theme];
       const b=el('button',box,{type:'button'});b.dataset.k=k;b.dataset.i=i;
-      const top=el('span',b,{className:'wt'});
-      el('i',top,{className:'wd',style:`background:${cssRgb(th.a)}`});
-      el('span',top,{textContent:w.name});
+      pic(b,'w'+i);
+      el('span',b,{className:'wt',textContent:w.name});
       el('span',b,{className:'wn',textContent:say(w.note)});
       b.onclick=()=>{put(k,i);toast(w.name);sync();};
     });
     return;
   }
-  const box=el('div',f,{className:'o'});box.setAttribute('role','group');box.setAttribute('aria-label',label);
+  const form=k.endsWith('_style')?V.KEY.indexOf(k.split('_')[0]):-1,pre=k==='look'?'l':k==='iris_pupil'?'p':form>=0?'s'+form:'';   // these have pictures
+  const box=el('div',f,{className:!pre?'o':k==='look'?'pics':k==='iris_pupil'?'pics round five':'pics round'});box.setAttribute('role','group');box.setAttribute('aria-label',label);
+  if(k==='iris_pupil'){el('p',f,{className:'note',textContent:TOUCH?'Round narrows to a slit when touched.':'Round narrows to a slit when you hover over it.'});o=['Round',...o.slice(1)];}
+  if(k==='gfx')el('p',f,{className:'note',id:'gfx-note'});
+  if(k==='fps'&&APP){const hz=status().hz;if(hz)el('p',f,{className:'note',textContent:`Your screen goes up to ${Number(hz)} Hz, so higher limits make no difference.`});}
   const opts=k==='look'?['Default',...o.slice(1)]:type==='theme'?['Same as main',...V.THEMES.map(t=>t.name)]:o;
   opts.forEach((t,i)=>{
     const th=type==='theme'?V.THEMES[i-1]:k==='theme'?V.THEMES[i]:null;
-    const b=el('button',box,th&&t!=='Custom'?{innerHTML:dot(th),className:'sw',title:t}:{textContent:t});
+    const b=el('button',box,th&&t!=='Custom'?{innerHTML:dot(th),className:'sw',title:t}:pre?{}:{textContent:t});
+    if(pre){pic(b,pre+i,k!=='look'||i<8);el('span',b,{textContent:t});}
     if(b.title)b.setAttribute('aria-label',t);
     b.dataset.k=k;b.dataset.i=i;
     b.onclick=()=>{
@@ -943,6 +1016,7 @@ function control(p,[k,label,type,o,def]){
 let menu=-1,every=false;
 const now=()=>({c:V.encode(),e:V.eyeOn()?V.pendingForm():0});
 const presetOn=o=>{const n=now();return o.c===n.c&&(!V.eyeOn()||o.e===n.e);};
+const picOf=(b,o)=>{const l=V.decode(o.c)||{},v=k=>k in l?l[k]:DEF[k],k=V.KEY[o.e];return v('world')&&!v('eye_show')?pic(b,'w'+v('world')):pic(b,'s'+o.e+v(k+'_style'),true,o.d);};
 const redraw=()=>{const y=$('sheet').scrollTop;shown='';render();$('sheet').scrollTop=y;};
 function wear(c,e){
   const snap={s:JSON.stringify(V.S),eye,at:V.pendingForm(),P},ok=V.set('code',c);V.set('code','');
@@ -951,12 +1025,12 @@ function wear(c,e){
   V.flatten();showEye(e);save(31);return true;
 }
 function presets(p){
-  const f=el('div',p,{className:'f'}),list=every?P:P.slice(0,Math.max(4,menu+1));el('div',f,{className:'n',textContent:'Presets'});
+  const f=el('div',p,{className:'f'});f.dataset.f='presets';const list=every?P:P.slice(0,Math.max(4,menu+1));el('div',f,{className:'n',textContent:'Presets'});
   if(!P.length)el('p',f,{className:'note',textContent:say('Save what you have now, then bring it back with one click.')});
   const box=P.length?el('div',f,{className:'presets'}):document.createElement('div');box.setAttribute('role','group');box.setAttribute('aria-label','Presets');
   list.forEach((o,i)=>{
     const d=el('div',box,{className:'pre'}),b=el('button',d,{type:'button'});b.dataset.k='preset';b.dataset.i=i;
-    el('i',b,{style:`background:${o.d}`});el('span',b,{textContent:o.n});
+    picOf(b,o);el('span',b,{textContent:o.n});
     b.onclick=()=>{if(wear(o.c,o.e)){toast(o.n);sync();}};
     const m=el('button',d,{type:'button',textContent:'⋯'});m.setAttribute('aria-label',`Change ${o.n}`);m.setAttribute('aria-expanded',menu===i);
     m.onclick=()=>{menu=menu===i?-1:i;redraw();const t=document.querySelectorAll('#sheet .pre button:last-child')[i];if(t)t.focus({preventScroll:true});if(menu===i)$('pname').scrollIntoView({block:'nearest'});};
@@ -981,15 +1055,46 @@ function presets(p){
   if(P.length>list.length||every&&P.length>4)btn(r,every?'Show fewer':`Show all ${P.length}`,()=>{every=!every;menu=-1;redraw();});
 }
 
+// ---- find: go to any setting by name
+const WHERE=[];
+for(const [g,l] of SCHEMA)for(const [k,label] of l)if(!/_on$/.test(k)&&(APP?k!=='gfx_stats':g!=='Phone'))
+  WHERE.push([k==='look'?'Ready-made look':k==='code'?'Paste a settings code':say(label).replace(/ \((%|columns|degrees)\)$/,''),NAMES.includes(g)?g:g==='Living worlds'?'World':g==='Look'||g==='Graphics'?g:'Eye',k]);
+WHERE.push(['Presets','World','presets'],['Reset everything','Eye','all']);if(APP)WHERE.push(['Speed on your home screen','Graphics','ran']);
+let query='',before=null,aim=null;                      // aim: the setting to go to once its page is there. An eye takes a blink to change
+function find(p){
+  const q=el('input',p,{type:'text',id:'q',value:query,placeholder:'Glow, speed, colour…',spellcheck:false,autocomplete:'off'}),box=el('div',p,{className:'hits'}),none=el('p',p,{className:'note'});
+  q.setAttribute('aria-label','Find a setting');none.setAttribute('role','status');
+  const list=()=>{
+    query=q.value;const t=query.trim().toLowerCase(),at=w=>w[0].toLowerCase().startsWith(t)?0:1;box.textContent='';
+    const hits=WHERE.filter(w=>(w[0]+' '+w[1]).toLowerCase().includes(t)).sort((a,b)=>at(a)-at(b)).slice(0,t?40:8);
+    hits.forEach(w=>{const b=el('button',box,{type:'button'});el('span',b,{textContent:w[0]});el('span',b,{textContent:w[1]});b.onclick=()=>jump(w);});
+    none.textContent=hits.length?'':'Nothing by that name. Try a shorter word, such as glow.';
+  };
+  q.oninput=list;q.onkeydown=e=>{if(e.key==='Enter'){const b=box.querySelector('button');if(b)b.click();}else if(e.key==='Escape')$('find').click();e.stopPropagation();};list();
+}
+function jump(w){T.find(b=>b.textContent===w[1]).click();aim=w[2];land();}
+function land(){
+  const f=aim&&document.querySelector(`#sheet [data-f=${aim}]`);if(!f)return;aim=null;
+  f.scrollIntoView({block:'center',behavior:CALM?'auto':'smooth'});f.classList.add('flash');
+  const t=f.querySelector('[aria-pressed=true],input:not([type=text]),button');if(t)t.focus({preventScroll:true});   // not a text box: that would bring the keyboard up
+}
+
 let shown='';
 function render(){
   const key=view||NAMES[V.E.form];if(!open||key===shown)return;shown=key;
   const s=$('sheet');s.textContent='';s.scrollTop=0;
-  $('sheet-title').textContent=key==='World'?'Living worlds':key==='Eye'?'Eye & setup':key;
+  $('sheet-title').textContent=key==='World'?'Living worlds':key==='Eye'?'Eye & setup':key==='Find'?'Find a setting':key;
   if(view==='World')presets(s);
-  (view==='World'?G['Living worlds']:view==='Eye'?[...G.General,...G.Eye,...(APP?G.Phone:[]),...G['Settings code']]:G[key].filter(c=>!(APP&&c[0]==='gfx_stats'))).forEach(c=>control(s,c));
+  if(view==='Find')find(s);
+  if(view==='Graphics'&&APP){const f=el('div',s,{className:'f'});f.dataset.f='ran';el('div',f,{className:'n',textContent:'On your home screen'});el('p',f,{className:'ran',id:'ran'});el('p',f,{className:'note',id:'ran-note'});showRan();}
+  (view==='Find'?[]:view==='World'?G['Living worlds']:view==='Eye'?[...G.General,...G.Eye,...(APP?G.Phone:[]),...G['Settings code']]:G[key].filter(c=>!(APP&&c[0]==='gfx_stats'))).forEach(c=>control(s,c));
+  if(view==='Eye'){
+    const f=el('div',s,{className:'f'});f.dataset.f='all';el('div',f,{className:'n',textContent:'Start again'});
+    el('p',f,{className:'note',textContent:`Reset puts the eye and its look back. This also puts back quality, frame rate${APP?' and the phone settings':''}. Presets are kept.`});
+    el('button',el('div',f,{className:'o'}),{type:'button',textContent:'Reset everything'}).onclick=()=>reset(true);
+  }
   if(!CALM){s.classList.remove('enter');void s.offsetWidth;s.classList.add('enter');}
-  sync();
+  sync();land();
 }
 
 const tabsEl=$('tabs'),tabPill=$('tab-pill'),tabSep=el('div',tabsEl,{id:'tab-sep'});tabSep.setAttribute('aria-hidden','true');
@@ -998,6 +1103,7 @@ const T=[...NAMES,'World','Look','Eye','Graphics'].map((n,i)=>{
   if(i===5)tabsEl.insertBefore(tabSep,b);
   b.hidden=i>5;
   b.onclick=()=>{
+    aim=null;
     if(i>4){if(!open)setOpen(true,n);else view=n;}
     else{view=null;remember(true);if(!V.eyeOn())V.set('eye_show',true);if(V.S.form>0)V.set('form',i+1);showEye(i);save();}
     render();sync();scrollTab();
@@ -1037,6 +1143,8 @@ function scrollTab(){
 
 function sync(){
   tint();
+  $('find').setAttribute('aria-pressed',view==='Find');
+  const gn=$('gfx-note');if(gn&&gn.textContent!==QNOTE[V.S.gfx])gn.textContent=QNOTE[V.S.gfx];
   const isMix=V.S.world>0&&!worldIs(V.S.world);
   $('mix-chip').hidden=!(view==='World'&&isMix);
   document.querySelectorAll('#sheet button').forEach(b=>{
@@ -1109,6 +1217,7 @@ window.onScene=()=>{
 window.onScene();
 
 $('more').onclick=()=>setOpen(!open);
+$('find').onclick=()=>{if(view==='Find')view=before;else{before=view;view='Find';query='';}aim=null;render();sync();if(view==='Find')$('q').focus();};
 $('rand').onclick=()=>{
   remember(true);const f=Math.random()*5|0,R=n=>Math.random()*n|0;
   for(const [k,,t,o] of G[NAMES[f]]){
@@ -1121,10 +1230,11 @@ $('rand').onclick=()=>{
   view=null;shown='';if(!V.eyeOn())V.set('eye_show',true);save(31);
   toast(NAMES[f]);sync();requestAnimationFrame(()=>{movePill();scrollTab();});
 };
-$('reset').onclick=()=>{
-  remember(true);for(const k in DEF)if(k!=='code')V.set(k,DEF[k]);
-  showEye(0);save(31);shown='';render();toast('Reset to defaults');
-};
+function reset(all){                                    // quality, frame rate and the phone's own settings belong to the device, so they stay unless you ask
+  remember(true);for(const k in DEF)if(k!=='code'&&(all||!/^(gfx|fps|ph_)/.test(k)))V.set(k,DEF[k]);
+  showEye(0);save(31);redraw();toast(all?'Everything is back to how it started':'Back to the original eye');
+}
+$('reset').onclick=()=>reset(false);
 $('undo').onclick=()=>{
   const o=undo.pop();if(!o)return;
   const hadP=o.P!==P;if(hadP&&!savePresets(o.P)){undo.push(o);$('undo').hidden=false;return;}

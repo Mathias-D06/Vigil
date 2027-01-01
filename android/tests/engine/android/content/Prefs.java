@@ -1,0 +1,10 @@
+package android.content;
+import java.util.*;
+public class Prefs implements SharedPreferences, SharedPreferences.Editor {
+    public final Map<String, Object> m = new HashMap<>(); private final List<String> set = new ArrayList<>(); public final List<OnSharedPreferenceChangeListener> ears = new ArrayList<>();
+    @SuppressWarnings("unchecked") private <T> T get(String k, T d) { Object o = m.get(k); return o == null ? d : (T) o; } private Editor put(String k, Object v) { m.put(k, v); set.add(k); return this; }
+    public Map<String, ?> getAll() { return m; } public String getString(String k, String d) { return get(k, d); } public Set<String> getStringSet(String k, Set<String> d) { return d; } public int getInt(String k, int d) { return get(k, d); } public long getLong(String k, long d) { return get(k, d); } public float getFloat(String k, float d) { return get(k, d); } public boolean getBoolean(String k, boolean d) { return get(k, d); } public boolean contains(String k) { return m.containsKey(k); }
+    public Editor edit() { return this; } public void registerOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener l) { ears.add(l); } public void unregisterOnSharedPreferenceChangeListener(OnSharedPreferenceChangeListener l) { ears.remove(l); }
+    public Editor putString(String k, String v) { return put(k, v); } public Editor putStringSet(String k, Set<String> v) { return this; } public Editor putInt(String k, int v) { return put(k, v); } public Editor putLong(String k, long v) { return put(k, v); } public Editor putFloat(String k, float v) { return put(k, v); } public Editor putBoolean(String k, boolean v) { return put(k, v); } public Editor remove(String k) { m.remove(k); return this; } public Editor clear() { m.clear(); return this; }
+    public boolean commit() { apply(); return true; } public void apply() { List<String> s = new ArrayList<>(set); set.clear(); for (String k : s) for (OnSharedPreferenceChangeListener l : new ArrayList<>(ears)) l.onSharedPreferenceChanged(this, k); }
+}

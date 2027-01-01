@@ -13,7 +13,7 @@ as the other versions, and draws them with the same four shaders: `scene.glsl`, 
 `build.sh` needs `aapt`, `dalvik-exchange`, `zipalign`, `apksigner`, a JDK and an `android.jar`
 (on Ubuntu: `apt install aapt apksigner zipalign dalvik-exchange android-sdk-platform-23`).
 
-`tests/run.sh` runs the behaviour and the real `Painter.java` on Linux or WSL without a phone, and saves pictures in `out/tests`.
+`tests/run.sh` runs the behaviour, the real `VigilWallpaper.java` (on stand-ins for Android's classes in `tests/engine`) and the real `Painter.java` on Linux or WSL without a phone, and saves pictures in `out/tests`.
 What it needs is at the top of the file.
 
 Set `VIGIL_KEY_PASS` before you build, or put `VIGIL_KEY_PASS=...` in `android/signing.local`, which git ignores. The first build makes `vigil.keystore`, your own signing key. It is ignored by git:

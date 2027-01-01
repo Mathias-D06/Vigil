@@ -8,7 +8,7 @@ An eye drawn in text characters, as a live wallpaper for Windows, Android, Livel
 |---|---|---|
 | Drawing engine and wallpaper | `wallpaper/index.html` | `*.glsl` and `tables.json` in `windows/assets/` and `android/assets/` |
 | Settings list | `schema.json` | `wallpaper/LivelyProperties.json`, `wallpaper/project.json` |
-| Web page and the phone's settings page | `web/panel.html` | `web/index.html`, `android/assets/index.html` |
+| Web page and the phone's settings page | `web/panel.html`, with the pictures in `windows/assets/thumbs.json` | `web/index.html`, `android/assets/index.html` |
 | Windows settings window | `windows/ui.src.html` | `windows/assets/ui.html` |
 | Windows app | `windows/src/` | `windows/out/Vigil.exe` |
 | Android app | `android/src/` | `android/out/Vigil.apk` |

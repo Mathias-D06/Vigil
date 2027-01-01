@@ -1,13 +1,13 @@
 package app.vigil.eye;
 
-import android.content.Context;
+import android.content.*;
 import org.json.*;
 import java.io.*;
 import java.util.HashMap;
 
 /** Everything the configurator can change, with the same names and defaults as the PC version. */
 final class Settings {
-    static final String FILE = "vigil", KEY = "settings", CLEAR = "clear", STAMP = "stamp";
+    static final String FILE = "vigil", KEY = "settings", CLEAR = "clear", STAMP = "stamp", VERSION = "version", RAN = "ran"; // RAN: how the wallpaper ran the last time it was on screen
     private static JSONObject tables;
     final JSONObject def, lim, look, walk, level[] = new JSONObject[5];
     final JSONArray sets, themes, fps, keys, heads;
@@ -31,7 +31,18 @@ final class Settings {
         } catch (IOException e) { throw new RuntimeException(e); }
     }
 
-    static String load(Context c) { return c.getSharedPreferences(FILE, 0).getString(KEY, "{}"); }
+    static synchronized String load(Context c) {
+        SharedPreferences p = c.getSharedPreferences(FILE, 0); String json = p.getString(KEY, "{}");
+        if (p.contains(KEY) && p.getInt(VERSION, 1) < 2) { json = upgrade(json); p.edit().putString(KEY, json).putInt(VERSION, 2).apply(); }
+        return json;
+    }
+    static synchronized void save(Context c, String json, int clear) {
+        c.getSharedPreferences(FILE, 0).edit().putString(KEY, json).putInt(CLEAR, clear).putInt(VERSION, 2).putLong(STAMP, System.nanoTime()).apply();
+    }
+    /** The page saves every setting, so looks from before 1.2.2 hold the old default of dropping to 30 fps when left alone. Switched off once. */
+    static String upgrade(String json) {
+        try { JSONObject o = new JSONObject(json); if (num(o.opt("gfx_idle")) == 0) return json; return o.put("gfx_idle", false).toString(); } catch (JSONException e) { return json; }
+    }
 
     Settings(JSONObject t, String json) {
         JSONObject u; try { u = new JSONObject(json); } catch (JSONException e) { u = new JSONObject(); }

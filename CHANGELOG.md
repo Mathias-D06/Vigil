@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.0 (1 January 2027)
+
+The phone app catches up with the Windows app, and Night Scorpion is redrawn.
+
+- **Full speed on phones that already had Vigil:** the old "Drop to 30 fps when left alone" was saved with your look, so 1.2.1 left it on. The update switches it off once. If you want it, switch it on again under Graphics
+- **Pictures to pick from (web and phone):** worlds, eye styles, pupils, ready-made looks and presets show what they look like
+- **Find a setting (web and phone):** the magnifying glass in the settings sheet goes straight to any setting by name
+- **How the wallpaper is running (phone):** Graphics shows the frame rate and quality from the last time it was on your home screen
+- **Battery saver (phone):** choose Carry on, Slow to 30 or Pause. Your old choice is kept
+- **Reset keeps your quality settings (web and phone):** Reset now puts back only the eye and its look, as on Windows. Reset everything, under Eye, puts back the rest too
+- **Night Scorpion has a head and fits its desert:** the scorpion now has a proper head with eyes and small jaws, and is a little over half its old size
+
 ## 1.2.1 (31 December 2026)
 
 Desktop click fix, icon and taskbar switches, cleaner dragon coils, and full speed whenever the desktop is showing.

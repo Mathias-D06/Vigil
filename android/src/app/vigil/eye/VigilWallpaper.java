@@ -46,6 +46,8 @@ public final class VigilWallpaper extends WallpaperService {
             if (!visible) return;
             float o = pageOff; if (o >= 0) eye.pageSwipe(o);
         }};
+        private boolean saver, still; private int frames, ranCap; private float ran, shown; // still: paused by battery saver. ran and frames: since the limit last changed
+        private final BroadcastReceiver power = new BroadcastReceiver() { @Override public void onReceive(Context c, Intent i) { readSaver(); start(); } };
         private SensorManager sensors; private Sensor tilt; private final float[] raw = new float[9], rot = new float[9], base = new float[3]; private Display screen; private int turned; private boolean based, listening;
         private int bad, count, slow, from, tried; private float good, wait = 1.5f, sum, fast, pace, hold = 120f; private int top = 4; private float disp; private final float[] gaps = new float[45];
 
@@ -54,6 +56,7 @@ public final class VigilWallpaper extends WallpaperService {
             thread = new HandlerThread("vigil-gl", android.os.Process.THREAD_PRIORITY_DISPLAY); thread.start(); gl = new Handler(thread.getLooper());
             S = new Settings(Settings.tables(VigilWallpaper.this), Settings.load(VigilWallpaper.this)); eye = new Eye(S, System.nanoTime());
             getSharedPreferences(Settings.FILE, 0).registerOnSharedPreferenceChangeListener(this);
+            readSaver(); registerReceiver(power, new IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED), null, gl);
             sensors = (SensorManager) getSystemService(SENSOR_SERVICE); tilt = sensors == null ? null : sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
             DisplayManager dm = (DisplayManager) getSystemService(DISPLAY_SERVICE); screen = dm == null ? null : dm.getDisplay(Display.DEFAULT_DISPLAY);
         }
@@ -66,7 +69,7 @@ public final class VigilWallpaper extends WallpaperService {
                 Settings n = new Settings(Settings.tables(VigilWallpaper.this), json); n.autoLevel = S.autoLevel;
                 if (n.i("gfx") != S.i("gfx") || n.i("fps") != S.i("fps")) { n.autoLevel = 3; top = 4; bad = count = slow = tried = 0; good = sum = disp = 0; wait = 1.5f; hold = 120f; }
                 if (layoutChanged(S, n)) dirty = true;
-                S = n; eye.settings(n, clear); asked = -1; listen();
+                S = n; eye.settings(n, clear); asked = -1; listen(); shown = 0; start();
             }});
         }
 
@@ -83,13 +86,13 @@ public final class VigilWallpaper extends WallpaperService {
 
         @Override public void onVisibilityChanged(final boolean v) {
             gl.post(new Runnable() { public void run() {
-                visible = v; listen(); if (!v) { stop(); return; }
-                eye.wake(); if ((surf == null || failed) && w > 0) open(); else start(); // another try, if the last one came at a bad moment
+                visible = v; listen(); if (!v) { report(); stop(); return; }
+                readSaver(); eye.wake(); if ((surf == null || failed) && w > 0) open(); else start(); // another try, if the last one came at a bad moment
             }});
         }
 
         @Override public void onDestroy() {
-            dead = true; getSharedPreferences(Settings.FILE, 0).unregisterOnSharedPreferenceChangeListener(this);
+            dead = true; getSharedPreferences(Settings.FILE, 0).unregisterOnSharedPreferenceChangeListener(this); unregisterReceiver(power);
             gl.post(new Runnable() { public void run() {
                 stop(); visible = false; listen(); dropSurface();
                 if (ctx != null) { EGL14.eglDestroyContext(dpy, ctx); ctx = null; }
@@ -148,7 +151,7 @@ public final class VigilWallpaper extends WallpaperService {
         }
         /** The sensor runs only while the eye is on screen, not put away for a living world, and follows the tilt. Without it the eye looks straight ahead. */
         private void listen() {
-            boolean want = visible && tilt != null && S.f("ph_tilt") > 0 && eye.eyeOn; if (want == listening) return; listening = want; based = false;
+            boolean want = visible && tilt != null && S.f("ph_tilt") > 0 && eye.eyeOn && !still; if (want == listening) return; listening = want; based = false;
             if (want) sensors.registerListener(this, tilt, SensorManager.SENSOR_DELAY_GAME, gl); else { sensors.unregisterListener(this); eye.tiltX = eye.tiltY = 0; }
         }
         @Override public void onAccuracyChanged(Sensor s, int a) { }
@@ -186,22 +189,26 @@ public final class VigilWallpaper extends WallpaperService {
         }
 
         // ---- frames
-        private void start() { if (running || !visible || surf == null || failed) return; running = true; last = next = 0; Choreographer.getInstance().postFrameCallback(this); }
+        private void start() { if (running || !visible || surf == null || failed) return; running = true; last = next = 0; shown = ran = frames = 0; if (still) { still = false; listen(); } Choreographer.getInstance().postFrameCallback(this); }
         private void stop() { running = false; Choreographer.getInstance().removeFrameCallback(this); }
 
-        private boolean saver; private long saverAt;
-        private int limit(long t) {
-            if (saverAt == 0 || t - saverAt > 2000000000L) { saverAt = t; PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE); saver = pm != null && pm.isPowerSaveMode(); }
+        private void readSaver() { PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE); saver = pm != null && pm.isPowerSaveMode(); }
+        /** One line for the settings page, which can't measure this itself: the wallpaper stops while it is open. */
+        private void report() {
+            if (isPreview() || !still && ran < 2) return; int c = S.fps.optInt(S.i("fps")), why = still ? 2 : saver && S.i("ph_saver") > 0 ? 1 : ranCap == 30 && c != 30 ? 3 : 0;
+            getSharedPreferences(Settings.FILE, 0).edit().putString(Settings.RAN, "{\"fps\":" + Math.round(frames / ran) + ",\"level\":" + S.level() + ",\"auto\":" + (S.i("gfx") == 0) + ",\"why\":" + why + "}").apply();
+        }
+        private int limit() {
             int c = S.fps.optInt(S.i("fps"));
-            boolean rest = S.on("gfx_idle") && eye.resting() && (S.f("ph_tilt") <= 0 || Math.hypot(eye.tiltX, eye.tiltY) < .06), save = S.on("ph_saver") && saver;
+            boolean rest = S.on("gfx_idle") && eye.resting() && (S.f("ph_tilt") <= 0 || Math.hypot(eye.tiltX, eye.tiltY) < .06), save = S.i("ph_saver") > 0 && saver;
             return rest || save ? (c == 0 ? 30 : Math.min(c, 30)) : c;
         }
 
         @Override public void doFrame(long t) {
             if (!running || dead) return; Choreographer.getInstance().postFrameCallback(this);
-            int cap = limit(t); if (cap != asked) { asked = cap; hint(cap); }
+            int cap = limit(); if (cap != ranCap) { ranCap = cap; ran = frames = 0; } if (cap != asked) { asked = cap; hint(cap); }
             if (cap > 0) { long step = 1000000000L / cap; if (t < next - 1000000) return; next = Math.max(next + step, t - step + 1000000); if (next < t) next = t; }
-            float gap = last == 0 ? .016f : (t - last) / 1e9f; last = t;
+            float gap = last == 0 ? .016f : (t - last) / 1e9f; last = t; shown += Math.min(gap, .1f); if (gap < .4f) { ran += gap; frames++; }
             if (S.i("gfx") == 0) adapt(gap, cap);
             try {
                 if (dirty) { painter.layout(S, w, h); dirty = false; }
@@ -212,6 +219,7 @@ public final class VigilWallpaper extends WallpaperService {
                 Log.e("Vigil", "Drawing stopped", e); // graphics memory can run out for a moment, so build everything again, but not over and over
                 if (rebuilt == 0 || t - rebuilt > 60000000000L) { rebuilt = t; again(); } else { failed = true; stop(); }
             }
+            if (saver && S.i("ph_saver") == 2 && shown > 2.5f && !dirty && (!eye.eyeOn || eye.open > eye.openBase * .97f)) { stop(); still = true; listen(); } // paused, but never in a blink
         }
 
         /** Ask for a display mode that suits the limit. Surface.setFrameRate exists from Android 11. */

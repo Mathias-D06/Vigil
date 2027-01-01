@@ -604,7 +604,7 @@ vec4 drawSpider(vec2 q){
   o.rgb+=red*(exp(-nl*11.)*.26+exp(-max(0.,nearC)*7.)*.20)*(1.-o.a); return o;
 }
 vec4 drawScorpion(vec2 q){
-  const float Z=1.32; cq/=Z; q=uSpine[0].xy+(q-uSpine[0].xy)/Z;
+  const float Z=.72; /* its size: WALK[4] holds its steps at the same scale */ cq/=Z; q=uSpine[0].xy+(q-uSpine[0].xy)/Z;
   vec2 b=uSpine[0].xy; float ba=uSpine[0].z, st=uSpine[9].z, T=uWt; vec2 f=vec2(cos(ba),sin(ba)), n=vec2(-f.y,f.x), l=vec2(dot(q-b,f),dot(q-b,n)); vec4 o=vec4(0); nearC=length(vec2(max(0.,abs(l.x)-.16),l.y))-.12; nearC*=Z; if(length(q-b)>.85){cq*=Z;return o;}
   vec3 dp=K(vec3(.10,.18,.85),uA), md=K(vec3(.32,.48,1.),mix(uA,uB,.35)), hi=K(vec3(.80,.90,1.),uB); float nl=9.;
   for(int i=0;i<8;i++){float s=i<4?1.:-1.;int k=i%4;vec4 F=uSpine[1+i];vec2 r=b+f*(.070-.055*float(k))+n*s*.055,g=leg(q,r,b+(F.xy-b)/Z,k<2?f:-f,.045);nl=min(nl,min(g.x,g.y));o=over(o,mix(dp,md,.35+.6*F.z),max(ln(g.x,.012),ln(g.y,.006)));}
@@ -613,14 +613,17 @@ vec4 drawScorpion(vec2 q){
     float d=length(l-(p+e)*.5)-w; d=min(d,seg(l,p,e)-w*.70); nl=min(nl,max(0.,d)); if(i<7){o=over(o,mix(dp,md,.75),rstep(cq*.6,-.006,d));o=over(o,hi,rstep(w*.75,w*.2,length(l-(p+e)*.5))*.75);}
     else{o=over(o,hi,rstep(cq*.6,-.006,length(l-p)-.034));vec2 v=e-p;o=over(o,vec3(1),ln(seg(l,p,p+v*.9+vec2(v.y,-v.x)*side*.35),.007));} p=e;}
   for(float s=-1.;s<=1.;s+=2.){                                          // arms and pincers
-    float wv=.03*sin(T*hr(1.9)+s*1.3), op=.30+.16*sin(T*hr(2.3)+s)+.30*st; vec2 L=vec2(l.x,l.y*s),a=vec2(.105,.060),e=vec2(.185+wv,.185),h=vec2(.300+wv*1.6,.165-.03*st);
+    float wv=.03*sin(T*hr(1.9)+s*1.3), op=.30+.16*sin(T*hr(2.3)+s)+.30*st; vec2 L=vec2(l.x,l.y*s),a=vec2(.120,.055),e=vec2(.185+wv,.185),h=vec2(.300+wv*1.6,.165-.03*st);
     float d=min(seg(L,a,e),seg(L,e,h)); nl=min(nl,d); o=over(o,mix(md,hi,.25),ln(d,.020)); o=over(o,hi,ln(length(L-e),.020));
     vec2 k=rot(.42)*(L-h); float pm=length((k-vec2(.040,0.))/vec2(.074,.054)); o=over(o,mix(md,hi,.15+.5*sqrt(max(0.,1.-pm*pm))),rstep(1.1,.85,pm));
     for(float j=-1.;j<=1.;j+=2.){vec2 g0=vec2(.080,j*.030),g1=g0+vec2(cos(op),j*sin(op))*.062,g2=g1+vec2(cos(op*.4),-j*sin(op*.4+.18))*.078;float c=min(seg(k,g0,g1),seg(k,g1,g2));nl=min(nl,c);o=over(o,mix(md,hi,.45),ln(c,mix(.024,.006,smoothstep(.09,.21,k.x))));}
   }
   float bx=clamp((l.x+.24)/.375,0.,1.), bw=mix(.044,.082,smoothstep(0.,.75,bx))*(1.-.35*smoothstep(.86,1.,bx)), in_=step(l.x,.135)*step(-.24,l.x)*rstep(bw+cq*.5,bw-cq*.3,abs(l.y)); // plated back
   float u=l.y/bw, pl=fract((l.x+.03*u*u)*19.), sh=sqrt(max(0.,1.-u*u)); o=over(o,mix(dp,mix(md,hi,.65*sh),smoothstep(.02,.45,pl)*(.35+.65*sh)),in_); o=over(o,hi,in_*rstep(.20,.06,abs(u))*step(.35,pl)*.85);
-  for(float s=-1.;s<=1.;s+=2.)o=over(o,vec3(1),rstep(.011+cq*.35,.003,length(l-vec2(.095,s*.020))));
+  vec2 h=vec2(l.x-.165,abs(l.y)); float jw=.006*sin(T*hr(3.1))+.012*st, hw=mix(.078,.040,smoothstep(-.03,.075,h.x)), hd=length(vec2(max(0.,abs(h.x-.008)-.030),max(0.,h.y-hw+.034)))-.034, hc=sqrt(clamp(1.-sqr(h.y/hw),0.,1.)); // the head: a plate like those on the back, narrowing to the front
+  float ja=min(seg(h,vec2(.055,.020),vec2(.100,.028+jw))-.013,seg(h,vec2(.100,.028+jw),vec2(.128,.012+jw))-.007); nl=min(nl,max(0.,min(hd,ja))); o=over(o,mix(md,hi,.55),rstep(cq*.6,-cq*.3,ja)); // two small jaws
+  o=over(o,dp*.6,rstep(.008+cq*.8,.004,hd)*rstep(-.005,-.030,h.x)); o=over(o,mix(md,hi,.15+.75*hc),rstep(cq*.5,-cq*.4,hd)); // set off from the back by a dark line
+  o=over(o,dp*.15,rstep(.011+cq*.42,.006+cq*.1,length(h-vec2(.022,.021)))); // eyes
   o.rgb+=dp*(exp(-nl*13.)*.30)*(1.-o.a); cq*=Z; return o;
 }
 vec4 drawCompanion(vec2 q){

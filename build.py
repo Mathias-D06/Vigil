@@ -85,7 +85,7 @@ Hover over the eye   it squints and speeds up
 Top-right corner     it looks up and blinks
 3 quick clicks       glitch storm
 ''')
-P=open('web/panel.html',encoding='utf-8').read().replace('/*SCHEMA*/',json.dumps(ALL))
+P=open('web/panel.html',encoding='utf-8').read().replace('/*SCHEMA*/',json.dumps(ALL)).replace('/*THUMBS*/',open('windows/assets/thumbs.json').read()) # the same pictures as the Windows settings window
 s=open('wallpaper/index.html',encoding='utf-8').read()
 open('android/assets/index.html','w',encoding='utf-8',newline='\n').write(s.replace('</body>',P)) # the phone app shows the same page
 s=s.replace('<title>Vigil</title>','<title>Vigil</title>\n<meta name="claude:search" content="Vigil, an interactive ASCII art eye drawn in WebGL as a live wallpaper demo. The eye follows the cursor or finger, blinks, squints and changes between five forms on tap: iris, clock dial, circuit, galaxy and event horizon. A Customise panel gives each form four styles, its own sliders and its own colours, and a Look tab switches between ASCII, braille, halftone, CRT, glass and blueprint rendering. Seven living worlds fill the screen: a dragon, a spider on its web, a galaxy, a lighthouse in a storm, a waterfall, dandelions and a scorpion. Dark background.">')
