@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.4.0 (1 January 2027)
+## 1.4.0 (2 January 2027)
 
 Displays that show the same world now share it, and Vigil tells you when there is a new version.
 

@@ -1,6 +1,7 @@
 VIGIL FOR WINDOWS
 
 1. Move Vigil.exe somewhere permanent, such as Documents\Vigil.
+   (Upgrading from an older Vigil? Leave the old one running, open the new Vigil.exe and say yes: it replaces the old file in place and keeps your settings, presets and startup choice.)
 2. Run it. Windows may say "Windows protected your PC", because the app isn't signed.
    Choose More info, then Run anyway.
 3. The eye appears behind your icons and the settings window opens.
