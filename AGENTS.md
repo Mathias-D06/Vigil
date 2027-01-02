@@ -17,6 +17,8 @@ The eye's behaviour is written three times: in `wallpaper/index.html` (JavaScrip
 
 The scene shader is too big to build in one go in a Windows browser (over 20 seconds, with the page blank). The page and the Android app build it for one mix at a time with `#define BG`, `COMP`, `CFX` and `EYE`, so use those names in the shader and not `uBgStyle`, `uCompanion`, `uCursorFx` and `uEye`.
 
+Displays that touch and show the same world are linked by `windows/src/link.hpp`: one of them has the creature and the others draw it through `uLink`. The shader code for that is inside `#if LINK`, which only the Windows app turns on, so a single display, phones and the web page draw exactly what they did without it. Keep it that way.
+
 ## After a change
 
 | Changed | Run, in this order |
@@ -36,6 +38,9 @@ The two `build.sh` scripts need Linux or WSL. What to install is in `windows/REA
 - Several displays without having them: `Vigil.exe --test-mode --windowed=560x340 --screens=2` opens one window for each. Run `Vigil.exe --test-mode` again for its settings window
 - Behind the real desktop icons, on every display: `powershell -ExecutionPolicy Bypass -File windows/tests/desktop_test.ps1`, with Vigil closed. The tests in ordinary windows cannot show a wallpaper that Windows hides, so run this after any change to `desktop.hpp` or to how the windows are made
 - Eye behaviour: `windows/tests/eye_test.cpp`, with the command on its first line
+- Linked displays: `windows/tests/link_test.cpp`, with the command on its first line. Two windows from `--screens=2` are linked when they show the same world
+- The updater: `windows/tests/update_test.cpp`, and the real exe on Windows against a pretend release: `python windows/tests/update_test.py <Vigil.exe> <a build that says 9.9.9>`. Outside `--test-mode` the exe only ever asks GitHub
+- Opening a new Vigil over an older one that is running, with the real older releases and your own Vigil closed: `python windows/tests/over_test.py <Vigil.exe> <older Vigil-Windows.zip>...`. It relies on the window class `VigilMain` and on `WM_CLOSE` ending Vigil, so keep both
 - Android behaviour and drawing, without a phone: `bash android/tests/run.sh`
 - The real exe under Wine: `windows/tests/*.sh`
 - The real exe on Windows: `powershell -ExecutionPolicy Bypass -File windows/neon/neon.ps1 -SkipReview -Vigil <path to Vigil.exe>` opens 16 small windows and saves a picture and log of each
@@ -53,6 +58,7 @@ Read the output of the Python tests, not only the exit code: some print results 
 - A wallpaper window on the desktop must never be exactly the size of its display. The graphics driver then treats it as a fullscreen game when the desktop is clicked, and hides the icons and the taskbar.
 - Clocks and animation phases are doubles. As floats they stop after about 36 hours of running.
 - The app must cost nothing while hidden: covered, locked, display off or paused.
+- A release on GitHub needs `Vigil.exe` itself as a file, beside the zip, and `Vigil.apk`: the updaters look for those names. The release must not be a draft or a pre-release, and the tag must be `v` and three numbers.
 - `android/vigil.keystore` is the signing key. Never commit it, print its password, or make a new one to replace it: phones only accept updates signed with the same key.
 - Only original designs: no characters, logos or artwork from films, games or anime.
 - A new version number goes in `windows/build.sh`, `windows/app.rc`, `android/AndroidManifest.xml` (raise `versionCode` too) and `CHANGELOG.md`.

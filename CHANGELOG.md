@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.4.0 (1 January 2027)
+
+Displays that show the same world now share it, and Vigil tells you when there is a new version.
+
+- **Worlds reach across your displays (Windows):** set the same world on displays that touch and they become one place. The dragon, spider, scorpion and fireflies roam all of them and follow your cursor over the edge, a lighthouse lights the sea and clouds next door, and a gust carries on to the next dandelions. Displays of different sizes, and one above the other, work too
+- **Update from inside Vigil (Windows):** when a new version is out, the settings window and the tray menu say so. Update downloads it, checks it, swaps it in and starts it again with your settings kept. Nothing is installed until you press Update
+- **Coming from an older version (Windows):** versions before 1.4.0 cannot update themselves. Leave the old Vigil running, open the new `Vigil.exe` and say yes, and it takes the old one's place with your settings, presets and startup choice kept
+- **Vigil now goes online for this (Windows and phone):** it asks GitHub for the latest version number, once a day on Windows and when you open the app on a phone. It sends nothing about you. On Windows you can switch it off on the Desktop page
+- **Update notice (phone):** a new version is announced when you open Vigil, with a button that downloads it. Android asks before it installs anything
+- **The lighthouse keeper's hut in Storm Beacon is whole:** only its roof used to show. Its walls and lit window are back, and the island is a little wider, with level ground for it to stand on
+
 ## 1.3.0 (1 January 2027)
 
 The phone app catches up with the Windows app, and Night Scorpion is redrawn.

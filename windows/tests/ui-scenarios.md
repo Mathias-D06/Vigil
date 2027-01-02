@@ -33,7 +33,10 @@ The settings window is titled **Vigil**. Open it by running `Vigil.exe --test-mo
 13. Start with `--windowed=560x340 --screens=2`, then run `Vigil.exe --test-mode` again for the settings window. Press Storm Beacon, then display 2, then Parting Falls. Expect a different world in each test window and a dot beside the 2.
 14. Press Save all displays, press Reset, then the saved preset. Expect both windows to go to the original eye, then both worlds to come back.
 15. Pick display 2 and press Reset, then Undo. Expect only the second window to change and change back. Press Follow all and expect it to match the first.
-16. Close the window. Expect the eye to keep running and the browser processes to disappear.
+16. With a pretend release (`--updates=http://127.0.0.1:<port>/latest`, as `tests/update_test.py` serves it): open the settings window. Expect "Vigil 9.9.9 is ready" at the top of the right panel. Press What’s new and expect the log to name the page, with no browser opened.
+17. Press Update while the download is cut off. Expect the reason and Try again. Press it with the download whole, and expect the percentage to rise, then Vigil to restart, open its settings again and say "Vigil is now 9.9.9".
+18. On Desktop, turn off Check for updates while the notice shows. Expect the notice to go.
+19. Close the window. Expect the eye to keep running and the browser processes to disappear.
 
 ## Never press
 - Show desktop icons and Show taskbar, unless Vigil was started with `--windowed`: otherwise they hide the real ones
@@ -47,6 +50,8 @@ The settings window is titled **Vigil**. Open it by running `Vigil.exe --test-mo
 - Clicking empty desktop and clicking an icon, to check only the first changes the eye
 - Click empty desktop, then look at the screen itself: the icons and the taskbar must stay. An ordinary screenshot shows them even when the graphics driver has hidden them. Desktop duplication (`ffmpeg -f lavfi -i ddagrab`) shows what is really there
 - The tray icon and its menu
+- With an older Vigil running, open the new one: it should ask before it replaces it, and No should only bring up the older one
+- Two real displays with the same world: the creature should walk from one to the other, in line, and follow the cursor across
 - Starting a fullscreen game or video: GPU use for Vigil should fall to 0% in Task Manager
 - Locking the PC, unplugging the laptop, plugging in a second monitor
 - Restarting Explorer from Task Manager: the eye should come back by itself

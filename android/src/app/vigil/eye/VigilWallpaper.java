@@ -75,6 +75,7 @@ public final class VigilWallpaper extends WallpaperService {
 
         @Override public void onSurfaceChanged(SurfaceHolder holder, int format, final int width, final int height) {
             super.onSurfaceChanged(holder, format, width, height);
+            if (width <= 0 || height <= 0) return;
             gl.post(new Runnable() { public void run() { w = width; h = height; dirty = true; asked = -1; open(); } });
         }
 
@@ -151,7 +152,7 @@ public final class VigilWallpaper extends WallpaperService {
         }
         /** The sensor runs only while the eye is on screen, not put away for a living world, and follows the tilt. Without it the eye looks straight ahead. */
         private void listen() {
-            boolean want = visible && tilt != null && S.f("ph_tilt") > 0 && eye.eyeOn && !still; if (want == listening) return; listening = want; based = false;
+            boolean want = visible && running && !failed && tilt != null && S.f("ph_tilt") > 0 && eye.eyeOn && !still; if (want == listening) return; listening = want; based = false;
             if (want) sensors.registerListener(this, tilt, SensorManager.SENSOR_DELAY_GAME, gl); else { sensors.unregisterListener(this); eye.tiltX = eye.tiltY = 0; }
         }
         @Override public void onAccuracyChanged(Sensor s, int a) { }
@@ -173,10 +174,10 @@ public final class VigilWallpaper extends WallpaperService {
                 }
                 if (painter == null) painter = new Painter(asset("scene"), asset("cells"), asset("bloom"), asset("compose"));
                 failed = false; badSwaps = 0;
-            } catch (RuntimeException e) { failed = true; Log.e("Vigil", "Could not start OpenGL", e); dropSurface(); }
+            } catch (RuntimeException e) { failed = true; Log.e("Vigil", "Could not start OpenGL", e); stop(); dropSurface(); }
         }
         private String asset(String name) { return Settings.asset(VigilWallpaper.this, name + ".glsl"); }
-        private void open() { Surface s = getSurfaceHolder().getSurface(); if (failed) again(); else if (s != null && s.isValid()) surface(s); start(); }
+        private void open() { Surface s = getSurfaceHolder().getSurface(); if (failed) again(); else if (s != null && s.isValid()) surface(s); else { stop(); dropSurface(); return; } start(); }
         private RuntimeException broken(String what) { return new RuntimeException("EGL " + what + ": " + EGL14.eglGetError()); }
         private void dropSurface() {
             if (surf == null) return; EGL14.eglMakeCurrent(dpy, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT); EGL14.eglDestroySurface(dpy, surf); surf = null;
@@ -189,8 +190,8 @@ public final class VigilWallpaper extends WallpaperService {
         }
 
         // ---- frames
-        private void start() { if (running || !visible || surf == null || failed) return; running = true; last = next = 0; shown = ran = frames = 0; if (still) { still = false; listen(); } Choreographer.getInstance().postFrameCallback(this); }
-        private void stop() { running = false; Choreographer.getInstance().removeFrameCallback(this); }
+        private void start() { if (running || !visible || surf == null || failed) return; running = true; last = next = 0; shown = ran = frames = 0; if (still) still = false; listen(); Choreographer.getInstance().postFrameCallback(this); }
+        private void stop() { running = false; Choreographer.getInstance().removeFrameCallback(this); listen(); }
 
         private void readSaver() { PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE); saver = pm != null && pm.isPowerSaveMode(); }
         /** One line for the settings page, which can't measure this itself: the wallpaper stops while it is open. */
@@ -205,7 +206,8 @@ public final class VigilWallpaper extends WallpaperService {
         }
 
         @Override public void doFrame(long t) {
-            if (!running || dead) return; Choreographer.getInstance().postFrameCallback(this);
+            if (!running || dead || surf == null || painter == null || failed) { stop(); return; }
+            Choreographer.getInstance().postFrameCallback(this);
             int cap = limit(); if (cap != ranCap) { ranCap = cap; ran = frames = 0; } if (cap != asked) { asked = cap; hint(cap); }
             if (cap > 0) { long step = 1000000000L / cap; if (t < next - 1000000) return; next = Math.max(next + step, t - step + 1000000); if (next < t) next = t; }
             float gap = last == 0 ? .016f : (t - last) / 1e9f; last = t; shown += Math.min(gap, .1f); if (gap < .4f) { ran += gap; frames++; }

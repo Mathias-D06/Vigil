@@ -23,7 +23,7 @@ inline Layer find() {
 }
 inline std::vector<Monitor> monitors() {
     std::vector<Monitor> v; EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR m, HDC, LPRECT, LPARAM p) -> BOOL {
-        MONITORINFOEXW i; i.cbSize = sizeof i; GetMonitorInfoW(m, &i); DEVMODEW d = {}; d.dmSize = sizeof d; Monitor o; o.rc = i.rcMonitor; o.work = i.rcWork; o.name = i.szDevice; o.primary = i.dwFlags & MONITORINFOF_PRIMARY;
+        MONITORINFOEXW i = {}; i.cbSize = sizeof i; if (!GetMonitorInfoW(m, &i)) return TRUE; DEVMODEW d = {}; d.dmSize = sizeof d; Monitor o; o.rc = i.rcMonitor; o.work = i.rcWork; o.name = i.szDevice; o.primary = i.dwFlags & MONITORINFOF_PRIMARY;
         if (EnumDisplaySettingsW(i.szDevice, ENUM_CURRENT_SETTINGS, &d) && d.dmDisplayFrequency > 1) o.hz = d.dmDisplayFrequency;
         o.id = o.name; DISPLAY_DEVICEW q = {}; q.cb = sizeof q; // DISPLAY1 and DISPLAY2 can swap over, so remember the monitor itself
         for (DWORD k = 0; EnumDisplayDevicesW(i.szDevice, k, &q, 1 /* EDD_GET_DEVICE_INTERFACE_NAME */); k++) if (q.StateFlags & DISPLAY_DEVICE_ACTIVE && q.DeviceID[0]) { o.id = q.DeviceID; break; }
@@ -36,7 +36,7 @@ inline std::vector<Monitor> monitors() {
     return v;
 }
 inline void place(HWND h, const Layer& l, const RECT& rc, HWND above) { // above: the display placed before this one, so they stack in order under the icons
-    if (!l.parent) { SetWindowPos(h, HWND_BOTTOM, rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top, SWP_NOACTIVATE | SWP_SHOWWINDOW); return; }
+    if (!l.parent) { SetWindowPos(h, HWND_BOTTOM, rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top + 1, SWP_NOACTIVATE | SWP_SHOWWINDOW); return; }
     SetWindowLongPtrW(h, GWL_STYLE, (GetWindowLongPtrW(h, GWL_STYLE) & ~WS_POPUP) | WS_CHILD); SetParent(h, l.parent);
     if (l.raised) { SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) | WS_EX_LAYERED); SetLayeredWindowAttributes(h, 0, 255, LWA_ALPHA); } // only once it is inside: set before the move, Windows 11 never shows the window
     POINT a[2] = {{rc.left, rc.top}, {rc.right, rc.bottom}}; MapWindowPoints(nullptr, l.parent, a, 2);

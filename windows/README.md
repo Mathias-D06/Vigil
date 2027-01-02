@@ -4,12 +4,15 @@ A live wallpaper that needs nothing else installed. Windows 10 or 11, 64-bit, Op
 
 ## How it works
 - `src/eye.hpp`: behaviour. No Windows or graphics code in it.
+- `src/link.hpp`: displays that touch and show the same world share it. No Windows or graphics code in it.
 - `src/painter.hpp`: four drawing passes. The eye or living world, then one pixel per character, then the glow, then the screen.
 - `src/desktop.hpp`: finds the layer behind the icons (both the old layout and the Windows 11 24H2 one) and notices when it is covered.
 - `src/webview.hpp`, `ui.src.html`: the settings window. It only uses memory while it is open.
+- `src/update.hpp`: asks GitHub for the latest release, checks its `Vigil.exe` against the SHA-256 that GitHub gives, and changes the files over.
 - `src/main.cpp`: tray, settings, frame pacing, automatic quality.
 
 Settings live in `%APPDATA%\Vigil\settings.json`, and the log in `%LOCALAPPDATA%\Vigil\vigil.log`.
+During an update, `Vigil.exe.update` and `Vigil.exe.before-update` appear beside `Vigil.exe` for a few seconds.
 
 ## Building
 `./build.sh` on Linux or WSL (`apt install mingw-w64 nlohmann-json3-dev`). `assets/` already holds the built interface,

@@ -113,6 +113,7 @@ body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:1;bac
 #who .opts button{padding:0 10px}
 #who button.own::after{content:"";display:inline-block;width:7px;height:7px;margin-left:6px;border-radius:50%;background:currentColor;vertical-align:1px}
 #who div:last-child{display:flex;align-items:center;gap:8px}#who p{flex:1}
+#new{display:grid;gap:8px;margin:0 0 9px;padding:11px 12px 12px;border-radius:16px;background:color-mix(in srgb,var(--b) 12%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--b) 45%,transparent)}#new[hidden]{display:none}#new p{font-size:15px;font-weight:600}#new .go{background:var(--b);color:var(--onb)}#new .go:hover{background:color-mix(in srgb,var(--b) 85%,#fff)}#new .go[aria-disabled=true]{cursor:default}
 #who .btn{flex:none;height:34px;font-size:14px;padding:0 11px}
 /* presets: a picture of each saved look, side by side when there is one for each display */
 .preset{position:relative;display:grid}
@@ -185,6 +186,7 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 14px;margin:2px
     <button class="ic" id="undo" disabled aria-label="Undo" title="Undo (Ctrl Z)"><svg viewBox="0 0 24 24"><path d="M8 5 4 9l4 4M4.5 9H14a5.5 5.5 0 0 1 0 11h-4"/></svg></button>
     <button class="ic" id="reset" aria-label="Reset to default" title="Reset to default"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5"/><path d="M4 3.8v4.7h4.7"/><circle cx="12" cy="12" r="1.6"/></svg></button>
     <button class="ic" id="pause" aria-label="Pause" title="Pause"></button></div>
+  <div id="new" hidden><p role="status"></p><div class="two"><button class="btn">What’s new</button><button class="btn go">Update</button></div></div>
   <div id="who" hidden><div class="opts" role="group" aria-label="Display to change"></div><div><p class="note" role="status"></p><button class="btn">Follow all</button></div></div>
   <div id="scroll"></div>
 </aside>
@@ -224,7 +226,7 @@ const clean=m=>{const l=V.LOOKS[clamp(Math.round(m.look)||0,...V.LIM.look)];m=l?
   for(const k in m)if(typeof DEF[k]==='number')m[k]=clamp(Math.round(isNaN(m[k])?DEF[k]:m[k]),...V.LIM[k]);return m;}; // a file can hold anything
 const cleanP=p=>(Array.isArray(p)?p:[]).filter(o=>obj(o)&&(obj(o.s)||obj(o.all)&&Array.isArray(o.d))).slice(0,MOST).map(o=>({n:String(o.n??'').slice(0,40)||'Preset',...(obj(o.s)?{s:lookOf(clean(o.s))}:{all:lookOf(clean(o.all)),d:o.d.filter(obj).slice(0,16).map(x=>({id:String(x.id),...(obj(x.s)?{s:lookOf(clean(x.s))}:{})}))})}));
 const eyeOf=l=>l.form>0?l.form-1:l.eye|0;                 // the eye a look starts with
-function load(m,a){const was=eyeOf(M);M=clean(m);for(const k in DEF)if(k!=='code'&&!PERF.test(k))V.set(k,k in M?M[k]:DEF[k]);if(eyeOf(M)!==was)V.form(eyeOf(M));
+function load(m,a){M=clean(m);for(const k in DEF)if(k!=='code'&&!PERF.test(k))V.set(k,k in M?M[k]:DEF[k]);if(V.pendingForm()!==eyeOf(M))V.form(eyeOf(M));
   app={...a};V.set('gfx',3);V.set('fps',1);V.set('gfx_idle',true);V.set('gfx_stats',false);paint();}
 const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1800);};
 
@@ -365,7 +367,7 @@ const PAGES={
         const msg=`${verb} for ${rec.gpuLabel}: up to ${rec.cols}.`+(get('density')>lim&&lim<=g.maxCols?` Holding Character density at ${lim}.`:'');
         cf.classList.add('rec');if(cf.style.getPropertyValue('--rec')!==pct)cf.style.setProperty('--rec',pct);if(cn.textContent!==msg)cn.textContent=msg;};
       live.push(densityNote);densityNote();pick(c,'gfx_samp');tog(c,'gfx_shape');tog(c,'gfx_fx');}
-    c=card(p,'Frame rate limit');choose(c,'',[...META.fps[3].slice(0,7).map(t=>t.replace(' fps','')),'Match display'],()=>get('fps'),i=>set('fps',i),{aria:'Frame rate limit',k:'fps'});el('p',c,{className:'note',textContent:`This display runs at ${st.hz||60} Hz, so higher limits make no difference on it.`});tog(c,'gfx_idle','Slow to 30 when left alone');
+    c=card(p,'Frame rate limit');choose(c,'',[...META.fps[3].slice(0,7).map(t=>t.replace(' fps','')),'Match display'],()=>get('fps'),i=>set('fps',i),{aria:'Frame rate limit',k:'fps'});const hzNote=el('p',c,{className:'note'});live.push(()=>{const hz=scrFor().hz||st.hz||60,t=`This display runs at ${hz} Hz, so higher limits make no difference on it.`;if(hzNote.textContent!==t)hzNote.textContent=t;});tog(c,'gfx_idle','Slow to 30 when left alone');
     c=card(p,'Staying out of the way');choose(c,'Pause when',['A window covers the screen','A game or video is fullscreen','Never'],()=>app.cover??0,i=>setApp('cover',i),{k:'cover'});choose(c,'On battery',['Slow to 30','Pause','Carry on'],()=>app.battery??2,i=>setApp('battery',i),{k:'battery'});
   },
   Desktop(p){
@@ -377,8 +379,8 @@ const PAGES={
     c=card(p,'Windows');toggle(c,'Show desktop icons',()=>(app.icons??1)==1,v=>setApp('icons',v?1:0));toggle(c,'Show taskbar',()=>(app.taskbar??1)==1,v=>setApp('taskbar',v?1:0),'Vigil’s tray icon hides with the taskbar. Open Vigil again to come back here. Both return when you quit.');toggle(c,'Start with Windows',()=>info.start,v=>{info.start=v;send({t:'start',on:v});},'Vigil waits quietly in the tray, near the clock.');
     c=card(p,'Share a design');el('p',c,{className:'note',textContent:'A code carries your design to another PC, your phone or the web version.'});
     el('button',c,{className:'btn',textContent:'Copy code',data:{k:'code'}}).onclick=()=>{send({t:'copy',text:V.encode()});toast('Code copied');};
-    const i=el('input',c,{className:'field',type:'text',ariaLabel:'Paste a code',placeholder:'Paste a code here'});i.oninput=()=>{if(!i.value.trim())return;const ok=V.set('code',i.value);if(!ok)return;V.flatten();remember();for(const k in DEF)if(!PERF.test(k)&&k!=='code'&&k!=='pos')M[k]=V.S[k];V.S.code='';i.value='';wipe();save();tinted='';refresh();toast('Design loaded');};i.onchange=()=>{if(i.value.trim())toast('That code is not complete. Copy it again');};
-    c=card(p,'Vigil');const q=el('div',c,{className:'two'});el('button',q,{className:'btn',textContent:'Reset everything',data:{k:'reset'}}).onclick=()=>{remember();D={};edit='';load({},{});wipe('*');save();toast('Back to the original eye. Presets are kept');build();turn(0,'*');};el('button',q,{className:'btn',textContent:'Quit Vigil'}).onclick=()=>send({t:'quit'});
+    const i=el('input',c,{className:'field',type:'text',ariaLabel:'Paste a code',placeholder:'Paste a code here'});i.oninput=()=>{if(!i.value.trim())return;const ok=V.set('code',i.value);if(!ok)return;V.flatten();remember();for(const k in DEF)if(!PERF.test(k)&&k!=='code'&&k!=='pos')M[k]=V.S[k];if(V.eyeOn())setEye(V.pendingForm());else delete M.eye;V.set('code','');i.value='';wipe();save();tinted='';refresh();toast('Design loaded');};i.onchange=()=>{if(i.value.trim())toast('That code is not complete. Copy it again');};
+    c=card(p,'Vigil');toggle(c,'Check for updates',()=>(app.updates??1)==1,v=>setApp('updates',v?1:0),'Asks GitHub once a day. Nothing is installed until you press Update.');const q=el('div',c,{className:'two'});el('button',q,{className:'btn',textContent:'Reset everything',data:{k:'reset'}}).onclick=()=>{remember();D={};edit='';load({},{});wipe('*');save();toast('Back to the original eye. Presets are kept');build();turn(0,'*');};el('button',q,{className:'btn',textContent:'Quit Vigil'}).onclick=()=>send({t:'quit'});
     el('button',c,{className:'btn',textContent:'Open settings folder'}).onclick=()=>send({t:'folder'});
   }
 };
@@ -398,7 +400,7 @@ function who(){
   const p=$('who').querySelector('p'),t=(edit?D[edit]?'This display has its own look.':'Same as the others until you change something.':own.length===sc.length?'Every display has its own look, so changes here wait until one follows all again.':own.length?`${own.length>1?'Displays':'Display'} ${own.join(' and ')} ${own.length>1?'have their own looks':'has its own look'} and will not change.`:'Pick a number to give that display its own look.')+(off?' It is switched off on the Desktop page.':'');
   if(p.textContent!==t)p.textContent=t;$('who').querySelector('.btn').hidden=!D[edit];
 }
-$('who').querySelector('.btn').onclick=()=>{const n=num(edit);remember();const {[edit]:gone,...rest}=D;D=rest;if(!several())edit='';load({...perf(),...A},app);wipe();save();turn(eyeOf(M));undoAt=-1e9;tinted='';build();WHO.querySelector('[aria-pressed=true]').focus();toast(`Display ${n} follows all again`);};
+$('who').querySelector('.btn').onclick=()=>{const n=num(edit);remember();const {[edit]:gone,...rest}=D;D=rest;if(!several())edit='';load({...perf(),...A},app);wipe();save();turn(eyeOf(M));undoAt=-1e9;tinted='';build();if(!$('who').hidden)WHO.querySelector('[aria-pressed=true]')?.focus();else $('nav').querySelector('[aria-current=page]')?.focus();toast(`Display ${n} follows all again`);};
 $('reset').onclick=()=>{const to=edit||'*';remember();if(!edit)D={};load(perf(),app);wipe(to);save();turn(0,to);undoAt=-1e9;tinted='';build();toast(edit?`Display ${num(edit)} is back to the original eye`:'Back to the original eye');};
 
 // ---- presets
@@ -468,7 +470,7 @@ const WHERE=[];for(const [n,f] of [['Iris',0],['Dial',1],['Circuit',2],['Galaxy'
 for(const [k,l] of SC.Look)if(k!=='light')WHERE.push([k==='look'?'Ready-made looks':plain(l),'Look','Look',k]);
 for(const [k,l] of SC['Living worlds'])WHERE.push([k==='world'?'Living worlds':plain(l),'World','World',k]);
 WHERE.push(['Colour theme','Colour','Colour','theme'],['Custom colours','Colour','Colour','cust_a']);for(const [k,l] of [['click','What a click does'],['tracking','Tracking speed'],['light','Cursor light'],['glitch','Glitch storm power'],['squint','Squint when hovered'],['scale','Eye size'],['pos','Height on screen'],['dust','Falling star dust'],['lashes','Eyelashes']])if(!WHERE.some(w=>w[3]===k))WHERE.push([l,'Behaviour','Behaviour',k]);
-WHERE.push(['Presets','World','World','keep'],['Quality preset','Performance','Performance','gfx'],['Frame rate limit','Performance','Performance','fps'],['Pause when covered','Performance','Performance','cover'],['Battery','Performance','Performance','battery'],['Displays','Desktop','Desktop','screens'],['Span across displays','Desktop','Desktop','span'],['Start with Windows','Desktop','Desktop','Start with Windows'],['Share or copy a code','Desktop','Desktop','code'],['Reset everything','Desktop','Desktop','reset']);
+WHERE.push(['Presets','World','World','keep'],['Quality preset','Performance','Performance','gfx'],['Frame rate limit','Performance','Performance','fps'],['Pause when covered','Performance','Performance','cover'],['Battery','Performance','Performance','battery'],['Displays','Desktop','Desktop','screens'],['Span across displays','Desktop','Desktop','span'],['Start with Windows','Desktop','Desktop','Start with Windows'],['Check for updates','Desktop','Desktop','Check for updates'],['Share or copy a code','Desktop','Desktop','code'],['Reset everything','Desktop','Desktop','reset']);
 let hit=0,hits=[];
 function search(){const q=$('q').value.trim().toLowerCase(),h=$('hits');hits=WHERE.filter(w=>(!/^(eye_show|world_col)$/.test(w[3])||get('world'))&&(!/^world_(size|speed|detail)$/.test(w[3])||get('world')||get('bg_style')||get('companion')||get('cursor_fx'))&&(w[0]+' '+w[1]).toLowerCase().includes(q)).sort((a,b)=>b[0].toLowerCase().startsWith(q)-a[0].toLowerCase().startsWith(q)).slice(0,q?40:8);hit=0;h.textContent='';hits.forEach((w,i)=>{const b=el('button',h,{id:'hit-'+i,role:'option',tabIndex:-1},w[0],el('span',null,{textContent:w[1]}));b.onclick=()=>jump(w);b.onpointermove=()=>{hit=i;mark();};});$('none').textContent=hits.length?'':'Nothing by that name. Try a shorter word.';mark();}
 const mark=()=>{[...$('hits').children].forEach((b,i)=>{b.classList.toggle('on',i===hit);b.ariaSelected=i===hit;});$('q').ariaExpanded=!!hits.length;if(hits.length)$('q').setAttribute('aria-activedescendant','hit-'+hit);else $('q').removeAttribute('aria-activedescendant');};
@@ -488,14 +490,19 @@ function meters(){
   if(hist.length<2)return;const P=hist.map((v,i)=>[R*(i+120-hist.length)/119,h-Math.min(v,top)/top*(h-3*r)]);x.beginPath();P.forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.lineTo(R,h);x.lineTo(P[0][0],h);const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,A+'88');g.addColorStop(1,A+'00');x.fillStyle=g;x.fill();
   x.beginPath();P.forEach((p,i)=>i?x.lineTo(...p):x.moveTo(...p));x.strokeStyle=A;x.lineWidth=2*r;x.lineJoin='round';x.stroke();const e=P[P.length-1];x.fillStyle=B;x.shadowColor=A;x.shadowBlur=14*r;x.beginPath();x.arc(e[0],e[1],3.5*r,0,7);x.fill();
 }
+function news(j){ // a newer Vigil is out
+  const n=$('new'),p=n.firstElementChild,[w,g]=n.querySelectorAll('.btn'),getting=j.s==='getting',t=getting?`Getting Vigil ${j.v}. It restarts by itself.`:j.s==='failed'?`${j.why} Nothing has changed.`:`Vigil ${j.v} is ready`;n.hidden=!j.s;if(!j.s)return;
+  if(p.textContent!==t)p.textContent=t;g.textContent=getting?`${j.got}%`:j.s==='failed'?'Try again':'Update';g.ariaDisabled=getting;w.onclick=()=>send({t:'news'});g.onclick=()=>{if(!getting)send({t:'update'});};
+}
 function onHost(j){
-  if(j.t==='state'){const old=performance.now(),had=ready?info.screens.length:0;info={screens:j.screens||[],start:!!j.start,paused:!!j.paused};const {app:a={},displays:d,...m}=j.s||{};if(edit&&!num(edit))aim('');if(!ready||old-undoAt>900){const all=clean(m);A=lookOf(all);D={};for(const id in obj(d)?d:{})if(obj(d[id]))D[id]=lookOf(clean(d[id]));const cleared=!!edit&&obj(a)&&!!a.span;if(cleared)edit='';load({...only(all,true),...(D[edit]||A)},a);if(cleared)V.form(eyeOf(M));}if(j.presets&&(!ready||old-sentP>900))P=cleanP(j.presets);const [one]=info.screens;if(!edit&&info.screens.length===1&&had!==1&&!app.span&&D[one.id])aim(one.id);playing();if(!ready){ready=true;undo=[];undoAt=-1e9;$('undo').disabled=true;V.form(eyeOf(M));later();}build();status();}
+  if(j.t==='update')news(j);if(j.t==='updated')toast(`Vigil is now ${j.v}`);
+  if(j.t==='state'){const old=performance.now(),had=ready?info.screens.length:0;info={screens:j.screens||[],start:!!j.start,paused:!!j.paused};const {app:a={},displays:d,...m}=j.s||{};if(edit&&!num(edit))aim('');if(!ready||old-undoAt>900){const all=clean(m);A=lookOf(all);D={};for(const id in obj(d)?d:{})if(id&&obj(d[id]))D[id]=lookOf(clean(d[id]));const cleared=!!edit&&obj(a)&&!!a.span;if(cleared)edit='';load({...only(all,true),...(D[edit]||A)},a);if(cleared)V.form(eyeOf(M));}if(j.presets&&(!ready||old-sentP>900))P=cleanP(j.presets);const [one]=info.screens;if(!edit&&info.screens.length===1&&had!==1&&!app.span&&D[one.id])aim(one.id);playing();if(!ready){ready=true;undo=[];undoAt=-1e9;$('undo').disabled=true;V.form(eyeOf(M));later();}build();status();}
   if(j.t==='stats'){st=j;hist.push(j.fps||0);if(hist.length>120)hist.shift();status();if(tab==='Performance')meters();if(densityNote&&(tab==='Look'||tab==='Performance')&&!document.querySelector('.sl.drag'))densityNote();}
 }
 function status(){const s=$('status'),off=info.paused||!!st.why;s.classList.toggle('off',off);const t=info.paused?'Paused':st.why?st.why:st.fps?`${Math.round(st.fps)} fps`:'Starting';s.replaceChildren(el('i'),el('span',null,{textContent:t}));s.title=t+(!off&&st.active>1?` on ${st.active} displays`:'');}
 function playing(){const b=$('pause'),t=info.paused?'Resume':'Pause';b.ariaLabel=b.title=t;b.innerHTML=info.paused?'<svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg>':'<svg viewBox="0 0 24 24"><path d="M8.5 5.5v13M15.5 5.5v13"/></svg>';}
 
-$('undo').onclick=()=>{const u=undo.pop();if(!u)return;const o=JSON.parse(u.s);A=o.A;D=o.D;edit=o.edit&&num(o.edit)?o.edit:'';load({...only(o.M,true),...(D[edit]||A)},o.app);if(u.P!==P){P=u.P;menu=-1;saveP();}undoAt=-1e9;wipe('*');save();tinted='';build();$('undo').disabled=!undo.length;};
+$('undo').onclick=()=>{const u=undo.pop();if(!u)return;const o=JSON.parse(u.s);A=o.A;D=o.D;edit=o.edit&&num(o.edit)?o.edit:'';load({...only(o.M,true),...(D[edit]||A)},o.app);if(u.P!==P){P=u.P;menu=-1;saveP();}undoAt=-1e9;wipe('*');save();if(app.span||!info.screens.length)turn(eyeOf(A),'*');else for(const s of info.screens)turn(eyeOf(D[s.id]||A),s.id);V.form(eyeOf(M));tinted='';build();$('undo').disabled=!undo.length;};
 $('pause').onclick=()=>{info.paused=!info.paused;send({t:'pause',on:info.paused});playing();status();meters();};
 SUR.onclick=()=>{
   remember();const R=n=>Math.random()*n|0,f=R(5);pickLook(Math.random()<.25?0:1+R(V.LOOKS.length-1));

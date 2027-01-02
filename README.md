@@ -28,6 +28,7 @@ A design made in one version can be copied to the others as a short code.
 - 7 living worlds that fill the screen and react to you: a dragon in falling code, a spider on its web, a galaxy, a lighthouse in a storm, a waterfall, dandelions and a scorpion. The eye steps aside for them, or you can keep it
 - The colours, size, speed and detail of a world, or your own mix of 8 backgrounds, 4 companions and 5 cursor effects
 - A different world or eye on each display, or one stretched over all of them (Windows app only)
+- Displays that show the same world share it: creatures walk from one to the next, and light and wind carry on (Windows app only)
 - Presets: save the looks you like and switch between them with one click (Windows, web and Android)
 - 6 colour themes, plus your own, and a separate theme for each eye if you like
 - Quality from Low to Ultra, or Auto, which adjusts to your graphics card
@@ -44,6 +45,10 @@ A design made in one version can be copied to the others as a short code.
 ## Download
 
 Get the Windows app, the Android app or the Lively and Wallpaper Engine package from [Releases](https://github.com/Mathias-D06/Vigil/releases/latest). Each release says how to install them.
+
+From 1.4.0, the Windows and Android apps tell you when there is a new version. To do that they ask GitHub for the latest version number, which shows GitHub your IP address as any web page does, and nothing else about you. The Windows app asks once a day, and you can switch that off under Desktop. The Android app asks when you open it. Nothing is installed until you say so.
+
+On anything older than 1.4.0, download it once by hand. On Windows, leave the old Vigil running, open the new `Vigil.exe` and say yes: it takes the old one's place. On Android, install the new `Vigil.apk` over the old one. Your settings are kept on both.
 
 ## Try it
 

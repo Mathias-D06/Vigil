@@ -1,7 +1,7 @@
 # Builds the Lively and Wallpaper Engine files, the web page and out/Vigil.zip from wallpaper/index.html, web/panel.html and schema.json
 import json,zipfile,os,re
 os.chdir(os.path.dirname(os.path.abspath(__file__)));os.makedirs('out',exist_ok=True)
-ALL=json.load(open('schema.json'));SC=[g for g in ALL if g[0]!='Phone'];OWN=['Same as main theme']+SC[0][1][2][3]
+ALL=json.load(open('schema.json',encoding='utf-8'));SC=[g for g in ALL if g[0]!='Phone'];OWN=['Same as main theme']+SC[0][1][2][3]
 liv,we,n={},{},0
 def add(k,d): 
     global n
@@ -85,12 +85,12 @@ Hover over the eye   it squints and speeds up
 Top-right corner     it looks up and blinks
 3 quick clicks       glitch storm
 ''')
-P=open('web/panel.html',encoding='utf-8').read().replace('/*SCHEMA*/',json.dumps(ALL)).replace('/*THUMBS*/',open('windows/assets/thumbs.json').read()) # the same pictures as the Windows settings window
+P=open('web/panel.html',encoding='utf-8').read().replace('/*SCHEMA*/',json.dumps(ALL)).replace('/*THUMBS*/',open('windows/assets/thumbs.json',encoding='utf-8').read()) # the same pictures as the Windows settings window
 s=open('wallpaper/index.html',encoding='utf-8').read()
 open('android/assets/index.html','w',encoding='utf-8',newline='\n').write(s.replace('</body>',P)) # the phone app shows the same page
 s=s.replace('<title>Vigil</title>','<title>Vigil</title>\n<meta name="claude:search" content="Vigil, an interactive ASCII art eye drawn in WebGL as a live wallpaper demo. The eye follows the cursor or finger, blinks, squints and changes between five forms on tap: iris, clock dial, circuit, galaxy and event horizon. A Customise panel gives each form four styles, its own sliders and its own colours, and a Look tab switches between ASCII, braille, halftone, CRT, glass and blueprint rendering. Seven living worlds fill the screen: a dragon, a spider on its web, a galaxy, a lighthouse in a storm, a waterfall, dandelions and a scorpion. Dark background.">')
 s=s.replace('</body>',P)
-os.makedirs('web',exist_ok=True);open('web/index.html','w',encoding='utf-8').write(s)
-open('wallpaper/Vigil Configurator.html','w',encoding='utf-8').write(s)
+os.makedirs('web',exist_ok=True);open('web/index.html','w',encoding='utf-8',newline='\n').write(s)
+open('wallpaper/Vigil Configurator.html','w',encoding='utf-8',newline='\n').write(s)
 with zipfile.ZipFile('out/Vigil.zip','w',zipfile.ZIP_DEFLATED) as z:
     for f in sorted(os.listdir('wallpaper')):z.write('wallpaper/'+f,f)

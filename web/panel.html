@@ -81,6 +81,29 @@
 }
 #wait.on{opacity:1;transform:translate(-50%,0);}
 #wait:empty{display:none;}
+#new{
+  position:fixed;
+  top:max(12px,env(safe-area-inset-top));
+  left:12px;
+  right:12px;
+  max-width:440px;
+  box-sizing:border-box;
+  margin:0 auto;
+  padding:4px 4px 10px 14px;
+  background:var(--surf-solid);
+  color:var(--ink);
+  border:1px solid var(--a-line);
+  border-radius:16px;
+  box-shadow:0 8px 24px rgba(0,0,0,0.45);
+  pointer-events:auto;
+  z-index:30;
+}
+#new[hidden]{display:none;}
+#new div{display:flex;align-items:center;}
+#new p{flex:1;margin:0;font-size:15px;font-weight:600;}
+#new div+div{padding-right:10px;}
+#new div+div button{flex:1;}
+#new div+div button+button{margin-left:8px;}
 
 #tray{
   position:relative;
@@ -761,13 +784,17 @@
 <div id="ui">
   <p id="toast" role="status" aria-live="polite"></p>
   <p id="wait" role="status"></p>
+  <section id="new" aria-label="Update" hidden>
+    <div><p role="status"></p><button id="new-x" aria-label="Not now"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span></button></div>
+    <div><button id="new-what" class="go">What’s new</button><button id="new-get" class="go hot">Download</button></div>
+  </section>
   <div id="tray">
     <div id="drawer-clip">
       <div id="drawer">
         <button id="undo" hidden><span class="ic" aria-hidden="true"></span><span>Undo</span></button>
         <button id="find" aria-label="Find a setting" aria-pressed="false"><span class="ic" aria-hidden="true"></span></button>
-        <div id="handle" aria-hidden="true">
-          <div id="grab"></div>
+        <div id="handle">
+          <div id="grab" aria-hidden="true"></div>
           <div id="head-row"><span id="sheet-title"></span><span id="mix-chip" hidden>Your mix</span></div>
         </div>
         <div id="sheet"></div>
@@ -923,6 +950,12 @@ function showRan(){
   $('ran-note').textContent=!r?'Set Vigil as your wallpaper, look at your home screen for a few seconds, then come back.':r.why===2?'Battery saver is on. You can change this under Eye.':`The last time it was on screen, at ${q} quality${r.auto?', picked by Auto':''}.${['',' Battery saver was holding it to 30.','',' It had slowed down because nobody was touching it.'][r.why]||''}`;
 }
 window.onRan=showRan;
+// a newer Vigil is out. Only the phone app looks for one
+function showUpdate(){
+  let v='';try{v=APP.update();}catch(e){}$('new').hidden=!v;if(v)$('new').querySelector('p').textContent=`Vigil ${v} is ready`;
+}
+window.onUpdate=showUpdate;if(APP)showUpdate();
+$('new-x').onclick=()=>{$('new').hidden=true;};$('new-what').onclick=()=>APP.open(false);$('new-get').onclick=()=>{APP.open(true);toast('When it has downloaded, open it to install');};
 const dot=t=>`<i style="background:${cssRgb(t.a)}"></i>`;
 
 function control(p,[k,label,type,o,def]){
@@ -1033,7 +1066,7 @@ function presets(p){
     picOf(b,o);el('span',b,{textContent:o.n});
     b.onclick=()=>{if(wear(o.c,o.e)){toast(o.n);sync();}};
     const m=el('button',d,{type:'button',textContent:'⋯'});m.setAttribute('aria-label',`Change ${o.n}`);m.setAttribute('aria-expanded',menu===i);
-    m.onclick=()=>{menu=menu===i?-1:i;redraw();const t=document.querySelectorAll('#sheet .pre button:last-child')[i];if(t)t.focus({preventScroll:true});if(menu===i)$('pname').scrollIntoView({block:'nearest'});};
+    m.onclick=()=>{menu=menu===i?-1:i;redraw();const t=document.querySelectorAll('#sheet .pre button:last-child')[i];if(t)t.focus({preventScroll:true});if(menu===i){try{$('pname').scrollIntoView({block:'nearest'});}catch(e){$('pname').scrollIntoView(true);}}};
   });
   const row=()=>el('div',f,{className:'o'}),btn=(r,t,go)=>{const b=el('button',r,{type:'button',textContent:t});b.onclick=go;return b;};
   const o=P[menu],i=menu;
@@ -1075,7 +1108,8 @@ function find(p){
 function jump(w){T.find(b=>b.textContent===w[1]).click();aim=w[2];land();}
 function land(){
   const f=aim&&document.querySelector(`#sheet [data-f=${aim}]`);if(!f)return;aim=null;
-  f.scrollIntoView({block:'center',behavior:CALM?'auto':'smooth'});f.classList.add('flash');
+  try{f.scrollIntoView({block:'center',behavior:CALM?'auto':'smooth'});}catch(e){f.scrollIntoView(true);}
+  f.classList.add('flash');
   const t=f.querySelector('[aria-pressed=true],input:not([type=text]),button');if(t)t.focus({preventScroll:true});   // not a text box: that would bring the keyboard up
 }
 

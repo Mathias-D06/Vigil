@@ -75,8 +75,8 @@ final class Painter {
     }
 
     void layout(Settings S, int width, int height) {
-        sw = width; sh = height; float k = S.q("gfx_scale") / 100;
-        W = Math.max(2, Math.round(width * k)); H = Math.max(2, Math.round(height * k));
+        sw = Math.max(1, width); sh = Math.max(1, height); float k = S.q("gfx_scale") / 100;
+        W = Math.max(2, Math.round(sw * k)); H = Math.max(2, Math.round(sh * k));
         JSONObject set = S.sets.optJSONObject(Math.max(0, Math.min(S.sets.length() - 1, Math.round(S.r("chars")))));
         order = set.optInt("o"); int smp = Math.round(S.q("gfx_samp"));
         subX = order == 3 ? 2 : smp == 0 ? 1 : smp == 2 ? 4 : 2; subY = order == 3 ? 4 : subX;
@@ -89,6 +89,7 @@ final class Painter {
         int bw = Math.min(480, cols * subX), bh = Math.max(2, (int) Math.round(bw * (double) rows * ch / (cols * cw)));
         for (int i = 0; i < 5; i++) { size(down[i], Math.max(2, bw >> i), Math.max(2, bh >> i), true, GL_RGB10_A2); if (i < 4) size(up[i], down[i].w, down[i].h, true, cellFmt); }
         if (W != sw || H != sh) size(out, W, H, true, GL_RGBA8);
+        else if (out.w > 0) { bind(0, out.t); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 0, 0, 0, GL_RGBA, GL_UNSIGNED_BYTE, null); out.w = out.h = 0; }
         ok = true;
     }
 

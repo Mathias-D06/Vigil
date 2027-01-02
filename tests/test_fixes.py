@@ -14,7 +14,8 @@ with sync_playwright() as p:
         m.get_by_text('Customise').click();m.get_by_role('button',name='Look',exact=True).click();m.wait_for_timeout(300);t=J('[Vigil.S.theme,Vigil.S.scale]')
         m.locator('#own_chars').click();m.keyboard.type('test sets 12345');m.wait_for_timeout(700);check(name+' typing leaves the eye alone',J('[Vigil.S.theme,Vigil.S.scale]')==t and J('Vigil.E.form')==0,J('[Vigil.S.theme,Vigil.E.form,Vigil.S.own_chars]'))
         code='VIGIL-'+base64.urlsafe_b64encode(json.dumps({'density':0,'scale':0,'theme':99,'look':3,'form':42,'gal_arms':1e9,'own_chars':'x'}).encode()).decode()
-        J("c=>Vigil.set('code',c)",code);m.wait_for_timeout(900);s=J('[Vigil.S.density,Vigil.S.scale,Vigil.S.theme,Vigil.S.form,Vigil.S.gal_arms]');check(name+' hostile code held in range',s==[120,50,6,5,6] or (s[0]>=100 and s[1]>=40 and s[3]<=5),s)
+        J("c=>Vigil.set('code',c)",code);m.wait_for_timeout(900);s=J('[Vigil.S.density,Vigil.S.scale,Vigil.S.theme,Vigil.S.form,Vigil.S.gal_arms]');check(name+' hostile code held in range',s==[120,50,6,5,6],s)
+        bad_rgb=J("()=>{Vigil.set('code','');const b0=Vigil.THEMES[6].b.slice();Vigil.set('cust_b','#12345G');const b1=Vigil.THEMES[6].b.slice();Vigil.set('cust_a','100 -50 0.5');const a1=Vigil.THEMES[6].a.slice();const arr=Vigil.decode('VIGIL-W10');return [JSON.stringify(b0)===JSON.stringify(b1),a1,arr]}");check(name+' malformed hex, unclamped rgb and array codes rejected/clamped',bad_rgb==[True,[1,0,0.5],None],bad_rgb)
         lw_code='VIGIL-'+base64.urlsafe_b64encode(json.dumps({'bg_style':99,'cursor_fx':-2,'companion':1.6}).encode()).decode()
         J("c=>Vigil.set('code',c)",lw_code);m.wait_for_timeout(200);lw=J('[Vigil.S.bg_style,Vigil.S.cursor_fx,Vigil.S.companion]');check(name+' Living Worlds code clamped and rounded',lw==[7,0,2],lw)
         # presets and codes must reach every control on the open page, not only the settings behind it
@@ -34,7 +35,9 @@ with sync_playwright() as p:
         for c in ('#3366FF','0.2 0.4 1'):
             J("()=>Vigil.set('scale',100)");m.locator('#code').fill('VIGIL-'+base64.urlsafe_b64encode(json.dumps({'scale':150,'lashes':False,'cust_a':c}).encode()).decode());m.wait_for_timeout(300);v=[V('scale'),V('lashes'),V('cust_a')]
             check(name+f' a code with the colour {c} moves the controls',v==[['150','150'],[False,''],['#3366ff','']],v)
-    new=re.findall(r'Object\.(?:hasOwn|fromEntries)\b|\.flatMap\(|\bcatch\s*\{|\?\?|\{\.\.\.|\.aria[A-Z]|\bariaLabel:',open('android/assets/index.html',encoding='utf-8').read());check('the phone page sticks to what an Android 8 WebView knows',not new,new)
+    ai=open('android/assets/index.html',encoding='utf-8').read();new=re.findall(r'Object\.(?:hasOwn|fromEntries)\b|\.(?:flatMap|flat|replaceAll|at|replaceChildren)\(|\bcatch\s*\{|\?\?|\?\.[A-Za-z_$\[(]|\{\.\.\.|\.aria[A-Z]|\bariaLabel:',ai)
+    unguarded_siv=[ln.strip() for ln in ai.splitlines() if 'scrollIntoView({' in ln and 'try{' not in ln]
+    check('the phone page sticks to what an Android 8 WebView knows',not new and not unguarded_siv,(new,unguarded_siv))
     e=open('wallpaper/index.html',encoding='utf-8').read();sh=''.join(re.findall(r'<script id="\w+" type="x-shader">.*?</script>',e,re.S))
     back=[x for x in re.findall(r'\bsmoothstep\((-?[\d.]+),(-?[\d.]+),',sh) if float(x[0])>=float(x[1])];check('shaders: every smoothstep has its smaller edge first',not back,back);check('shaders: no squares by pow(), no character picked by a float mod()',',2.)' not in ''.join(re.findall(r'\bpow\([^;]*?,2\.\)',sh)).replace('pow(abs(f.y)/max(fr,.001),2.)','') and 'mod(cell' not in sh)
     # a display that slows from 165 to 60 Hz is not a slow graphics card
@@ -47,7 +50,7 @@ with sync_playwright() as p:
     J("()=>{for(let i=0;i<100;i++)Vigil.update(1/30);Vigil.set('look',1);Vigil.flatten()}");J("c=>{Vigil.set('code',c);Vigil.flatten()}",'VIGIL-'+base64.urlsafe_b64encode(json.dumps({'look':3,'flicker':50}).encode()).decode());v=J('[Vigil.S.look,Vigil.S.chars,Vigil.S.density,Vigil.S.finish,Vigil.S.flicker]');check('a look in a code wins over the look that was here, but not over the rest of the code',v==[0,6,260,0,50],v)
     m.locator('#code').fill('VIGIL-nonsense');m.locator('#code').blur();m.wait_for_timeout(200);v=m.locator('#sheet').inner_text();check('a code that does not work says so','not complete' in v)
     t=b.new_context(viewport={'width':412,'height':820},is_mobile=True,has_touch=True).new_page();t.on('pageerror',lambda e:err.append(str(e)));t.goto((ROOT/'android/assets/index.html').as_uri());t.wait_for_timeout(700);J=t.evaluate;J("Vigil.pickWorld(1)");t.get_by_text('Customise').click();t.wait_for_timeout(400);on=lambda k:J("k=>[...document.querySelectorAll('#ui button[data-k='+k+'][aria-pressed=true]')].map(e=>+e.dataset.i)",k)
-    v=[on('world'),J("Vigil.set('companion',3)"),t.wait_for_timeout(300),on('world'),on('companion')];check('Customise opens on World when one is on, and a changed world is no longer marked',v==[[1],None,None,[],[3]],v);s=t.locator('#sheet').inner_text()
+    v=[on('world'),J("Vigil.set('companion',3)"),t.wait_for_function("document.querySelector('#ui button[data-k=companion][data-i=\"3\"]')?.getAttribute('aria-pressed')==='true'"),on('world'),on('companion')];check('Customise opens on World when one is on, and a changed world is no longer marked',[v[0],v[3],v[4]]==[[1],[],[3]],v);s=t.locator('#sheet').inner_text()
     for n in ('Look','Eye','Graphics','Iris','Dial'):t.locator('#tabs').get_by_role('button',name=n,exact=True).click();t.wait_for_timeout(400);s+=t.locator('#sheet').inner_text()
     v=re.findall(r'(?i).*\b(?:click|hover|cursor)\w*.*',s);check('a phone is told to tap, not to click or hover',not v and 'What a tap does' in s,v);t.context.close()
     # WHOLE: one shader with everything in it, as the Windows app uses. Otherwise the page builds one for each mix of background, companion, cursor effect and eye

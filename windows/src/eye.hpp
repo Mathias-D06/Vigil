@@ -1,16 +1,24 @@
 // How the eye behaves: gaze, blinks, forms, shockwaves. No Windows or OpenGL in here, so it can be tested on its own.
 #pragma once
 #include <algorithm>
+#include <cstring>
 #include <random>
 #include "settings.hpp"
 
+struct Eye;
+struct Tile { float l = 0, t = 0, r = 0, b = 0, u = 1; float cx() const { return (l + r) / 2; } float cy() const { return (t + b) / 2; } float ex() const { return (r - l) / 2 / u; } float ey() const { return (b - t) / 2 / u; } }; // a display in pixels, and how many of them make a world unit
+struct Peer { Eye* e = nullptr; float x = 0, y = 0, k = 1; }; // another display: my world units times k, plus x and y, are its world units
+struct Link { // displays that share a world, filled in by link.hpp. Without a lead this display is on its own
+    Eye* lead = nullptr; Peer up; Tile at; std::vector<Peer> peers; std::vector<std::array<float, 4>> rects; int idx = 0; // up: into the units of the lead, which has the creature. rects: every display, in my units
+    float gal[5][4] = {}, galB[5][4] = {}, flash[4] = {}, gust = -1, gustDir = 1; double clock = 0; // the galaxies, the wind from next door
+};
 struct Eye {
     const Settings* S; float yaw = 0, pitch = 0, vy = 0, vp = 0, open = 0, openBase = 0, pupil = .36f, slit = 0, storm = 0, lift = 0, light = 0; double gt = 0, ph = 20; // doubles: a float clock stops after about 36 hours
     int form = 0, style = 0, pending = -1; int over[5] = {-1, -1, -1, -1, -1}; std::array<float, 9> col{};
     struct Shock { float x = 0, y = 0; double at = 0; float on = 0; } shocks[4]; double now = 0, lastMove = -99; float mx = 0, my = 0, smx = 0, smy = 0; bool smInit = false;
     struct Trail { float x = 0, y = 0, age = 9, on = 0; } trail[8];
     struct Part { float x = 0, y = 0, vx = 0, vy = 0, life = 0, max = 1; int kind = 0; } parts[24];
-    struct Node { float x = 0, y = 0, z = 0, w = 0; } spine[16];
+    struct Node { float x = 0, y = 0, z = 0, w = 0; }; std::array<Node, 16> spine{};
     float prevMx = 0, prevMy = 0, emitT = 0, trailAt = 0, speed = 0; // speed of the cursor, evened out as many mice report less often than the screen refreshes
     bool trailInit = false, hasParts = false; int initComp = -1;
     // living worlds. Creatures and flowers live in world units: the middle is 0,0 and the shorter half of the screen is 1, so they use the whole screen whatever its shape
@@ -19,6 +27,8 @@ struct Eye {
     float hw = 1.3f, hh = .8f, py = 0, wu = 1, ex = 1, ey = 1, goalX = 0, goalY = 0, turn = 0, goalWait = 0, nextPuff = 9, strike = 0, curl = 1; double wc = 0; // wu: a world unit in eye units; ex, ey: half the screen in world units; wc: the worlds' own clock
     int cfx = 0, comp = 0, bg = 0; float wsize = 1, wspeed = 1; bool eyeOn = true;
     float blinkT = -1, wx = 0, wy = 0; double nextBlink = 3, nextWander = 0, stormSwap = 0, clicks[3] = {-9, -9, -9}; int shockAt = 0; bool wasCorner = false; std::mt19937 rng;
+
+    Link lk;
 
     Eye(const Settings* s, unsigned seed) : S(s), rng(seed) { form = S->i("form") > 0 ? S->i("form") - 1 : S->c.eye; style = want(form); col = S->col[theme()]; read();
         auto& T = *S->T; for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) heads[i][j] = T["heads"][i][j];
@@ -40,18 +50,30 @@ struct Eye {
         else if (comp == 2 || comp == 4) { spine[0] = {-ex * .45f, ey * .25f, -.4f, 0}; for (int i = 0; i < 8; i++) { Foot& f = feet[i]; restAt(i, f.tx, f.ty); f.fx = f.tx; f.fy = f.ty; f.t = 1; } }
         else if (comp == 3) for (int i = 0; i < 16; i++) spine[i] = {std::cos(i * .39f) * ex * .8f, std::sin(i * .39f) * ey * .7f, 1, .02f};
     }
-    void blow(int i, float x, float y) { Puff& p = puffs[i]; if (p.grow < .6f) return; float dx = heads[i][0] * ex - x, dy = heads[i][1] * ey - y, l = std::hypot(dx, dy); p = {l > .01f ? dx / l : 1, l > .01f ? dy / l : 0, 0, 0}; }
+    // ---- the room a creature has: this display, or every display it shares a world with
+    bool led() const { return lk.lead && lk.lead != this; }
+    bool inside(float x, float y) const { if (lk.rects.empty()) return std::fabs(x) <= ex && std::fabs(y) <= ey; for (auto& r : lk.rects) if (x >= r[0] && y >= r[1] && x <= r[2] && y <= r[3]) return true; return false; }
+    void hold(float& x, float& y) const { if (lk.rects.empty()) { x = std::clamp(x, -ex, ex); y = std::clamp(y, -ey, ey); return; } float bx = x, by = y, best = 1e9f; for (auto& r : lk.rects) { float a = std::clamp(x, r[0], r[2]), b = std::clamp(y, r[1], r[3]), d = std::hypot(a - x, b - y); if (d < best) { best = d; bx = a; by = b; } } x = bx; y = by; }
+    void spot(float& x, float& y) { std::array<float, 4> r = {-ex, -ey, ex, ey}; if (!lk.rects.empty()) r = lk.rects[size_t(rnd() * lk.rects.size()) % lk.rects.size()]; float a = rnd() * 2 - 1, b = rnd() * 2 - 1; x = (r[0] + r[2]) / 2 + a * (r[2] - r[0]) / 2 * .8f; y = (r[1] + r[3]) / 2 + b * (r[3] - r[1]) / 2 * .75f; }
+    void area(float& cx, float& cy, float& w, float& h) const { cx = cy = 0; w = ex; h = ey; if (lk.rects.empty()) return; std::array<float, 4> b = lk.rects[0]; for (auto& r : lk.rects) b = {std::min(b[0], r[0]), std::min(b[1], r[1]), std::max(b[2], r[2]), std::max(b[3], r[3])}; cx = (b[0] + b[2]) / 2; cy = (b[1] + b[3]) / 2; w = (b[2] - b[0]) / 2; h = (b[3] - b[1]) / 2; }
+    void adopt(const Eye& o, const Peer& m) { // take over the creature and the clocks of another display, where they are
+        auto put = [&](float& x, float& y) { x = x * m.k + m.x; y = y * m.k + m.y; }; initComp = o.initComp; spine = o.spine; for (auto& n : spine) put(n.x, n.y); for (int i = 0; i < 8; i++) { feet[i] = o.feet[i]; put(feet[i].fx, feet[i].fy); put(feet[i].tx, feet[i].ty); }
+        goalX = o.goalX; goalY = o.goalY; put(goalX, goalY); turn = o.turn; goalWait = o.goalWait; strike = o.strike; curl = o.curl; wc = o.wc; lk.clock = o.lk.clock;
+    }
+    void blow(int i, float x, float y, bool far_ = false) { Puff& p = puffs[i]; if (p.grow < .6f) return; if (!far_) for (auto& q : lk.peers) if (q.e->lk.gust < 0) { q.e->lk.gust = 0; q.e->lk.gustDir = q.x > 1e-3f ? -1.f : 1.f; } /* the wind carries on next door */ float dx = heads[i][0] * ex - x, dy = heads[i][1] * ey - y, l = std::hypot(dx, dy); p = {l > .01f ? dx / l : 1, l > .01f ? dy / l : 0, 0, 0}; }
     void worlds(float dt, bool idle, float mv) {
-        float qx = mx / wu, qy = (my - py) / wu; Node& h = spine[0]; if (dt > 0) speed += (mv / dt - speed) * (1 - std::exp(-dt / .04f)); const bool quick = speed > 1.8f * wu; dt *= wspeed; wc += dt; syncComp();
-        if (comp == 1) { // the dragon steers like a swimmer: it can only turn so fast
-            bool free = idle || std::fabs(qx) > ex || std::fabs(qy) > ey; // the cursor may be on another screen
-            float gx = free ? float(std::cos(wc * .23)) * ex * .74f : qx, gy = free ? float(std::sin(wc * .37)) * ey * .56f : qy, far_ = std::hypot(gx - h.x, gy - h.y), d = wrap(std::atan2(gy - h.y, gx - h.x) - turn);
+        float qx = mx / wu, qy = (my - py) / wu; Node& h = spine[0]; if (dt > 0) speed += (mv / dt - speed) * (1 - std::exp(-dt / .04f)); const bool quick = speed > 1.8f * wu; dt *= wspeed; wc += dt; if (led()) { wc = lk.lead->wc; initComp = -1; } else syncComp(); if (lk.lead == this && bg == 5 && (lk.clock += dt) > 1445) lk.clock = 0;
+        float ax, ay, aw, ah; area(ax, ay, aw, ah);
+        if (led()) {} // the lead moves the creature for all of them
+        else if (comp == 1) { // the dragon steers like a swimmer: it can only turn so fast
+            bool free = idle || !inside(qx, qy); const double slow = ex / aw, low = ey / ah; // the cursor may be on another screen
+            float gx = free ? ax + float(std::cos(wc * .23 * slow)) * aw * .74f : qx, gy = free ? ay + float(std::sin(wc * .37 * low)) * ah * .56f : qy, far_ = std::hypot(gx - h.x, gy - h.y), d = wrap(std::atan2(gy - h.y, gx - h.x) - turn);
             turn = wrap(turn + std::clamp(d * 2, -1.6f, 1.6f) * dt); h.z = turn + .34f * float(std::sin(wc * 2.2)); float v = (.60f + .35f * std::clamp(far_ - .3f, 0.f, 1.f)) * dt; h.x += std::cos(h.z) * v; h.y += std::sin(h.z) * v;
             for (int i = 1; i < 16; i++) { Node &p = spine[i - 1], &c = spine[i]; c.z = p.z + std::clamp(wrap(std::atan2(p.y - c.y, p.x - c.x) - p.z), -.42f, .42f); c.x = p.x - std::cos(c.z) * .155f; c.y = p.y - std::sin(c.z) * .155f; } // each joint only bends so far, or a tight turn folds the body flat on itself
         } else if (comp == 2 || comp == 4) { // spider and scorpion: feet stay where they are put until the body has moved on
             const Walk& w = walk[comp];
-            if (!idle) { goalX = std::clamp(qx, -ex, ex); goalY = std::clamp(qy, -ey, ey); }
-            else if ((goalWait -= dt) <= 0) { goalWait = 2.5f + rnd() * 4; goalX = (rnd() * 2 - 1) * ex * .8f; goalY = (rnd() * 2 - 1) * ey * .75f; }
+            if (!idle) { goalX = qx; goalY = qy; hold(goalX, goalY); }
+            else if ((goalWait -= dt) <= 0) { goalWait = (2.5f + rnd() * 4) * (lk.rects.empty() ? 1 : 1.6f); spot(goalX, goalY); }
             float dx = goalX - h.x, dy = goalY - h.y, far_ = std::hypot(dx, dy), d = wrap(std::atan2(dy, dx) - h.z), stop = idle ? .08f : w.stop;
             if (far_ > stop * .6f) h.z = wrap(h.z + std::clamp(d * 4, -w.turn, w.turn) * dt);
             float v = w.v * std::clamp((far_ - stop) * 4, 0.f, 1.f) * std::max(0.f, std::cos(d)) * dt; h.x += std::cos(h.z) * v; h.y += std::sin(h.z) * v;
@@ -64,7 +86,7 @@ struct Eye {
             }
             strike = ease(strike, 0, 2.2f, dt); curl = ease(curl, std::sin(wc * .21) >= 0 ? 1.f : -1.f, 1.5f, dt); spine[9].z = std::clamp(strike, 0.f, 1.f); spine[9].w = curl;
         } else if (comp == 3) for (int i = 0; i < 16; i++) {
-            Node& f = spine[i]; double a = wc * (.22 + (i % 5) * .08) + i * 1.91; float tx = float(std::cos(a)) * ex * (.55f + (i % 4) * .13f), ty = float(std::sin(a * .85 + i * .7)) * ey * (.45f + (i % 3) * .17f);
+            Node& f = spine[i]; double a = wc * (.22 + (i % 5) * .08) + i * 1.91; float tx = ax + float(std::cos(a)) * aw * (.55f + (i % 4) * .13f), ty = ay + float(std::sin(a * .85 + i * .7)) * ah * (.45f + (i % 3) * .17f);
             if (!idle) { float dx = tx - qx, dy = ty - qy, d = std::hypot(dx, dy); if (d < .65f) { float q = (.65f - d) * .75f / (d + .08f); tx += dx * q; ty += dy * q; } }
             f.x = ease(f.x, tx, 2.2f, dt); f.y = ease(f.y, ty, 2.2f, dt); f.z = .35f + .65f * (.5f + .5f * float(std::sin(wc * (2.2 + (i % 4) * .6) + i * 2.7))); f.w = .018f + (i % 3) * .007f;
         }
@@ -73,6 +95,7 @@ struct Eye {
             Puff& p = puffs[i]; if (p.age >= 0 && (p.age += dt) > 8) p.age = -1; if (p.age < 0 || p.age > 3.5f) p.grow = std::min(1.f, p.grow + dt / 5);
             if (!idle && quick && std::hypot(heads[i][0] * ex - qx, heads[i][1] * ey - qy) < heads[i][2]) blow(i, qx, qy);
         }
+        if (lk.gust >= 0) { lk.gust += dt; for (int i = 0; i < 3; i++) if (lk.gust > .5f + (heads[i][0] * lk.gustDir + 1) * .7f) blow(i, heads[i][0] * ex - lk.gustDir, heads[i][1] * ey - .2f, true); if (lk.gust > 2.2f) lk.gust = -1; }
         if ((nextPuff -= dt) <= 0) { nextPuff = 14 + rnd() * 16; int i = int(rnd() * 3) % 3; blow(i, heads[i][0] * ex - 1, heads[i][1] * ey - .2f); }
     }
     int want(int f) const { return over[f] >= 0 ? over[f] : std::clamp(S->c.form_style[f], 0, 3); }
@@ -106,12 +129,14 @@ struct Eye {
     }
     void tap(float x, float y) {
         mx = x; my = y; if (!smInit) { smx = x; smy = y; smInit = true; } lastMove = now; shocks[shockAt] = {x, y, now, 1}; shockAt = (shockAt + 1) % 4;
-        syncComp(); float qx = x / wu, qy = (y - py) / wu;
+        if (!led()) syncComp();
+        float qx = x / wu, qy = (y - py) / wu;
+        for (auto& q : lk.peers) { Eye& o = *q.e; o.shocks[o.shockAt] = {(qx * q.k + q.x) * o.wu, (qy * q.k + q.y) * o.wu + o.py, o.now, 1}; o.shockAt = (o.shockAt + 1) % 4; } // seen from next door
         if (comp == 1) { // the dragon breathes fire at the click
-            const Node& h = spine[0]; float hx = h.x + std::cos(h.z) * .22f, hy = h.y + std::sin(h.z) * .22f, a0 = std::atan2(qy - hy, qx - hx);
-            for (int i = 0; i < 14; i++) { float a = a0 + (rnd() - .5f) * .7f, sp = (.7f + rnd() * 1.9f) * wu; spawnPart(hx * wu, hy * wu + py, std::cos(a) * sp, std::sin(a) * sp, .55f + rnd() * .65f, 1); }
+            const Node& h = led() ? lk.lead->spine[0] : spine[0]; float hx = h.x + std::cos(h.z) * .22f, hy = h.y + std::sin(h.z) * .22f; if (led()) { hx = (hx - lk.up.x) / lk.up.k; hy = (hy - lk.up.y) / lk.up.k; } float a0 = std::atan2(qy - hy, qx - hx);
+            for (int i = 0; i < 14; i++) { float a = a0 + (rnd() - .5f) * .7f, sp = (.7f + rnd() * 1.9f) * wu; float life = .55f + rnd() * .65f; spawnPart(hx * wu, hy * wu + py, std::cos(a) * sp, std::sin(a) * sp, life, 1); for (auto& q : lk.peers) { Eye& o = *q.e; float v = sp / wu * q.k * o.wu; o.spawnPart((hx * q.k + q.x) * o.wu, (hy * q.k + q.y) * o.wu + o.py, std::cos(a) * v, std::sin(a) * v, life, 1); } }
         }
-        if (comp == 4) strike = 1.6f;
+        if (comp == 4) (led() ? lk.lead->strike : strike) = 1.6f;
         if (bg == 6) for (int i = 0; i < 3; i++) if (std::hypot(heads[i][0] * ex - qx, heads[i][1] * ey - qy) < heads[i][2] + .35f) blow(i, qx, qy);
         if (cfx == 3) {
             for (int i = 0; i < 6; i++) { float sx = (rnd() - .5f) * 1.4f, sy = rnd() < .5f ? .38f : -.30f, dx = sx - x, dy = sy - y, l = std::hypot(dx, dy); if (l < 1e-4f) l = 1; spawnPart(sx, sy, dx / l * .9f + (rnd() - .5f) * .3f, dy / l * .5f + .25f + rnd() * .3f, 1.8f + rnd() * 1.4f, 0); }

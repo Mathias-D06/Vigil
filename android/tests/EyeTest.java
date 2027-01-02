@@ -53,6 +53,10 @@ public class EyeTest {
         sw.wake(); sw.pageSwipe(0.0f); sw.update(1 / 60f, 0, .8f, 1.7f);
         check(sw.swipeOff == 0, "wake clears swipeOff and lastPageOff (" + sw.swipeOff + ")");
         check(!new Settings(t, "{}").on("gfx_idle"), "gfx_idle defaults to off");
+        check(Update.newer("v1.5.0", "1.4.0") && Update.newer("1.10.0", "1.9.9") && !Update.newer("1.4.0", "1.4.0") && !Update.newer("v1.3.9", "1.4.0") && !Update.newer("1.5", "1.4.0") && !Update.newer("1.5.0-beta", "1.4.0") && !Update.newer("99999999999.0.0", "1.4.0"), "only a higher version number is newer");
+        String file = Update.HOME + "download/v1.5.0/Vigil.apk", rel = new JSONObject().put("tag_name", "v1.5.0").put("html_url", Update.HOME + "tag/v1.5.0").put("assets", new JSONArray().put(5).put(new JSONObject().put("name", "Vigil.exe").put("browser_download_url", "x")).put(new JSONObject().put("name", "Vigil.apk").put("browser_download_url", file))).toString(); Update u = Update.read(rel, "1.4.0");
+        check(u != null && u.version.equals("1.5.0") && u.file.equals(file) && u.page.equals(Update.HOME + "tag/v1.5.0") && Update.read(rel, "1.5.0") == null, "a newer release is read, the same one is not");
+        check(Update.read(new JSONObject(rel).put("html_url", "https://example.com/").toString(), "1.4.0") == null && Update.read(new JSONObject(rel).put("html_url", Update.HOME + "../../evil/repo/releases/tag/v1.5.0").toString(), "1.4.0") == null && Update.read(new JSONObject(rel).put("prerelease", true).toString(), "1.4.0") == null && Update.read(new JSONObject(rel).put("assets", new JSONArray()).toString(), "1.4.0") == null && Update.read("<html>", "1.4.0") == null && Update.read("", "1.4.0") == null, "other pages, path traversal, test releases and nonsense are ignored");
         System.out.println(bad + " failed"); if (bad > 0) System.exit(1);
     }
 }

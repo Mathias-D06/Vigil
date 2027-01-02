@@ -8,6 +8,7 @@ as the other versions, and draws them with the same four shaders: `scene.glsl`, 
 - `Painter.java`: OpenGL drawing and the character atlas. It builds the scene shader for just the world in use, as building all of them together is slow.
 - `VigilWallpaper.java`: the wallpaper service, frame pacing, sensors and auto quality.
 - `ConfigActivity.java`: the configurator, a WebView showing `assets/index.html`.
+- `Update.java`: asks GitHub whether a newer version is out, only while the configurator is open. It is the one thing the internet permission is for.
 - `Settings.java`: reads the configurator's saved settings.
 
 `build.sh` needs `aapt`, `dalvik-exchange`, `zipalign`, `apksigner`, a JDK and an `android.jar`

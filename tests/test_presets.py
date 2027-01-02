@@ -5,7 +5,7 @@ ROOT=Path(__file__).resolve().parents[1];os.chdir(ROOT);os.makedirs('out',exist_
 from playwright.sync_api import sync_playwright
 bad=[]
 def check(n,ok,x=''):print('ok  ' if ok else 'FAIL',n,'' if ok else x);ok or bad.append(n)
-PHONE="window.VigilApp={load(){return localStorage.getItem('app')||''},save(j,c){localStorage.setItem('app',j);window.clear_=c},copy(){},apply(){},status(){return JSON.stringify({hz:120,ran:window.ran_||null})}};"
+PHONE="window.VigilApp={load(){return localStorage.getItem('app')||''},save(j,c){localStorage.setItem('app',j);window.clear_=c},copy(){},apply(){},update(){return window.newer_||''},open(d){window.opened_=d},status(){return JSON.stringify({hz:120,ran:window.ran_||null})}};"
 with sync_playwright() as p:
     b=p.chromium.launch(args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']);err=[]
     for name,phone in (('web/index.html',False),('android/assets/index.html',True)):
@@ -45,6 +45,7 @@ with sync_playwright() as p:
         B('Graphics','#tabs').click();W()
         if phone:
             r=lambda o:(J("o=>{window.ran_=o;window.onRan()}",o),m.locator('#ran').inner_text()+'|'+m.locator('#ran-note').inner_text())[1];v=[r(None),r(dict(fps=60,level=3,auto=True,why=0)),r(dict(fps=30,level=1,auto=False,why=1)),r(dict(fps=60,level=2,auto=True,why=2))]
+            new_=m.locator('#new');w_=[new_.is_visible()];J("window.newer_='1.5.0';onUpdate()");w_+=[new_.is_visible(),new_.locator('p').inner_text()];new_.get_by_role('button',name='Download').click();w_.append(J('opened_'));new_.get_by_role('button',name='What’s new').click();w_.append(J('opened_'));fits_=new_.evaluate("e=>[...e.querySelectorAll('button')].every(b=>{const r=b.getBoundingClientRect();return r.width>=44&&r.height>=44&&r.left>=0&&r.right<=innerWidth})");new_.get_by_role('button',name='Not now').click();w_+=[new_.is_visible(),fits_];check('a newer version is announced on the phone, and can be put away',w_==[False,True,'Vigil 1.5.0 is ready',True,False,False,True],w_)
             check('Graphics says how the wallpaper ran'+T,v[0].startswith('Not measured yet|') and v[1].startswith('60 fps|') and 'High quality, picked by Auto' in v[1] and 'Battery saver was holding' in v[2] and 'Auto' not in v[2] and v[3].startswith('Paused|'),v);check('and how fast the screen is'+T,'120 Hz' in m.locator('[data-f=fps] .note').inner_text())
             J("localStorage.setItem('app',JSON.stringify({ph_saver:true}))");m.reload();W(1200);v=[S('ph_saver')];J("localStorage.setItem('app',JSON.stringify({ph_saver:false}))");m.reload();W(1200);v+=[S('ph_saver')];check('the old battery saver switch carries over'+T,v==[1,0],v)
         else:check('the web page has no home screen to measure'+T,m.locator('#ran').count()==0)

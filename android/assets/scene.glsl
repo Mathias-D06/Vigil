@@ -1,5 +1,6 @@
 #version 300 es
 precision highp float;
+precision highp int;
 out vec4 o;
 uniform vec2 uRes;      // size of this buffer
 uniform vec2 uPx;       // screen size in device px
@@ -25,6 +26,18 @@ uniform vec4 uPart[24];
 uniform vec4 uHead[6];  // three dandelions: x, y, size, how grown; then which way the seeds were blown, and for how long
 uniform vec4 uWorld;    // a world unit in eye units, half the screen in world units
 uniform float uEye, uOwn, uAct, uWt, uDet; // eye drawn, scene's own colours, cursor in use, the worlds' clock, detail
+
+#ifndef LINK // the Windows app turns this on for displays that share a world
+#define LINK 0
+#endif
+#if LINK
+uniform vec4 uLink;     // from this display's world units to those of the one that has the creature: x, y, scale. Then this display's number
+uniform vec4 uNear[3], uNearE[3]; // the other displays: the same to their units, and on; half their size in their units, and number
+uniform vec4 uGal[5], uGalB[5], uFlash; // galaxies: x, y, size, brightness; tilt, flatness, how close the stars are, turn. The last is the big one. Then a collision: x, y, age, size
+#define ID uLink.w
+#else
+#define ID 0.
+#endif
 
 const float PI=3.14159265, TAU=6.2831853;
 #ifndef BG // the page builds one shader for each scene, as Windows browsers take very long over all of them at once. The apps build this one shader for everything
@@ -354,14 +367,26 @@ vec3 drawWeb(vec2 q,vec2 m){
   float shine=.62+.38*sin(uWt*hr(.5)+id*1.7+r*2.5);
   return silk*(spk*.52+ring*.38)*(shine+lit*1.2)+K(vec3(.94,.97,1.),uB)*(dew*1.15+bead);
 }
+vec2 flicker(float id,float T,float w,out float k,out float t){ // lightning of its own accord: how bright, and where
+  float n=floor(T/5.); k=n+id*131.; t=T-n*5.-2.*h1(k+9.); return vec2(step(.40,h1(k+3.))*strike(t),(h1(k+5.)*1.5-.98)*w);}
+vec3 beam(vec2 q,vec2 m,vec2 E,vec2 g,float id,vec3 gold){
+  float a=uWt*hr(.35)+id*2.4; vec2 L=vec2(.50*E.x,-.34*E.y+1.10), v=vec2(cos(PI+.16+.36*sin(a)),0.); v.y=-sqrt(max(0.,1.-v.x*v.x))*sign(sin(a)+.44); // the beam sweeps, or follows the cursor
+  vec2 tm=m-L; v=normalize(mix(v,tm/max(length(tm),.05),uAct*.98)+vec2(1e-4)); vec2 d=q-L; float al=dot(d,v), pe=abs(d.x*v.y-d.y*v.x), dust=h2(g*1.3+floor(uT*7.));
+  float b=rstep(.030+al*.125,.012+al*.05,pe)*step(.05,al)*exp(-al*(LINK>0?.32:.62)); // it reaches further with a display next door to light
+  return gold*b*(.16+.95*step(.52,dust)*dust)+gold*exp(-length(d)*9.)*.75;
+}
 vec3 drawSea(vec2 q,vec2 m,vec2 g){
   float T=uWt, y0=-.34*E2.y, lx=.50*E2.x; vec3 c=vec3(0);
   vec3 blue=K(vec3(.14,.30,1.),uA), ice=K(vec3(.62,.88,1.),uB), gold=K(vec3(1.,.78,.34),mix(uB,uW,.4)), red=K(vec3(1.,.13,.22),uA), wht=K(vec3(.93,.95,1.),uW);
-  float k=floor(T/5.), t=T-k*5.-2.*h1(k+9.), fl=step(.40,h1(k+3.))*strike(t), bx=(h1(k+5.)*1.5-.98)*E2.x; // lightning of its own accord
+  float k, t; vec2 fk=flicker(ID,T,E2.x,k,t); float fl=fk.x, bx=fk.y;
   float hit=0., hx=0.; for(int i=0;i<4;i++){vec4 s=uShock[i];if(s.w<.5)continue;float e=min(1.,strike(s.z));if(e>hit){hit=e;hx=toW(s.xy).x;}}
   float gl=h2(g+floor(uT*3.));
   if(q.y>.22*E2.y){                                                      // storm clouds: banks of round heads, lit from above, dark underneath, and from inside by lightning
-    float S=.27*sqrt(E2.y), f=fl*exp(-abs(q.x-bx)*2.4)+hit*exp(-abs(q.x-hx)*2.4); vec2 rag=vec2(n3(vec3(q*6.,T*.1),ivec3(4096,4096,360)),n3(vec3(q*6.,T*.1+50.),ivec3(4096,4096,360)))-.5; float wisp=n3(vec3(q*vec2(13.,17.),T*.2),ivec3(4096,4096,720))*.65+n3(vec3(q*vec2(29.,37.),T*.3),ivec3(4096,4096,1080))*.35-.5;
+    float S=.27*sqrt(E2.y), f=fl*exp(-abs(q.x-bx)*2.4)+hit*exp(-abs(q.x-hx)*2.4);
+#if LINK
+    for(int i=0;i<3;i++)if(uNear[i].w>.5){float a,b; vec2 o_=flicker(uNearE[i].z,T,uNearE[i].x,a,b); f+=o_.x*exp(-abs(q.x*uNear[i].z+uNear[i].x-o_.y)*2.4);} // and by the lightning next door
+#endif
+    vec2 rag=vec2(n3(vec3(q*6.,T*.1),ivec3(4096,4096,360)),n3(vec3(q*6.,T*.1+50.),ivec3(4096,4096,360)))-.5; float wisp=n3(vec3(q*vec2(13.,17.),T*.2),ivec3(4096,4096,720))*.65+n3(vec3(q*vec2(29.,37.),T*.3),ivec3(4096,4096,1080))*.35-.5;
     for(int i=0;i<4;i++){
       float fi=float(i), sz=S*(1.12-.13*fi); int m=90+36*i;
       vec2 p=vec2(q.x/sz*.74+T*float(m)/3600.+fi*3.3,(q.y-E2.y*(.93-.145*fi)-.10*(n3(vec3(q.x*1.1,fi*5.,T*.02),ivec3(4096,4096,72))-.5))/sz)+rag*.40;
@@ -376,17 +401,17 @@ vec3 drawSea(vec2 q,vec2 m,vec2 g){
   for(int i=0;i<8;i++){                                                  // the sea, far to near
     float fi=float(i), z=fi/7.;
     if(i==2){                                                            // the rock and the lighthouse stand between two waves
-      float e=q.x-lx, ry_=y0-.05+.25*exp(-e*e*7.5)+.035*n3(vec3(q.x*13.,3.,1.)), in_=step(q.y,ry_)*step(y0-.14,q.y);
+      float e=q.x-lx, k=max(0.,e-.10), sl=e-min(k,.16), ry_=mix(y0-.05+.25*exp(-sl*sl*7.5)+.035*n3(vec3(q.x*13.,3.,1.)),y0+.165,smoothstep(.07,.12,e)*rstep(.40,.31,e)), in_=step(q.y,ry_)*step(y0-.14,q.y); // level beside the tower, for the hut
       c=mix(c,blue*(.10+.34*gl*smoothstep(-.12,.0,q.y-ry_))+ice*.10*step(.86,gl),in_); c+=blue*ln(abs(q.y-ry_),.004)*step(y0-.10,q.y)*.9;
-      float b=y0+.16, h=(q.y-b)/.86, w=mix(.098,.066,h), u=e/w;
-      if(abs(e)<.36&&q.y>b-.02){
+      float b=y0+.16, h=(q.y-b)/.86, w=mix(.098,.066,clamp(h,0.,1.)), u=e/w;
+      if(abs(e)<.36&&q.y>b-.02&&q.y<b+1.2){
         float lit=.40+.75*sqrt(max(0.,1.-sqr(u*.8+.25)));
         float a=step(abs(u),1.)*step(h,1.)*step(0.,h); vec3 tw=mix(wht*.92,red,step(.5,fract(h*2.5+.0)))*lit;
         tw*=1.-.85*step(abs(u+.1),.17)*step(abs(fract(h*2.5+.25)-.5),.13)*step(h,.95); c=mix(c,tw,a);
         float v=q.y-b-.86; vec2 r=abs(vec2(e,v-.012))-vec2(.105,.014); c=mix(c,wht*.80,step(max(r.x,r.y),0.)); // the gallery
         float room=step(abs(e),.056)*step(.026,v)*step(v,.135); c=mix(c,mix(gold,vec3(1),.55)*(1.15-.5*step(.80,fract(e*36.+.5))),room);
         float roof=step(abs(e),.088*(1.-(v-.135)/.115))*step(.135,v)*step(v,.25); c=mix(c,red*(.55+.55*sqrt(max(0.,1.-sqr(e/.09)))),roof); c+=wht*ln(length(vec2(e,v-.275)),.006);
-        vec2 hq=vec2(e-.215,q.y-y0-.105); float hut=step(abs(hq.x),.062)*step(abs(hq.y),.045); c=mix(c,wht*.45,hut); c=mix(c,gold,step(length(hq-vec2(-.01,0)),.018)); // the keeper's hut
+        vec2 hq=vec2(e-.215,q.y-b-.045); float hut=step(abs(hq.x),.062)*step(abs(hq.y),.045); c=mix(c,wht*.45,hut); c=mix(c,gold,step(length(hq-vec2(-.01,0)),.018)); // the keeper's hut
         float hr_=step(abs(hq.x),.085*(1.-(hq.y-.045)/.065))*step(.045,hq.y)*step(hq.y,.11); c=mix(c,red*.95,hr_);
       }
     }
@@ -402,10 +427,10 @@ vec3 drawSea(vec2 q,vec2 m,vec2 g){
     c+=under*(blue*(.05+.13*exp(dy*9.))+mix(blue,ice,foam)*dash*.42*exp(dy*5.));
     c+=mix(blue*1.1,ice,foam)*ln(abs(dy),lw)*(.42+.75*foam);
   }
-  vec2 L=vec2(lx,y0+1.10), v=vec2(cos(PI+.16+.36*sin(T*hr(.35))),0.); v.y=-sqrt(max(0.,1.-v.x*v.x))*sign(sin(T*hr(.35))+.44); // the beam sweeps, or follows the cursor
-  vec2 tm=m-L; v=normalize(mix(v,tm/max(length(tm),.05),uAct*.98)+vec2(1e-4)); vec2 d=q-L; float al=dot(d,v), pe=abs(d.x*v.y-d.y*v.x), dust=h2(g*1.3+floor(uT*7.));
-  float beam=rstep(.030+al*.125,.012+al*.05,pe)*step(.05,al)*exp(-al*.62);
-  c+=gold*beam*(.16+.95*step(.52,dust)*dust)+gold*exp(-length(d)*9.)*.75;
+  c+=beam(q,m,E2,g,ID,gold);
+#if LINK
+  for(int i=0;i<3;i++)if(uNear[i].w>.5)c+=beam(q*uNear[i].z+uNear[i].xy,m*uNear[i].z+uNear[i].xy,uNearE[i].xy,g,uNearE[i].z,gold); // the lighthouses next door
+#endif
   for(int i=0;i<4;i++){vec4 s=uShock[i];if(s.w<.5)continue;vec2 e=toW(s.xy);e.y=min(e.y,y0-.02);e=q-e;c+=ice*burst(e,s.z,float(i)*7.+3.,.55)+wht*exp(-length(e*vec2(1.,1.8))*8.-s.z*6.);} // where it meets the water
   return c;
 }
@@ -464,24 +489,34 @@ vec3 drawFalls(vec2 q,vec2 m,vec2 g){
     c+=pink*rstep(.022+cq*.5,.004,length(vec2(o,y-len+.03)))*step(.62,h1(vi+8.));
   }
   float gx=q.x*17., gi=floor(gx), gh=h1(gi*2.3+.7), bh=(.10+.26*gh*gh)*smoothstep(hw,hw+.45,ax), gy=q.y+E2.y; // ferns in the corners
-  if(gy<bh){float o=fract(gx)-.5-.35*sin(gi*3.)*gy/max(bh,.01)-.1*sin(T*hr(1.2)+gi)*gy/max(bh,.01);c=mix(c,leaf*(.35+.75*gy/bh),rstep(.34*(1.-gy/bh)+.16,.05,abs(o)));}
+  if(gy>0.&&gy<bh){float o=fract(gx)-.5-.35*sin(gi*3.)*gy/max(bh,.01)-.1*sin(T*hr(1.2)+gi)*gy/max(bh,.01);c=mix(c,leaf*(.35+.75*gy/bh),rstep(.34*(1.-gy/bh)+.16,.05,abs(o)));}
   for(int i=0;i<4;i++){vec4 s=uShock[i];if(s.w<.5)continue;vec2 e=toW(s.xy);c+=ice*burst(q-e,s.z,float(i)*7.+3.,.9);}
   return c;
 }
-vec3 drawGalaxy(vec2 q){
-  bool tall=E2.y>E2.x; float T=uWt, sc=min(max(E2.x,E2.y)*.94,tall?1.50:1.62), z=tall?1.55:1.95; vec2 sq=q-vec2(-.05*E2.x,.02), d=rot(tall?-1.15:-.34)*sq; d.y*=z; d/=sc; float r=length(d), th=at2(d.y,d.x);
+vec3 galaxy(vec2 sq,float tilt,float z,float sc,float dn,float turn,float arms){
+  float T=uWt; vec2 d=rot(tilt)*sq; d.y*=z; d/=sc; float r=length(d), th=at2(d.y,d.x);
   vec3 blue=K(vec3(.30,.46,1.),uA), vio=K(vec3(.80,.32,1.),mix(uA,uB,.55)), wht=K(vec3(.93,.94,1.),mix(uB,uW,.5)), c=vec3(0);
-  float pat=T*hr(.05);                                                   // the arms turn as one, and the stars drift through them
+  float pat=T*hr(.05)+turn;                                                   // the arms turn as one, and the stars drift through them
   if(r<1.35)for(int i=0;i<4;i++){
-    float fi=float(i), n=(15.+9.*fi)*uDet, an=-T*hr(.028+.010*fi)-fi; vec2 s=rot(an)*d*n, c0=floor(s); float h=h2(c0+fi*37.), h_=h2(c0+fi*91.+5.);
+    float fi=float(i), n=(15.+9.*fi)*uDet*dn, an=-T*hr(.028+.010*fi)-fi-turn; vec2 s=rot(an)*d*n, c0=floor(s); float h=h2(c0+fi*37.), h_=h2(c0+fi*91.+5.);
     vec2 o=c0+.22+.56*vec2(h_,h2(c0+fi*13.+9.)), w=o*rot(an)/n; float R=length(w), t=at2(w.y,w.x);
-    float arm=max(0.,.5+.5*cos(2.*t+5.6*log(R+.09)+pat*2.)), de=(pow(arm,2.8)*1.30+.05)*exp(-R*1.05)*rstep(1.12,.80,R)+exp(-R*R*46.);
+    float arm=max(0.,.5+.5*cos(arms*t+5.6*log(R+.09)+pat*arms)), de=(pow(arm,2.8)*1.30+.05)*exp(-R*1.05)*rstep(1.12,.80,R)+exp(-R*R*46.);
     if(h>de*1.05)continue;
     vec2 e=(s-o)*rot(an)/n*sc; e.y/=z; float b=.45+.55*h_*h_, tw=.78+.22*sin(T*hr(1.+3.*h_)+h_*50.);
     c+=mix(mix(blue,vio,step(.56,fract(h_*7.3))),wht,step(.80,fract(h_*3.7))*.8+exp(-R*5.)*.5)*rstep(cq*(.95+.65*h_),cq*.25,length(e))*b*tw*1.25;
   }
-  float arm=max(0.,.5+.5*cos(2.*th+5.6*log(r+.09)+pat*2.)); c+=mix(blue,vio,smoothstep(.2,.8,r))*pow(arm,3.)*exp(-r*2.6)*.20;
-  c+=wht*exp(-r*r*120.)*1.5+blue*exp(-r*6.5)*.42;
+  float arm=max(0.,.5+.5*cos(arms*th+5.6*log(r+.09)+pat*arms)); c+=mix(blue,vio,smoothstep(.2,.8,r))*pow(arm,3.)*exp(-r*2.6)*.20;
+  return c+wht*exp(-r*r*120.)*1.5+blue*exp(-r*6.5)*.42;
+}
+vec3 drawGalaxy(vec2 q){
+  bool tall=E2.y>E2.x; float T=uWt; vec2 sq=q-vec2(-.05*E2.x,.02); vec3 wht=K(vec3(.93,.94,1.),mix(uB,uW,.5)), c=vec3(0);
+#if LINK
+  for(int i=0;i<5;i++){vec4 a=uGal[i],b=uGalB[i];if(a.w<=.002||length(q-a.xy)>a.z*1.4)continue;c+=galaxy(q-a.xy,b.x,b.y,a.z,b.z,b.w,i==4?4.:2.)*a.w;
+    if(i==4)c+=K(vec3(1.,.66,.34),mix(uA,uB,.5))*exp(-length(q-a.xy)/a.z*6.)*.50*a.w;}
+  if(uFlash.z>=0.){float l=length(q-uFlash.xy),t=uFlash.z;c+=wht*(exp(-l*(1.2+t*1.5))*exp(-t*1.1)*1.6+exp(-sqr((l-t*.9)*5.))*exp(-t*.55)*.60);} // the collision, and its wave
+#else
+  c+=galaxy(sq,tall?-1.15:-.34,tall?1.55:1.95,min(max(E2.x,E2.y)*.94,tall?1.50:1.62),1.,0.,2.);
+#endif
   vec2 s=sq*13.+40., i0=floor(s); float h=h2(i0); c+=wht*step(.90,h)*rstep(cq*13.*.8,.02,length(fract(s)-.2-.6*vec2(h2(i0+3.),h2(i0+8.))))*(.35+.30*sin(T*hr(1.4)+h*90.)); // far stars
   return c;
 }
@@ -575,7 +610,7 @@ vec4 drawDragon(vec2 q){
   for(int k=0;k<2;k++){int i=k==0?4:10;vec2 a=uSpine[i].xy,e=normalize(uSpine[i-1].xy-uSpine[i+1].xy+1e-5),p=vec2(-e.y,e.x);float w=uSpine[i].w; // four legs with claws
     for(float s=-1.;s<=1.;s+=2.){float sw=.075*sin(T*hr(3.)+s*1.6+float(k)*2.);vec2 r=a+p*s*w*.6,kn=r+p*s*.125+e*(.055+sw),ft=kn+p*s*.050+e*(.115+sw*.5);
       o=over(o,mix(gn,lt,.35),rstep(.030+cq*.5,.016,min(seg(q,r,kn),seg(q,kn,ft)))); for(float c=-1.;c<=1.;c++)o=over(o,mix(lt,au,.35),ln(seg(q,ft,ft+rot(-c*.62)*(e*.8+p*s*.4)*.075),.006));}}
-  float u=bv/bw, rib=.5+.5*cos((bs*2.+u*u*.42)*TAU), hull=rstep(cq*.6,-cq*.4,best), sh=sqrt(max(0.,1.-u*u)); // the body: ribs, a bright belly line and fins
+  float u=bv/max(bw,1e-4), rib=.5+.5*cos((bs*2.+u*u*.42)*TAU), hull=rstep(cq*.6,-cq*.4,best), sh=sqrt(max(0.,1.-u*u)); // the body: ribs, a bright belly line and fins
   float fin=rstep(.050*(1.-fract(bs*2.))+cq*.3,0.,best)*step(0.,best)*step(.6,bs); o=over(o,au*.95,fin*.95*step(bs,14.6));
   o=over(o,mix(dk,mix(gn,lt,rib*sh*.75),.12+.88*rib*(.35+.65*sh))*mix(.25,1.,smoothstep(0.,.07,lap)),hull);
   float cr=abs(u)+abs(fract(bs*2.+.5)-.5)*1.1; o=over(o,mix(au,vec3(1),.25),rstep(.46,.26,cr)*hull*.95);
@@ -631,7 +666,7 @@ vec4 drawCompanion(vec2 q){
   if(COMP==2)return drawSpider(q);
   if(COMP==4)return drawScorpion(q);
   vec3 c=vec3(0), a=K(vec3(.35,.90,.30),uA), b=K(vec3(1.,.95,.55),uB);   // fireflies
-  for(int i=0;i<16;i++){vec4 f=uSpine[i];float d=length(q-f.xy);c+=mix(a,b,rstep(f.w*1.8,0.,d))*(rstep(f.w+cq*.4,0.,d)*1.15+exp(-d/f.w*2.2)*.42)*f.z;}
+  for(int i=0;i<16;i++){vec4 f=uSpine[i];if(f.w<=0.)continue;float d=length(q-f.xy);c+=mix(a,b,rstep(f.w*1.8,0.,d))*(rstep(f.w+cq*.4,0.,d)*1.15+exp(-d/f.w*2.2)*.42)*f.z;}
   return vec4(c,0.);
 }
 
@@ -651,7 +686,11 @@ void main(){
   float x=p.x, in_=step(abs(x),1.), line=-.10*(1.-min(1.,x*x))+x*.045;
   float U=mix(line,upLid(x),uOpen), L=mix(line,loLid(x),min(1.,uOpen*.75+.25*step(.02,uOpen)));
   float cw=max(uCell*vs,.0075); cq=uCell*vs/uWorld.x; E2=uWorld.yz;
+#if LINK
+  cq*=uLink.z; vec4 cr=COMP>0?drawCompanion(toW(p)*uLink.z+uLink.xy):vec4(0); cq/=uLink.z; nearC/=uLink.z; // drawn where it is on whichever display has it
+#else
   vec4 cr=COMP>0?drawCompanion(toW(p)):vec4(0);
+#endif
 
   vec2 pw=p; float wakeRim=0.;
   if(CFX==4&&BG!=4){                                  // the falls open around the cursor by themselves
